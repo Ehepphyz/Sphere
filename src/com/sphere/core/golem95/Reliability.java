@@ -210,7 +210,7 @@ public final class Reliability {
             if (!k.roundingZeros(Kinematics.SNAP).isEmpty()) {
                 f.add("The likely cause: entries of S that are zero but for rounding, which Golem95 takes for legs off shell "
                     + "by that much; ':golem snap' makes them exactly 0.");
-            } else if (k.analyse().landau()) {
+            } else if (k.analyze().landau()) {
                 f.add("det S vanishes: the integral sits on its leading Landau singularity.");
             }
             f.addAll(v0.said());
@@ -292,7 +292,7 @@ public final class Reliability {
         if (broken && verdict != Verdict.UNSTABLE) {
             verdict = Verdict.INCONSISTENT;
         }
-        final Kinematics.Analysis an = k.pinched(q.pinched()).analyse();
+        final Kinematics.Analysis an = k.pinched(q.pinched()).analyze();
         Rescue rescue = null;
         String noRescue = null;
         if (o.rescue() && verdict == Verdict.UNSTABLE) {
@@ -330,7 +330,7 @@ public final class Reliability {
             Golem95.task(q, k, s.withMu2(mu2)), l -> l.atScale(mu2), true));
         if (n >= 2) {
             // rotations and reflections only: they keep each leg between the same two propagators, so the
-            // integral stays one Golem95 recognises (another permutation may put the invariants s and t
+            // integral stays one Golem95 recognizes (another permutation may put the invariants s and t
             // where Golem95 expects leg masses, and it gives up on a kinematics it calls unphysical)
             final List<int[]> perms = new ArrayList<>();
             final int[] rev = new int[n];
@@ -361,7 +361,7 @@ public final class Reliability {
                     Golem95.task(new Quantity.Scalar(q.pinched()), k, s), l -> l, true));
             }
         }
-        final Kinematics.Analysis an = k.pinched(q.pinched()).analyse();
+        final Kinematics.Analysis an = k.pinched(q.pinched()).analyze();
         if (!(q instanceof Quantity.Scalar) && (points == 3 || points == 4) && an.normalizedB() <= s.cut()) {
             out.add(new Spec("tolerance / 100", "Golem95 integrates numerically here: the same with a 100 times tighter tolerance",
                 Golem95.task(q, k, s.withTolerance(s.tolerance() / 100)), l -> l, false));

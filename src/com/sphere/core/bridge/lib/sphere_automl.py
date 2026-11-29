@@ -1,13 +1,13 @@
 """AutoML under constraints: Bayesian optimization of a tagger's architecture and training, the constraints the
-physics and the machine impose modelled with it.
+physics and the machine impose modeled with it.
 
 The optimizer: a Gaussian process per quantity -- Matern 5/2 with a length per dimension (automatic relevance), a
 constant mean, a noise; its hyperparameters by the marginal likelihood (L-BFGS-B, several starts) -- on the unit
 cube the search space maps to (integers rounded before the kernel sees them, Garrido-Merchan & Hernandez-Lobato
-2020). The next trial maximizes the expected improvement times the probability that every modelled constraint
+2020). The next trial maximizes the expected improvement times the probability that every modeled constraint
 holds (Gardner et al. 2014, Gelbart et al. 2014), computed in logarithms so that it stays informative far from
 the best (LogEI, Ament et al. 2023); until a trial is feasible, the probability of feasibility alone. Constraints
-known before any training (the number of weights) are not modelled: candidates that break them are never tried.
+known before any training (the number of weights) are not modeled: candidates that break them are never tried.
 
 Held to references first: the process's posterior and marginal likelihood against scikit-learn's at the same
 hyperparameters; the optimizer against random search on the constrained Branin function (Gardner et al.'s

@@ -14,7 +14,7 @@ import java.util.Arrays;
  * <p>The map is held at fixed levels of rank. At each energy measured, the network's quantiles come from as many draws
  * as wanted, Geant4's from a finite sample; so the correction at each level, Geant4's quantile less the network's, is
  * fitted across the energies by weighted least squares as a parabola in t: an energy borrows the strength of its
- * neighbours. Between the energies the network's quantiles are interpolated in t; beyond the outer levels the map goes
+ * neighbors. Between the energies the network's quantiles are interpolated in t; beyond the outer levels the map goes
  * on with the slope of its last segment, and it is kept increasing.
  */
 final class TotalMap {

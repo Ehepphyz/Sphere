@@ -203,7 +203,7 @@ def train(flow, x, c, epochs=10, batch=1024, lr=3e-3, val=0.1, seed=0, report=No
     perm = torch.randperm(len(X), generator=gen)
     nval = int(len(X) * val)
     va, tr = perm[:nval], perm[nval:]
-    # weight decay (AdamW, decoupled) pulls the couplings towards the identity: what a flow overfitting a small sample needs
+    # weight decay (AdamW, decoupled) pulls the couplings toward the identity: what a flow overfitting a small sample needs
     opt = (torch.optim.AdamW(flow.parameters(), lr=lr, weight_decay=weight_decay) if weight_decay > 0
            else torch.optim.Adam(flow.parameters(), lr=lr))
     steps = epochs * ((len(tr) + batch - 1) // batch)

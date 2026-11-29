@@ -32,7 +32,7 @@ import java.util.Map;
 
 /**
  * The notebook's dataflow, drawn: one box per code cell, in notebook order,
- * and an arc for each variable a cell takes from another, labelled with its
+ * and an arc for each variable a cell takes from another, labeled with its
  * names. Colors say what needs running again: amber for a stale or edited
  * cell and the arcs that make it so, red for a cell that cannot run (two homes
  * for one variable, cells feeding on one another) and, in a linear notebook,

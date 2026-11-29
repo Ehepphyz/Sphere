@@ -30,10 +30,26 @@ Base.showerror(io::IO, e::LinkError) = print(io, "LinkError: ", e.message)
 
 folder() = get(ENV, "SPHERE_MLINK", joinpath(SPX.bridge_folder(), "mlink"))
 
+"""
+A small file the gateway rewrites (gateway.txt, heartbeat.txt), read: the gateway replaces it whole, and Windows
+refuses to open a file at the moment it is replaced, so a refusal is tried again; a file that stays unreadable is
+read as absent, as a missing one is.
+"""
+function readsmall(path)
+    for attempt in 1:50
+        try
+            return isfile(path) ? read(path, String) : ""
+        catch e
+            e isa InterruptException && rethrow()
+            sleep(0.002)
+        end
+    end
+    ""
+end
+
 function readkeys(path)
     out = Dict{String,String}()
-    isfile(path) || return out
-    for line in eachline(path)
+    for line in eachline(IOBuffer(readsmall(path)))
         at = findfirst(':', line)
         at === nothing && continue
         out[strip(line[1:at-1])] = strip(line[at+1:end])
@@ -83,8 +99,30 @@ const STATE = Ref{Union{State,Nothing}}(nothing)
 
 function start!(spool)
     script = Sys.iswindows() ? joinpath(spool, "start.bat") : joinpath(spool, "start.sh")
+    isfile(script) || ensure!(spool)      # not installed yet (Sphere does it in the background), or the folder emptied
     isfile(script) || return
     run(Sys.iswindows() ? `cmd /c $script` : `sh $script`; wait = true)
+end
+
+"""The gateway installed in its folder when it is not, as Sphere installs it: sphere_mlink.py --ensure, run by the
+Python Sphere gives the processes it starts (SPHERE_ML_PYTHON, the gateway's; else SPHERE_SNN_PYTHON, the network's;
+else a python3 or python on the PATH). Nothing is asked of the user; true once start scripts are there."""
+function ensure!(spool)
+    lib = get(ENV, "SPHERE_BRIDGE_LIB", "")
+    script = isfile(joinpath(lib, "sphere_mlink.py")) ? joinpath(lib, "sphere_mlink.py") : joinpath(@__DIR__, "sphere_mlink.py")
+    isfile(script) || return false
+    target = Sys.iswindows() ? joinpath(spool, "start.bat") : joinpath(spool, "start.sh")
+    for py in (get(ENV, "SPHERE_ML_PYTHON", ""), get(ENV, "SPHERE_SNN_PYTHON", ""), something(Sys.which("python3"), ""),
+               something(Sys.which("python"), ""))
+        (isempty(py) || !isfile(py)) && continue
+        try
+            run(pipeline(`$py $script --ensure $spool`; stdout = devnull, stderr = devnull); wait = true)
+        catch
+            continue
+        end
+        isfile(target) && return true
+    end
+    false
 end
 
 token(spool) = get(readkeys(joinpath(spool, "gateway.txt")), "Token", "")
@@ -224,7 +262,7 @@ function request(st::State, op; fields = Pair{String,String}[], arrays = Pair{St
     reply
 end
 
-heartbeat(spool) = (p = joinpath(spool, "heartbeat.txt"); isfile(p) ? read(p, String) : "")
+heartbeat(spool) = readsmall(joinpath(spool, "heartbeat.txt"))
 
 function value(r::Reply)
     get(r.meta, "Ok", "0") == "1" || throw(LinkError(get(r.meta, "Error", "?") * "\n" * get(r.meta, "Traceback", "")))

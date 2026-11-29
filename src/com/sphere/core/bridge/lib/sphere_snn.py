@@ -46,9 +46,9 @@ chosen: the newest, from the family (the installation tree) the others asked for
 a program with Geant4 gets. The C++ standard is ROOT's when ROOT is in (its headers insist), else the highest asked.
 In a Python process, what is already loaded wins: a second installation of a library is refused, with the way round it.
 
-Sphere is a sandbox. The network's whole configuration is the [SNN] section of Sphere's settings.conf (one key a neuron,
-the installation it is taken from; empty switches it off), everything it writes is in Sphere's folder, and what it runs
-for itself runs with a home inside Sphere: nothing of the machine is written.
+Sphere is a sandbox. The network's whole configuration is the [SNN] section of Sphere's settings.conf (a key for each
+choice, the installation a neuron is taken from; empty switches it off), everything it writes is in Sphere's folder, and
+what it runs for itself runs with a home inside Sphere: nothing of the machine is written.
 """
 
 import json
@@ -200,7 +200,7 @@ CLING_HEADERS = {
     "lhapdf": ["LHAPDF/LHAPDF.h"],
     "pythia8": ["Pythia8/Pythia.h"],
     "yoda": ["YODA/Histo.h", "YODA/Histo1D.h"],
-    "rivet": ["Rivet/AnalysisHandler.hh"],
+    "rivet": ["Rivet/Rivet.hh", "Rivet/AnalysisHandler.hh"],
 }
 
 # Geant4's libraries a program without a window does without (loaded only for 'geant4-vis').
@@ -625,13 +625,16 @@ def _expand(value, table, depth=0):
 # ===========================================================================
 #
 # The section is the network's only configuration, and nothing else is: no file of the machine is written, no
-# variable of the user's set. Each neuron has a key -- FASTJET for the Linux side (WSL's, seen from Windows), WIN_TORCH
-# for Windows -- whose value is the installation it is taken from: a path, a tree's name (madgraph, pylhc...), a
-# version, or $KEY to follow another key (a ROOT part follows $ROOT). Empty, the neuron is switched off. Sphere writes
-# the section from what it finds (declare) and keeps it true as the machine changes, but a line whose value is no
-# longer the one Sphere wrote is the user's, and is never rewritten: bridge/snn/declared.json remembers what Sphere
-# wrote. The value is a preference, not a cage: a program whose neurons are tied to another tree (Rivet to the FastJet
-# it was built with) still gets one that can share it, and says so.
+# variable of the user's set. A neuron's key -- FASTJET for the Linux side (WSL's, seen from Windows), WIN_TORCH for
+# Windows -- holds the installation it is taken from: a path, a tree's name (madgraph, pylhc...), a version, or $KEY to
+# follow another key. Empty, the neuron is switched off. The section holds choices, each once: a neuron whose
+# installation something else already says has no key (_implied: Python's packages follow the side's Python, Julia's
+# its Julia, ROOT's parts ROOT, Sphere's own modules Sphere; SYSTEM_TOOLS: Windows' Python, Java and Julia are those of
+# [SYSTEM_PATH]), and reading takes it as if the key were there. Sphere writes the section from what it finds (declare)
+# and keeps it true as the machine changes; a line that says something else than Sphere's choice is the user's, and is
+# never rewritten (bridge/snn/declared.json remembers what Sphere wrote). The value is a preference, not a cage: a
+# program whose neurons are tied to another tree (Rivet to the FastJet it was built with) still gets one that can share
+# it, and says so.
 
 SNN_SETTINGS = ("SNN_WSL", "SNN_PREFER", "SNN_PATHS", "SNN_LEARN", "SNN_HEAL")
 # What follows what, when both are in one tree: the section writes these as $KEY.
@@ -677,6 +680,69 @@ def declared(for_side=None, rows=None):
         n = "PYTHON" if name == "PYTHON" else _KEY_NEURON.get(name)
         if n:
             out[n] = _expand(v, table).strip().strip('"')
+    if win:      # Windows' Python, Java and Julia are those of [SYSTEM_PATH], unless [SNN] names others
+        for n, key in SYSTEM_TOOLS:
+            v = _expand(table.get(key) or "", table).strip().strip('"')
+            if n not in out and v:
+                out[n] = v
+    return out
+
+
+# Windows' tools [SYSTEM_PATH] already names: [SNN] writes no line of its own for them.
+SYSTEM_TOOLS = (("PYTHON", "PYTHON_EXEC"), ("java", "JAVA_EXEC"), ("julia", "JULIA_DIR"))
+
+
+def _taken(c, key):
+    """The installation a side takes the neuron of a key from ($ROOT, $WIN_FASTJET), or None."""
+    name = key.upper()
+    m = _KEY_NEURON.get(name[4:] if name.startswith("WIN_") else name)
+    ps = (c.get("neurons", {}).get(m) or {}).get("providers") or [] if m else []
+    return ps[0].get("prefix") if ps else None
+
+
+def _sphere_own(c, n):
+    """Whether every installation of a neuron on a side is Sphere's own (the gateway, the Java ports, what the network
+    built inside Sphere): nothing of the machine, so nothing to choose in [SNN]."""
+    ps = (c.get("neurons", {}).get(n) or {}).get("providers") or []
+    root = sphere_root()
+    homes = [_decl_norm(r) for r in ([root, wsl_path(root)] if root else [])]
+    return bool(ps and homes) and all(
+        p.get("prefix") and any(_decl_norm(p["prefix"]) == h or _inside(_decl_norm(p["prefix"]), h) for h in homes) for p in ps)
+
+
+def _implied(c):
+    """The installations [SNN] has no line for, because something else already says them: {neuron: installation}.
+    - Python's packages, from the side's Python (when only Pythons hold them: switching the Python switches them);
+    - Julia's packages, from the side's Julia;
+    - a part that follows its tree (ROOT's parts, FastJet contrib, ThePEG, CLHEP), from the installation of that tree;
+    - Sphere's own (the gateway, its Java ports, Golem95 built by the network), from Sphere;
+    - a neuron with one installation on the side (its JDK, ROOT...), from that one: there is nothing to choose.
+    c: a connectome with [SNN] applied (the side's Python chosen, each neuron's first installation the one it takes)."""
+    out = {}
+    py = _decl_norm(c["python"]) if c.get("python") else None
+    neurons = c.get("neurons", {})
+    for n, info in neurons.items():
+        ps = info.get("providers") or []
+        if not ps:
+            continue
+        if _sphere_own(c, n):
+            out[n] = ps[0]
+            continue
+        if NEURONS.get(n, {}).get("group") == "julia" and "julia" in NEURONS.get(n, {}).get("deps", ()):
+            out[n] = ps[0]
+            continue
+        if py and all(p.get("python") for p in ps):
+            mine = [p for p in ps if _decl_norm(p["python"]) == py]
+            if mine:
+                out[n] = mine[0]
+            continue
+        a = ANCHORS.get(n)
+        tree = (neurons.get(a, {}).get("providers") or [{}])[0].get("prefix") if a else None
+        same = [p for p in ps if tree and p.get("prefix") == tree]
+        if same:
+            out[n] = same[0]
+        elif len({p.get("prefix") for p in ps}) == 1:
+            out[n] = ps[0]           # one installation on the side: nothing to choose
     return out
 
 
@@ -728,6 +794,8 @@ def _apply_declared(c, values=None):
                 c["off"].append(n)
                 del c["neurons"][n]
             continue
+        if "$" in v:                 # $ROOT where ROOT has no line: the installation the side takes it from
+            v = _VAR.sub(lambda m: _taken(c, m.group(1) or m.group(2)) or m.group(0), v)
         info = c["neurons"].get(n)
         p = match_provider(info["providers"] if info else [], v)
         if p is None:
@@ -735,6 +803,14 @@ def _apply_declared(c, values=None):
             continue
         c["declared"][n] = p["prefix"]
         info = dict(info)
+        info["providers"] = [p] + [q for q in info["providers"] if q is not p]
+        c["neurons"][n] = info
+    # what [SNN] has no line for, because something else says it (_implied), is taken as if the line were there
+    for n, p in _implied(c).items():
+        if n in c["declared"] or n in c["unmatched"]:
+            continue
+        c["declared"][n] = p["prefix"]
+        info = dict(c["neurons"][n])
         info["providers"] = [p] + [q for q in info["providers"] if q is not p]
         c["neurons"][n] = info
     if WINDOWS and c.get("remote") and values is None:
@@ -835,6 +911,20 @@ def family_name(root):
     return parts[-1] if parts else root
 
 
+def _own_bin(prefix, script):
+    """prefix/bin for the PATH, when it holds this installation's config script and no other installation's: a tree's
+    shared bin (Herwig's, MadGraph's HEPTools/bin, which also has its cmake) would put every other tool of the tree on
+    the PATH before the ones the network chose."""
+    b = os.path.join(prefix, "bin")
+    try:
+        names = set(os.listdir(b))
+    except OSError:
+        return []
+    if script not in names or any(s in names for s in CONFIG_SCRIPTS if s != script) or "cmake" in names:
+        return []
+    return [b]
+
+
 def _provider(neuron, version, prefix, origin, **kw):
     p = {"neuron": neuron, "version": str(version or "").strip(), "prefix": prefix, "origin": origin,
          "family": family_root(prefix), "inc": [], "libdir": [], "libs": [], "defs": [], "flags": [], "ldflags": [],
@@ -929,10 +1019,18 @@ def _probe_fastjet(script):
     libs = [l for l in ("fastjettools", "fastjetplugins", "siscone_spherical", "siscone", "fastjet") if _lib_file(libdir, l)]
     main = _lib_file(libdir, "fastjet")
     wheel = "site-packages" in prefix.replace("\\", "/")
+    # fastjet-config on the PATH of what Sphere starts, as root-config and geant4-config are: what builds against
+    # FastJet the usual way (a Makefile, fjcontrib's configure) finds the installation the network chose. A wheel's
+    # names the folder it was built in (/tmp/.../wheel/platlib/fastjet), not where it is: the network writes one of
+    # its own for it (write: bin/fastjet-config)
+    said = _norm(_run([script, "--prefix"]) or "")
+    relocated = bool(said) and os.path.realpath(said) != os.path.realpath(prefix)
     p = _provider("fastjet", version, prefix, script, inc=[inc], libdir=[libdir], libs=libs, abi=_cxx11(main),
+                  bin=[] if relocated else _own_bin(prefix, "fastjet-config"),
                   preload=[_lib_file(libdir, l) for l in reversed(libs)], langs=["cpp", "cling"] + (["python"] if wheel else []),
                   module="fastjet" if wheel else None, py=[os.path.dirname(prefix)] if wheel else [],
-                  headers=["fastjet/ClusterSequence.hh"], extra={"soname": elf(main)["soname"], "wheel": wheel})
+                  headers=["fastjet/ClusterSequence.hh"],
+                  extra={"soname": elf(main)["soname"], "wheel": wheel, "config_elsewhere": said if relocated else None})
     out = [p]
     contrib = _lib_file(libdir, "fastjetcontribfragile")
     cdir = os.path.join(inc, "fastjet", "contrib")
@@ -1024,9 +1122,10 @@ def _probe_pythia8(script):
     others = [d for d in cx["inc"] if d != inc]
     extra_dirs = [d for d in lb["libdir"] if d != libdir]
     main = _lib_file(libdir, "pythia8")
+    tools = _own_bin(prefix, "pythia8-config")
     return [_provider("pythia8", m.group(1) if m else "?", prefix, script, inc=[inc] + others, libdir=[libdir] + extra_dirs,
                       libs=["pythia8"] + [l for l in lb["libs"] if l == "z"], defs=[d for d in cx["defs"] if d == "GZIP"],
-                      env={"PYTHIA8DATA": xml} if xml else {}, preload=[main], abi=_cxx11(main), langs=["cpp", "cling"],
+                      env={"PYTHIA8DATA": xml} if xml else {}, preload=[main], abi=_cxx11(main), langs=["cpp", "cling"], bin=tools,
                       headers=["Pythia8/Pythia.h"],
                       extra={"lhapdf6_plugin": bool(_lib_file(libdir, "pythia8lhapdf6"))})]
 
@@ -1155,8 +1254,11 @@ def _probe_python(exe):
             if os.path.isdir(os.path.join(inc, "torch")) and _lib_file(lib, "torch"):
                 c10 = _lib_file(lib, "c10")
                 abi = _cxx11(c10) if c10 else None
+                # the C++ standard libtorch insists on (2.10 and later: C++20), as its own headers say it
+                need = [int(m[2:4]) for h in (("torch", "csrc", "api", "include", "torch", "all.h"), ("c10", "macros", "Macros.h"))
+                        for m in re.findall(r"__cplusplus\s*<\s*(\d{4})\d\dL", _read(os.path.join(inc, *h)))]
                 p.update(inc=[inc, os.path.join(inc, "torch", "csrc", "api", "include")], libdir=[lib],
-                         libs=["torch", "torch_cpu", "c10"], std=17, abi=abi,
+                         libs=["torch", "torch_cpu", "c10"], std=max(need + [17]), abi=abi,
                          defs=["_GLIBCXX_USE_CXX11_ABI=%d" % abi] if abi is not None and not WINDOWS else [],
                          cmake=[os.path.join(path, "share", "cmake", "Torch")], langs=["python", "cpp"])
         if n == "tensorflow":
@@ -1285,14 +1387,19 @@ def _probe_sphere():
                              extra={"modules": {"fastjet": ":fjet", "fjcontrib": ":fjco", "hepmc3": ":hepmc", "clhep": ":clhep",
                                                 "minuit2": ":minuit2", "minuit": ":minuit", "root": ":rootlab",
                                                 "golem95": ":golem"}}))
-        # Golem95: Sphere's Java port is always there; the Fortran library is, once Sphere has built it for a compiler
+        # Golem95: Sphere's Java port is always there; the network's own build (C, C++, Cling, Python, Julia and
+        # Fortran) once it is made for this side; else the Fortran library ':golem native build' made, when it was
+        # made for this side's kind of objects (the folder is shared by both sides of WSL)
         out.append(_provider("golem95", "1.3.4 (Sphere's Java port)", root, os.path.join(root, "Sphere.jar"), langs=["java"],
                              extra={"command": ":golem", "oneloop": "3.6.1"}))
+        native_ = _probe_golem95()
+        out += native_
         build = os.path.join(root, "config", "bridge", "build")
-        for d in (sorted(os.listdir(build)) if os.path.isdir(build) else []):
+        for d in (sorted(os.listdir(build)) if os.path.isdir(build) and not native_ else []):
             lib_a = os.path.join(build, d, "lib", "libgolem95.a")
             inc = os.path.join(build, d, "include", "golem95")
-            if d.startswith("golem95-") and os.path.isfile(lib_a) and os.path.isfile(os.path.join(inc, "matrice_s.mod")):
+            if d.startswith("golem95-") and os.path.isfile(lib_a) and os.path.isfile(os.path.join(inc, "matrice_s.mod")) \
+                    and _archive_here(lib_a):
                 out.append(_provider("golem95", "1.3.4", os.path.join(build, d), lib_a, inc=[inc],
                                      libdir=[os.path.dirname(lib_a)], libs=["golem95"], langs=["fortran"],
                                      extra={"built_by": "sphere", "command": ":golem native"}))
@@ -1306,6 +1413,453 @@ def _probe_sphere():
                              module="sphere_mlink", langs=["cpp", "python", "julia", "java", "fortran"],
                              headers=["sphere_mlink.hpp"], extra={"folder": native(mlink)}))
     return out
+
+
+# ---------------------------------------------------------------------------
+# Golem95 for every language: its Fortran built by the network, with a C interface
+# ---------------------------------------------------------------------------
+#
+# Golem95 is Fortran without a C interface, and no installation of it is usually on a machine. The network builds it
+# for each side, once, from the sources Sphere carries (Golem95 1.3.4 and OneLOop 3.6.1 with Sphere's fix, as ':golem
+# native build' does), with Sphere's C interface (sphere_golem95.f90, sphere_golem95_guard.c, sphere_golem95.h):
+# a shared library C, C++, Cling, Python (sphere_golem95, through ctypes) and Julia (SphereSNN.golem95, ccall) call, and
+# the static library and modules a Fortran program uses. It is written in bridge/snn/<side>/golem95, and nowhere else.
+
+GOLEM95_VERSION = "1.3.4"
+GOLEM95_FIXES = 2          # the fixes of the sources Sphere carries: com.sphere.core.golem95.GolemNative.FIXES
+# The digits of a LoopTools name Golem95's g*0i read, A to F, once Sphere's fix 2 has them read whole: aa00, bb001,
+# cc0000, dd00001 are computed (sphere_golem95_guard.c refuses longer names, before Golem95 reads them)
+GOLEM95_DIGITS = {1: 2, 2: 3, 3: 4, 4: 5, 5: 5, 6: 6}
+GOLEM95_SOURCES = "com/sphere/core/golem95/fortran/golem95-%s/" % GOLEM95_VERSION
+GOLEM95_INTERFACE = ("sphere_golem95.f90", "sphere_golem95_guard.c", "sphere_golem95.h")
+
+
+def _archive_here(path):
+    """Whether a static library holds objects this side can link: ELF on Linux, COFF on Windows, Mach-O on macOS.
+    (config/bridge/build is seen from both sides of WSL: a library gfortran made on Windows is no Linux one.)"""
+    try:
+        with open(path, "rb") as f:
+            if f.read(8) != b"!<arch>\n":
+                return False
+            for _ in range(8):
+                head = f.read(60)
+                if len(head) < 60:
+                    return False
+                name, size = head[:16].strip(), int(head[48:58].strip() or 0)
+                if name in (b"/", b"//", b"/SYM64/", b"__.SYMDEF", b"__.SYMDEF SORTED") or name.startswith(b"#1/__.SYMDEF"):
+                    f.seek(size + (size & 1), 1)
+                    continue
+                magic = f.read(4)
+                if magic == b"\x7fELF":
+                    return LINUX
+                if magic[:2] in (b"\x64\x86", b"\x4c\x01", b"\x64\xaa"):
+                    return WINDOWS
+                if magic in (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe"):
+                    return sys.platform == "darwin"
+                return False
+    except (OSError, ValueError):
+        return False
+    return False
+
+
+def golem95_folder():
+    """Where the network's Golem95 of this side is: bridge/snn/<side>/golem95."""
+    return os.path.join(folder(), "golem95")
+
+
+def _golem95_files(d=None):
+    """The shared library (C interface), its import library on Windows, the static library and the modules' folder of
+    a build of Golem95."""
+    d = d or golem95_folder()
+    shared = os.path.join(d, "bin", "sphere_golem95.dll") if WINDOWS else os.path.join(
+        d, "lib", "libsphere_golem95.dylib" if sys.platform == "darwin" else "libsphere_golem95.so")
+    return {"shared": shared, "implib": os.path.join(d, "lib", "libsphere_golem95.dll.a"),
+            "static": os.path.join(d, "lib", "libgolem95.a"), "mod": os.path.join(d, "include", "golem95"),
+            "info": os.path.join(d, "build.json")}
+
+
+def golem95_build_info(d=None):
+    f = _golem95_files(d)
+    try:
+        with open(f["info"], encoding="utf-8") as fh:
+            info = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    ok = all(os.path.isfile(f[k]) for k in ("shared", "static")) and os.path.isfile(os.path.join(f["mod"], "matrice_s.mod"))
+    return info if ok and info.get("fixes") == GOLEM95_FIXES else None
+
+
+def golem95_library():
+    """The network's Golem95 shared library of this side, or None when it is not built."""
+    return _golem95_files()["shared"] if golem95_build_info() else None
+
+
+def _probe_golem95():
+    info = golem95_build_info()
+    if not info:
+        return []
+    d, f, lib = golem95_folder(), _golem95_files(), lib_folder()
+    libdir = os.path.dirname(f["implib"] if WINDOWS else f["shared"])
+    return [_provider("golem95", GOLEM95_VERSION, d, f["shared"], inc=[lib, f["mod"]], libdir=[libdir],
+                      libs=["sphere_golem95"], preload=[f["shared"]], langs=["cpp", "cling", "python", "julia", "fortran"],
+                      module="sphere_golem95", py=[lib], headers=["sphere_golem95.h"],
+                      bin=[os.path.dirname(f["shared"])] if WINDOWS else [],      # a program linked to the DLL finds it
+                      env={"SPHERE_GOLEM95_LIB": f["shared"]},
+                      extra={"built_by": "sphere", "ctypes": True, "fortran": {"inc": f["mod"], "lib": f["static"]},
+                             "compiler": info.get("compiler"), "compiler_version": info.get("compiler_version"),
+                             "oneloop": "3.6.1", "checked": info.get("checked")})]
+
+
+def _golem95_sources():
+    """The Golem95 and OneLOop sources Sphere carries, in the order their modules need: [(rel, bytes)] -- from
+    Sphere.jar, else from Sphere's src folder; and Sphere's C interface, from this library's folder."""
+    import zipfile
+    root = sphere_root()
+    files, order = {}, None
+    jar = os.path.join(root, "Sphere.jar") if root else None
+    if jar and os.path.isfile(jar):
+        try:
+            with zipfile.ZipFile(jar) as z:
+                names = {n[len(GOLEM95_SOURCES):]: n for n in z.namelist() if n.startswith(GOLEM95_SOURCES) and not n.endswith("/")}
+                if "build-order.txt" in names:
+                    files = {rel: z.read(n) for rel, n in names.items() if rel.endswith((".f90", ".txt"))}
+        except (OSError, zipfile.BadZipFile):
+            files = {}
+    if not files and root:
+        base = os.path.join(root, "src", *GOLEM95_SOURCES.strip("/").split("/"))
+        for dirpath, _, fnames in os.walk(base):
+            for fn in fnames:
+                if fn.endswith((".f90", ".txt")):
+                    full = os.path.join(dirpath, fn)
+                    with open(full, "rb") as fh:
+                        files[os.path.relpath(full, base).replace("\\", "/")] = fh.read()
+    if "build-order.txt" not in files:
+        raise SnnError("this Sphere carries no Golem95 sources (%s in Sphere.jar or src)" % GOLEM95_SOURCES)
+    order = [l.strip() for l in files["build-order.txt"].decode("utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    missing = [r for r in order if r not in files]
+    if missing:
+        raise SnnError("Golem95's sources are incomplete: %s" % ", ".join(missing[:5]))
+    out = [(r, files[r]) for r in order]
+    for name in GOLEM95_INTERFACE:
+        p = os.path.join(lib_folder(), name)
+        if not os.path.isfile(p):
+            raise SnnError("Sphere's C interface to Golem95 is missing: %s" % p)
+        with open(p, "rb") as fh:
+            out.append(("sphere/" + name, fh.read()))
+    return out
+
+
+def _compilers(cfg=None):
+    """This side's gfortran and the C compiler beside it: settings.conf's FORTRAN_DIR and GCC_DIR when they are this
+    side's, else what PATH has."""
+    cfg = settings() if cfg is None else cfg
+    exe = ".exe" if WINDOWS else ""
+
+    def mine(v):
+        v = native(v or "")
+        if not v or (not WINDOWS and (v.lower().endswith(".exe") or v.startswith("/mnt/"))):
+            return None
+        return v if os.path.isfile(v) else None
+    fc = mine(cfg.get("ENV_FC")) or mine(cfg.get("FORTRAN_DIR")) or shutil.which("gfortran")
+    if not fc:
+        return None, None
+    beside = os.path.join(os.path.dirname(fc), "gcc" + exe)
+    cc = beside if os.path.isfile(beside) else (mine(cfg.get("GCC_DIR")) or shutil.which("gcc") or shutil.which("cc"))
+    return fc, cc
+
+
+def golem95_build(force=False, progress=None, cfg=None):
+    """Golem95 built for this side (once): the network's shared library with Sphere's C interface, the static
+    library and the modules a Fortran program uses, in bridge/snn/<side>/golem95. Made in a folder of its own and
+    put in place whole, so a build stopped half-way is never taken; checked on closed forms before it is. One build
+    at a time on a side: another one under way is waited for. Returns (the folder, whether it was built now)."""
+    import hashlib
+    say = progress or (lambda s: None)
+    fc, cc = _compilers(cfg)
+    if not fc or not cc:
+        raise SnnError("no gfortran and C compiler on this side to build Golem95 (FORTRAN_DIR in settings.conf, or gfortran on PATH)")
+    sources = _golem95_sources()
+    digest = hashlib.sha256(b"".join(r.encode("utf-8") + b"\0" + data for r, data in sources)).hexdigest()[:16]
+    final = golem95_folder()
+
+    def current():
+        info = golem95_build_info()
+        return bool(info) and info.get("sources") == digest and info.get("compiler") == fc
+
+    if current() and not force:
+        return final, False
+    os.makedirs(folder(), exist_ok=True)
+    lock = final + ".lock"
+    _take_lock(lock)
+    try:
+        if current() and not force:         # built by the process waited for
+            return final, False
+        for d in os.listdir(folder()):      # what a build stopped half-way left (the lock is ours: none runs)
+            if d.startswith(("golem95.part-", "golem95.old-")):
+                shutil.rmtree(os.path.join(folder(), d), ignore_errors=True)
+        _golem95_make(final, sources, digest, fc, cc, say)
+        return final, True
+    finally:
+        try:
+            os.remove(lock)
+        except OSError:
+            pass
+
+
+def _golem95_make(final, sources, digest, fc, cc, say):
+    fcv = (_run([fc, "--version"]) or "").splitlines()[:1]
+    work = "%s.part-%d" % (final, os.getpid())
+    shutil.rmtree(work, ignore_errors=True)
+    src, obj, mod = os.path.join(work, "src"), os.path.join(work, "obj"), os.path.join(work, "include", "golem95")
+    for d in (src, obj, mod, os.path.join(work, "lib"), os.path.join(work, "bin")):
+        os.makedirs(d, exist_ok=True)
+    env = sandbox_env()
+    env["PATH"] = os.path.dirname(fc) + os.pathsep + env.get("PATH", "")    # MSYS2's compilers find their DLLs beside them
+    pic = [] if WINDOWS else ["-fPIC"]
+    log = []
+
+    def run(cmd, what):
+        p = subprocess.run(cmd, cwd=work, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                           timeout=1800)
+        text = p.stdout.decode("utf-8", "replace")
+        log.append("$ " + " ".join(cmd) + "\n" + text)
+        if p.returncode != 0:
+            with open(os.path.join(work, "build.log"), "w", encoding="utf-8") as fh:
+                fh.write("\n".join(log))
+            raise SnnError("Golem95's %s does not compile with %s:\n%s" % (what, fc, text.strip()[-1500:]))
+
+    t0 = time.time()
+    fortran = [(r, data) for r, data in sources if r.endswith(".f90")]
+    objects = [os.path.join(obj, os.path.basename(r)[:-4] + ".o") for r, _ in fortran]
+    golem = [o for (r, _), o in zip(fortran, objects) if not r.startswith("sphere/")]
+    # A file is compiled once the modules it uses are written: the files read for their 'module' and 'use' lines,
+    # and compiled side by side as soon as they can be, on every processor (the order of build-order.txt, in turn).
+    defines, uses = {}, []
+    for k, (rel, data) in enumerate(fortran):
+        path = os.path.join(src, *rel.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(data)
+        text = data.decode("utf-8", "replace").lower()
+        for m in re.findall(r"^\s*module\s+(\w+)\s*(?:!.*)?$", text, re.M):
+            if m != "procedure":
+                defines.setdefault(m, k)
+        uses.append(set(re.findall(r"^\s*use(?:\s+|\s*,\s*\w+\s*::\s*|\s*::\s*)(\w+)", text, re.M)))
+    after = [{defines[u] for u in us if u in defines and defines[u] != k} for k, us in enumerate(uses)]
+    from concurrent.futures import ThreadPoolExecutor, FIRST_COMPLETED, wait
+    done, running, failed = set(), {}, []
+    with ThreadPoolExecutor(max_workers=_build_workers()) as pool:
+        while len(done) < len(fortran) and not failed:
+            for k, (rel, _) in enumerate(fortran):
+                if k not in done and k not in running and after[k] <= done:
+                    path = os.path.join(src, *rel.split("/"))
+                    running[k] = pool.submit(run, [fc, "-O2", "-w"] + pic + ["-c", path, "-J", mod, "-I", mod, "-o", objects[k]], rel)
+            if not running:
+                raise SnnError("Golem95's sources use modules none of them defines: %s" % ", ".join(
+                    fortran[k][0] for k in range(len(fortran)) if k not in done))
+            finished, _ = wait(list(running.values()), return_when=FIRST_COMPLETED)
+            for k in [k for k, f in running.items() if f in finished]:
+                try:
+                    running.pop(k).result()
+                    done.add(k)
+                except SnnError as e:
+                    failed.append(e)
+            if len(done) % 10 == 0 or len(done) == len(fortran):
+                say("  Golem95: %d of %d sources compiled (%.0f s)" % (len(done), len(fortran), time.time() - t0))
+        for f in running.values():
+            f.cancel()
+    if failed:
+        raise failed[0]
+    for rel, data in sources:
+        if rel.endswith((".c", ".h")):
+            with open(os.path.join(src, os.path.basename(rel)), "wb") as fh:
+                fh.write(data)
+    guard = os.path.join(obj, "sphere_golem95_guard.o")
+    run([cc, "-O2", "-std=c11", "-DSPHERE_GOLEM95_BUILDING"] + pic + ["-fvisibility=hidden", "-c",
+         os.path.join(src, "sphere_golem95_guard.c"), "-o", guard], "C interface")
+    objects.append(guard)
+    f = _golem95_files(work)
+    ar = os.path.join(os.path.dirname(fc), "ar" + (".exe" if WINDOWS else ""))
+    run([ar if os.path.isfile(ar) else (shutil.which("ar") or "ar"), "rcs", f["static"]] + golem, "static library")
+    if WINDOWS:     # self-contained: gfortran's runtime inside, so Windows' Python and Julia load it as it is
+        run([fc, "-shared", "-o", f["shared"]] + objects + ["-static", "-Wl,--out-implib," + f["implib"]], "shared library")
+    else:
+        run([fc, "-shared", "-o", f["shared"]] + objects + ["-Wl,-Bsymbolic", "-Wl,-soname,libsphere_golem95.so"], "shared library")
+    # held to its closed forms in a process of its own: this one never holds the library (a folder whose file is open
+    # cannot be renamed on WSL's /mnt), and a library that crashes ends that process, not the build
+    p = subprocess.run([sys.executable, os.path.join(lib_folder(), "sphere_snn.py"), "golem95-selftest", f["shared"]],
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, env=env, timeout=600)
+    said = p.stdout.decode("utf-8", "replace").strip().splitlines()
+    mark = [l[len("SNNG95 "):] for l in said if l.startswith("SNNG95 ")]    # OneLOop's banner may come after it
+    try:
+        checked = json.loads(mark[-1]) if p.returncode == 0 and mark else None
+    except ValueError:
+        checked = None
+    if not isinstance(checked, dict):
+        why = [l for l in said if l.strip() and not l.lstrip().startswith("#")]
+        raise SnnError("the Golem95 built does not pass its check, so it is not taken: %s" % (
+            why[-1] if why else "the check ended (%d)" % p.returncode))
+    info = {"version": GOLEM95_VERSION, "oneloop": "3.6.1", "fixes": GOLEM95_FIXES, "sources": digest, "compiler": fc,
+            "compiler_version": fcv[0] if fcv else "", "c_compiler": cc, "side": side(), "made": time.time(),
+            "seconds": round(time.time() - t0, 1), "checked": checked}
+    with open(f["info"], "w", encoding="utf-8") as fh:
+        json.dump(info, fh, indent=1)
+    with open(os.path.join(work, "sphere-fixes.txt"), "w", encoding="utf-8") as fh:
+        fh.write("%d\n" % GOLEM95_FIXES)
+    shutil.rmtree(src, ignore_errors=True)
+    old = final + ".old-%d" % os.getpid()
+    try:
+        if os.path.isdir(final):
+            os.replace(final, old)
+        os.replace(work, final)
+    except OSError as e:
+        shutil.rmtree(work, ignore_errors=True)
+        raise SnnError("the Golem95 built could not take the place of %s, which a running program holds (%s): close it "
+                       "and build again" % (final, e))
+    shutil.rmtree(old, ignore_errors=True)
+    say("  Golem95 built in %.0f s: %s" % (time.time() - t0, _golem95_files(final)["shared"]))
+
+
+def _build_workers():
+    """Compilations side by side: one a processor, at most 8, and no more than the memory left holds (gfortran -O2
+    takes up to half a gigabyte on Golem95's largest files; a WSL of 2 GB holds two)."""
+    n = max(1, min(8, os.cpu_count() or 1))
+    m = re.search(r"^MemAvailable:\s+(\d+)\s+kB", _read("/proc/meminfo"), re.M) if LINUX else None
+    if m:
+        n = max(1, min(n, int(m.group(1)) // (512 * 1024)))
+    return n
+
+
+def golem95_ensure(progress=None):
+    """Golem95 built for this side when it can be and is not yet (or was built from other sources, or by another
+    compiler): what Sphere runs in the background once the network is written (Snn.prepare), and the check. Never an
+    error: a side without gfortran reaches Golem95 through Java only, and [SNN] SNN_GOLEM95=off keeps it unbuilt.
+    True when a build was made now."""
+    if (settings().get("SNN_GOLEM95") or "on").strip().lower() in ("off", "0", "no", "false"):
+        return False
+    fc, cc = _compilers()
+    if not fc or not cc:
+        return False
+    try:
+        return golem95_build(progress=progress)[1]
+    except (SnnError, OSError, subprocess.SubprocessError) as e:
+        sys.stderr.write("snn: Golem95 was not built for %s: %s\n" % (side(), e))
+        return False
+
+
+def _alive(pid):
+    """Whether a process of this side runs (os.kill(pid, 0) would end it on Windows: it is asked, not signaled)."""
+    if WINDOWS:
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.OpenProcess(0x1000, False, int(pid))         # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        code = ctypes.c_ulong()
+        ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+        k.CloseHandle(h)
+        return bool(ok) and code.value == 259               # STILL_ACTIVE
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except PermissionError:
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def _take_lock(path, wait=3600.0):
+    """One process at a time: the lock file made exclusively, a lock whose process is gone taken over, another waited
+    for (as long as it builds, at most wait seconds)."""
+    t0 = time.time()
+    while True:
+        try:
+            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            with os.fdopen(fd, "w") as fh:
+                fh.write("%d %f\n" % (os.getpid(), time.time()))
+            return
+        except FileExistsError:
+            try:
+                pid = int((_read(path).split() or ["0"])[0])
+            except ValueError:
+                pid = 0
+            if not pid or not _alive(pid):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+                continue
+            if time.time() - t0 > wait:
+                raise SnnError("another process (%d) is building Golem95 for %s" % (pid, side()))
+            time.sleep(5)
+
+
+def _golem95_ready(c):
+    """The connectome given the network's Golem95 of this side, as it is now. Golem95 is built apart, never while the
+    network is written (golem95_ensure, a few minutes once): what Sphere starts next reaches it."""
+    return _golem95_merge(c)
+
+
+def _golem95_merge(c):
+    """The connectome given the network's Golem95 of this side as it is now: a connectome kept from before it was
+    built (or rebuilt, or removed) is told, without the whole machine looked at again."""
+    natives = _probe_golem95()
+    have = c.get("neurons", {}).get("golem95", {}).get("providers", [])
+    mine = [p for p in have if p["extra"].get("ctypes")]
+    if [p["origin"] for p in mine] == [p["origin"] for p in natives] and \
+            all(p["extra"].get("checked") == q["extra"].get("checked") for p, q in zip(mine, natives)):
+        return c
+    c = dict(c)
+    c["neurons"] = dict(c.get("neurons", {}))
+    keep = [p for p in have if not p["extra"].get("ctypes") and not (natives and "fortran" in p["langs"])]
+    if natives or keep:
+        c["neurons"]["golem95"] = _neuron_table(natives + keep)["golem95"]
+    for py in c.get("pythons", []):         # every Python of this side reaches it, through ctypes
+        can = dict(py.get("can", {}))
+        if natives:
+            can.setdefault("golem95", "snn.use('golem95')")
+        elif can.get("golem95") == "snn.use('golem95')":
+            del can["golem95"]
+        py["can"] = can
+    return c
+
+
+def _golem95_selftest(path):
+    """A build held to closed forms before it is taken: A0(m^2) = m^2/eps + m^2 (1 - ln(m^2/mu^2)), A00(m^2) =
+    m^4/4 (1/eps + 3/2 - ln(m^2/mu^2)) (the name Golem95 1.3.4 read cut short: Sphere's fix 2), B0(p^2; 0, 0) =
+    1/eps + 2 - ln(-p^2/mu^2); a rank Golem95 does not compute refused, and a STOP of the Fortran returned as an error."""
+    import ctypes
+    so = ctypes.CDLL(path)
+    so.sphere_golem95_integral.restype = ctypes.c_int
+    so.sphere_golem95_integral.argtypes = [ctypes.c_char_p, ctypes.POINTER(ctypes.c_double), ctypes.c_int, ctypes.c_double,
+                                           ctypes.POINTER(ctypes.c_double)]
+    so.sphere_golem95_error.restype = ctypes.c_char_p
+    so.sphere_golem95_check_guard.restype = ctypes.c_int
+    if so.sphere_golem95_check_guard() != 0:
+        raise SnnError("in the Golem95 built, a Fortran STOP does not come back as an error: it is not taken")
+
+    def call(name, args, mu2=1.0):
+        a = (ctypes.c_double * len(args))(*args)
+        out = (ctypes.c_double * 6)()
+        st = so.sphere_golem95_integral(name.encode(), a, len(args), mu2, out)
+        return st, list(out)
+    st, a0 = call("aa0", [4.0], 2.0)
+    want = [0.0, 0.0, 4.0, 0.0, 4.0 * (1.0 - math.log(4.0 / 2.0)), 0.0]
+    if st < 0 or max(abs(x - y) for x, y in zip(a0, want)) > 1e-12:
+        raise SnnError("the Golem95 built gives A0(4) = %s, not %s: it is not taken" % (a0, want))
+    st, b0 = call("bb0", [-3.0, 0.0, 0.0], 1.0)
+    want = [0.0, 0.0, 1.0, 0.0, 2.0 - math.log(3.0), 0.0]
+    if st < 0 or max(abs(x - y) for x, y in zip(b0, want)) > 1e-12:
+        raise SnnError("the Golem95 built gives B0(-3; 0, 0) = %s, not %s: it is not taken" % (b0, want))
+    # Sphere's fix 2: the highest rank of ga0i read whole, A00(m^2) = m^4/4 (1/eps + 3/2 - ln(m^2/mu^2)), not A0
+    st, a00 = call("aa00", [4.0], 2.0)
+    want = [0.0, 0.0, 4.0, 0.0, 4.0 * (1.5 - math.log(4.0 / 2.0)), 0.0]
+    if st < 0 or max(abs(x - y) for x, y in zip(a00, want)) > 1e-12:
+        raise SnnError("the Golem95 built gives A00(4) = %s, not %s: its sources lack Sphere's fix 2, it is not taken" % (a00, want))
+    st, _ = call("dd000000", [0.0] * 10)
+    if st != -1:
+        raise SnnError("the Golem95 built did not refuse dd000000, a rank its gd0i does not compute")
+    return {"A0(4; mu2=2)": a0[2:5:2], "A00(4; mu2=2)": a00[2:5:2], "B0(-3; 0, 0)": b0[2:5:2], "STOP": "comes back as an error"}
 
 
 def _scan(roots):
@@ -1476,6 +2030,8 @@ def _python_access(provs, pythons):
                 can.setdefault("root", "snn.use('root')")
             if p["neuron"] in ("lhapdf", "yoda", "rivet") and p["py"] and any("python" + mm in d for d in p["py"]):
                 can.setdefault(p["neuron"], "snn.use('%s')" % p["neuron"])
+            if p["extra"].get("ctypes") and "python" in p["langs"]:
+                can.setdefault(p["neuron"], "snn.use('%s')" % p["neuron"])
         if "root" in can:
             for p in provs:
                 if "cling" in p["langs"] and p["neuron"] not in can:
@@ -1533,6 +2089,9 @@ def detect(rescan=False, local=False, quiet=True, raw=False):
             with open(path, encoding="utf-8") as fh:
                 c = json.load(fh)
             if c.get("format") == FORMAT and _still_true(c) and (local or not WINDOWS or "remote" in c):
+                c = _golem95_merge(c)
+                if WINDOWS and not local:
+                    c = _remote_fresh(c)
                 return c if raw else _apply_declared(c)
         except (OSError, ValueError):
             pass
@@ -1548,16 +2107,13 @@ def detect(rescan=False, local=False, quiet=True, raw=False):
          "pythons": pythons, "neurons": _neuron_table(provs), "stamps": stamps, "prefer": cfg.get("SNN_PREFER", ""),
          "declared_seen": _declared_paths()}
     if WINDOWS and not local:
-        c["remote"] = {}
+        c["remote"], c["remote_seen"] = {}, {}
         for d in _wsl_distros(cfg):
             got = _detect_wsl(d, rescan)
             if got:
-                c["remote"][got.get("side", "wsl-" + d)] = {"python": got.get("python"), "distro": d,
-                                                          "neurons": {k: {"version": v["providers"][0]["version"],
-                                                                          "langs": sorted({l for p in v["providers"] for l in p["langs"]})}
-                                                                      for k, v in got.get("neurons", {}).items()},
-                                                          "can": next((p.get("can", {}) for p in got.get("pythons", [])
-                                                                       if p["python"] == got.get("python")), {})}
+                sd = got.get("side", "wsl-" + d)
+                c["remote"][sd] = _remote_entry(got, d)
+                c["remote_seen"][sd] = _mtime(os.path.join(network_folder(), sd, "connectome.json"))
     c["seconds"] = round(time.time() - t0, 2)
     try:
         os.makedirs(folder(), exist_ok=True)
@@ -1568,6 +2124,50 @@ def detect(rescan=False, local=False, quiet=True, raw=False):
         if not quiet:
             sys.stderr.write("snn: cannot write %s: %s\n" % (path, e))
     return c if raw else _apply_declared(c)
+
+
+def _mtime(path):
+    try:
+        return os.path.getmtime(path)
+    except OSError:
+        return 0.0
+
+
+def _remote_entry(got, distro):
+    """What Windows keeps of a WSL distribution's connectome: its Python, its neurons' versions and languages, and what
+    that Python can hold."""
+    return {"python": got.get("python"), "distro": distro,
+            "neurons": {k: {"version": v["providers"][0]["version"], "langs": sorted({l for p in v["providers"] for l in p["langs"]})}
+                        for k, v in got.get("neurons", {}).items()},
+            "can": next((p.get("can", {}) for p in got.get("pythons", []) if p["python"] == got.get("python")), {})}
+
+
+def _remote_fresh(c):
+    """Windows' connectome with each WSL distribution's as that one wrote it last: the network's folder is shared by
+    both sides, so a connectome WSL wrote since (a neuron found, Golem95 built, [SNN] changed) is read as it is,
+    without starting WSL."""
+    seen = dict(c.get("remote_seen", {}))
+    remote, changed = dict(c.get("remote", {})), False
+    for sd, r in list(remote.items()):
+        p = os.path.join(network_folder(), sd, "connectome.json")
+        t = _mtime(p)
+        if t and t > seen.get(sd, c.get("made", 0)) + 1:
+            try:
+                with open(p, encoding="utf-8") as fh:
+                    got = _apply_declared(json.load(fh), declared(sd))
+                remote[sd] = _remote_entry(got, r.get("distro") or sd[4:])
+                seen[sd] = t
+                changed = True
+            except (OSError, ValueError, KeyError):
+                continue
+    if not changed:
+        return c
+    c = dict(c, remote=remote, remote_seen=seen)
+    try:
+        _write_text(os.path.join(folder(), "connectome.json"), json.dumps(c, indent=1))
+    except OSError:
+        pass
+    return c
 
 
 def _still_true(c):
@@ -1850,13 +2450,22 @@ def env_of(c, names=None, light=False):
     paths = {"PATH": [os.path.join(me, "bin")], "LD_LIBRARY_PATH": [], "PYTHONPATH": [lib], "ROOT_INCLUDE_PATH": [lib],
              "CMAKE_PREFIX_PATH": [os.path.join(me, "cmake")], "PKG_CONFIG_PATH": [os.path.join(me, "pkgconfig")]}
     data = {}
+
+    def one_installation(n):
+        # Cling reads a header from the first folder of its include path that has it, and ROOT_INCLUDE_PATH comes
+        # first: a neuron the machine has twice (the FastJet wheel's and MadGraph's) is left out of it, or a process
+        # holding the other one (Rivet brings MadGraph's) would compile against the wrong headers and crash.
+        # snn.cpp and snn_load.C give Cling the headers of the installation they load.
+        return len({tuple(q["inc"]) for q in c["neurons"].get(n, {}).get("providers", [])
+                    if q["inc"] and ("cpp" in q["langs"] or "cling" in q["langs"])}) <= 1
     for n in _order(chosen)[::-1]:
         p = chosen[n]
         paths["PATH"] += p["bin"]
         paths["LD_LIBRARY_PATH"] += p["libdir"]
         if n in ("root", "lhapdf", "yoda", "rivet") and not light:
             paths["PYTHONPATH"] += p["py"]
-        paths["ROOT_INCLUDE_PATH"] += [d for d in p["inc"] if "root" not in n]
+        if "root" not in n and (names or one_installation(n)):      # neurons named: theirs, as chosen together
+            paths["ROOT_INCLUDE_PATH"] += p["inc"]
         paths["CMAKE_PREFIX_PATH"] += p["cmake"]
         data.update(p["env"])
     if light:
@@ -1868,6 +2477,10 @@ def env_of(c, names=None, light=False):
     out += [(k, v, "set") for k, v in sorted(data.items())]
     if light:
         out.append(("PYTHONPYCACHEPREFIX", os.path.join(os.path.dirname(me), "pycache"), "default"))
+        if c.get("python"):
+            # the network's Python of this side: what a client of the gateway (Julia's, C++'s, Fortran's) installs the
+            # gateway with when it finds it not installed (sphere_mlink.py --ensure)
+            out.append(("SPHERE_SNN_PYTHON", c["python"], "default"))
         if c["neurons"].get("julia"):
             out.append(("JULIA_LOAD_PATH", os.path.join(me, "julia"), "append"))
     return out
@@ -2020,6 +2633,40 @@ exec "@PYTHON@" "@CORTEX@" config "$@"
 '''
 
 
+FASTJET_CONFIG = r'''#!/bin/sh
+# fastjet-config -- written by sphere_snn.py for the FastJet the network chose, FastJet %(version)s in %(prefix)s,
+# whose own fastjet-config names the folder it was built in (%(elsewhere)s), not where it is.
+prefix='%(prefix)s'
+libdir='%(libdir)s'
+plugins=no
+rpath=yes
+out=
+for a in "$@"; do
+  case "$a" in
+    --plugins|--plugins=yes) plugins=yes ;;
+    --plugins=no) plugins=no ;;
+    --rpath|--rpath=yes) rpath=yes ;;
+    --rpath=no) rpath=no ;;
+  esac
+done
+for a in "$@"; do
+  case "$a" in
+    -h|--help) echo "usage: fastjet-config [--prefix] [--version] [--cxxflags] [--libs [--plugins] [--rpath=no]] [--shared]"; exit 0 ;;
+    --prefix) out="$out $prefix" ;;
+    --version) out="$out %(version)s" ;;
+    --cxxflags|--cflags) out="$out -I%(inc)s" ;;
+    --libs)
+      r=
+      [ "$rpath" = yes ] && r="-Wl,-rpath,$libdir "
+      if [ "$plugins" = yes ]; then out="$out ${r}-L$libdir %(libs_plugins)s"; else out="$out ${r}-L$libdir %(libs)s"; fi ;;
+    --shared|--shared=yes) out="$out yes" ;;
+    --plugins*|--rpath*) ;;
+    *) echo "fastjet-config (written by Sphere for %(prefix)s): unknown option $a" >&2; exit 1 ;;
+  esac
+done
+echo $out
+'''
+
 JULIA_SHIM = """# SphereSNN, for `using SphereSNN` in what Sphere starts: JULIA_LOAD_PATH names this folder, the module is the one of
 # Sphere's bridge library. Never precompiled: nothing is written to Julia's depot.
 __precompile__(false)
@@ -2031,7 +2678,7 @@ def write(c=None):
     """Writes, in this side's folder inside Sphere -- and nowhere else --, every way in, from what was found and what
     settings.conf [SNN] chose: env.json (what every process Sphere starts is given), thissnn.sh (read by Sphere's own
     terminals), the snn command, snn-config, CMake, pkg-config, snn_load.C, the Julia module."""
-    raw = c or detect(raw=True)
+    raw = _golem95_ready(c or detect(raw=True))
     c = _apply_declared(raw)
     me = raw.get("folder") or folder()
     os.makedirs(me, exist_ok=True)
@@ -2078,6 +2725,19 @@ def write(c=None):
     tool = os.path.join(me, "bin", "snn-config")
     _write_text(tool, SNN_CONFIG.replace("@PYTHON@", py).replace("@CORTEX@", cortex))
     os.chmod(tool, 0o755)
+    # the chosen FastJet's own fastjet-config names the folder it was built in (a wheel's): one that says where it is
+    fj = _default_set(c, "cling" if c["neurons"].get("root") else "cpp").get("fastjet")
+    shim = os.path.join(me, "bin", "fastjet-config")
+    if fj and fj["extra"].get("config_elsewhere") and fj["libdir"]:
+        base = [l for l in fj["libs"] if l in ("fastjettools", "fastjet")]
+        _write_text(shim, FASTJET_CONFIG % {"prefix": fj["prefix"], "elsewhere": fj["extra"]["config_elsewhere"],
+                                            "version": fj["version"], "inc": fj["inc"][0], "libdir": fj["libdir"][0],
+                                            "libs": " ".join("-l" + l for l in base),
+                                            "libs_plugins": " ".join("-l" + l for l in fj["libs"])})
+        os.chmod(shim, 0o755)
+        written.append("bin/fastjet-config")
+    elif os.path.isfile(shim):
+        os.remove(shim)
     os.makedirs(os.path.join(me, "cmake"), exist_ok=True)
     cpp_neurons = [n for n, info in c["neurons"].items() if any("cpp" in p["langs"] for p in info["providers"])]
     defaults = sorted(_default_set(c, "cpp"))
@@ -2227,11 +2887,22 @@ def _mapped():
     return out
 
 
-def _holding(lang="python"):
+def _written_connectome():
+    """This side's connectome as it was last written, the [SNN] section applied; None when there is none. Nothing is
+    looked at again: for what must answer at once (the import guard)."""
+    try:
+        with open(os.path.join(folder(), "connectome.json"), encoding="utf-8") as fh:
+            c = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    return _apply_declared(c) if c.get("format") == FORMAT and c.get("neurons") else None
+
+
+def _holding(lang="python", c=None):
     """What this process already holds, found from its modules and its mapped libraries: neuron -> installation.
     For Cling, only what holds a C++ library counts (pyhepmc carries its HepMC3 inside: it pins no HepMC3)."""
     held = {n: p for n, p in _HELD.items() if lang != "cling" or "cling" in p["langs"]}
-    c = connectome()
+    c = c or connectome()
     maps = _mapped()
     real_maps = {os.path.realpath(m) for m in maps}
     for n, info in c["neurons"].items():
@@ -2263,10 +2934,22 @@ def _python_choice(names, lang):
 
 
 def _preload(paths):
+    """Loads libraries into the process's global scope. A library may need symbols it does not name in its NEEDED
+    (MadGraph's libfastjetcontribfragile.so uses libfastjettools without linking it, and Rivet names the first before
+    the second): one that cannot load yet is tried again once the others are in, and only what never loads fails."""
     import ctypes
-    for p in paths:
-        if p and os.path.exists(p):
-            ctypes.CDLL(p, mode=getattr(ctypes, "RTLD_GLOBAL", 0))
+    todo = [p for p in paths if p and os.path.exists(p)]
+    while todo:
+        failed, last = [], None
+        for p in todo:
+            try:
+                ctypes.CDLL(p, mode=getattr(ctypes, "RTLD_GLOBAL", 0))
+            except OSError as e:
+                failed.append(p)
+                last = e
+        if len(failed) == len(todo):
+            raise last
+        todo = failed
 
 
 def _apply(p, lang):
@@ -2302,6 +2985,7 @@ def use(*names):
             raise SnnError("%s has no module for this Python (%s)%s" % (NEURONS.get(n, {}).get("title", n), sys.executable,
                                                                          "; it is in " + ", ".join(where) + ": snn.hub reaches it" if where else ""))
         held = _holding()
+        mine = _takeable(n, mine, held)
         p, err = (held[n] if n in held and held[n] in mine else None), None
         if p is None:
             for cand in mine:          # the newest this process can take beside what it holds
@@ -2310,7 +2994,7 @@ def use(*names):
                     p = cand
                     break
                 except SnnError as e:
-                    err = e
+                    err = err or e     # the reason of the first one, the installation preferred
             if p is None:
                 raise err
         _apply(p, "python")
@@ -2321,10 +3005,40 @@ def use(*names):
     return got[0] if len(got) == 1 else tuple(got)
 
 
+def _same_installation(p, q):
+    a, b = p.get("prefix"), q.get("prefix")
+    return p is q or (bool(a) and bool(b) and os.path.realpath(a) == os.path.realpath(b))
+
+
+def _brings_libraries(p):
+    """Whether an installation brings shared libraries into a process (what two copies of would clash), rather than
+    being a module that carries its library inside (pyhepmc, which holds its HepMC3 compiled in)."""
+    return any(x for x in p.get("preload", []))
+
+
+def _takeable(n, mine, held):
+    """The installations of a neuron this process can still take: once it holds one (its libraries mapped, its module
+    imported), that one only. A second copy of a library in one process takes the other's symbols -- MadGraph's
+    FastJet 3.4 under the wheel's 3.5 corrupts its first ClusterSequence --, so it is refused, saying why."""
+    if n not in held or not mine or not _brings_libraries(held[n]):
+        return mine
+    # a module that carries its library inside (pyhepmc its HepMC3) brings no second copy of a shared one
+    same = [p for p in mine if _same_installation(p, held[n]) or not _brings_libraries(p)]
+    if same:
+        return same
+    h, want = held[n], mine[0]
+    raise SnnError("%s %s (%s) is loaded in this process already; the module asked for is %s's (%s), and a second copy "
+                   "of a library cannot share one process. Use it in another process (snn.hub, snn.remote), or import "
+                   "it before what brought the other copy" % (NEURONS.get(n, {}).get("title", n), h["version"],
+                                                               h["family_name"], want["version"], want["family_name"]))
+
+
 def _importable_here(p):
     """Whether this Python can import an installation: a package of its own, or a module built for its version."""
     if p.get("python"):
         return _same_python(p["python"])
+    if p["extra"].get("ctypes"):        # a module of Sphere's over a C library of this side (Golem95): any Python of it
+        return True
     mm = "%d.%d" % sys.version_info[:2]
     if p["neuron"] == "root":
         return bool(p["py"]) and (p["extra"].get("python_version") or "").startswith(mm)
@@ -2365,6 +3079,7 @@ def cpp(*names, headers=None):
             os.environ.setdefault(k, v)
         for d in p["inc"]:
             ROOT.gInterpreter.AddIncludePath(d)
+        _headers_are_its_own(ROOT, n, p)
         if n in ROOT_PARTS:
             for l in p["libs"]:
                 ROOT.gSystem.Load("lib" + l)
@@ -2390,6 +3105,38 @@ def cpp(*names, headers=None):
         ROOT.gInterpreter.Declare("#ifndef SNN_HAS_CLHEP\n#define SNN_HAS_CLHEP 1\n#endif")
     ROOT.gInterpreter.Declare('#include "sphere_snn.hpp"')
     return cppyy.gbl
+
+
+def _headers_are_its_own(ROOT, n, p):
+    """Cling reads a header from the first folder of its include path that has it. When that folder is another
+    installation's (a ROOT_INCLUDE_PATH naming the FastJet wheel's headers, while the process holds MadGraph's FastJet),
+    the classes would be compiled against headers that are not those of the library loaded, and the first call would
+    corrupt memory: refused, saying which."""
+    if n == "root" or n in ROOT_PARTS:
+        return
+    head = next((h for h in CLING_HEADERS.get(n, p["headers"]) if any(os.path.isfile(os.path.join(d, h)) for d in p["inc"])), None)
+    if head is None:
+        return
+    mine = {os.path.realpath(d) for d in p["inc"]}
+    for d in re.findall(r'-I"([^"]+)"|-I(\S+)', str(ROOT.gInterpreter.GetIncludePath())):
+        d = d[0] or d[1]
+        if not os.path.isfile(os.path.join(d, head)):
+            continue
+        if os.path.realpath(d) in mine:
+            return
+        title = NEURONS.get(n, {}).get("title", n)
+        other = next((q for q in connectome()["neurons"].get(n, {}).get("providers", []) if q.get("prefix") != p.get("prefix")
+                      and os.path.realpath(d) in {os.path.realpath(x) for x in q["inc"]}), None)
+        # the libraries tied together (FastJet and what is built on it, HepMC3, YODA, LHAPDF, Pythia's): refused when
+        # the headers are known to be another installation's; elsewhere (Geant4's folder also holds its CLHEP) said
+        if other is not None and n in {x for pair in TIES + LEANS for x in pair}:
+            raise SnnError("Cling would read %s's %s from %s, %s %s's, before the folder of the %s %s this process holds "
+                           "(%s): its classes would not be those of the library loaded. Take %s out of ROOT_INCLUDE_PATH, or "
+                           "use that installation" % (title, head, d, title, other["version"], title, p["version"],
+                                                      p["prefix"], d))
+        sys.stderr.write("snn: Cling reads %s's %s from %s, not from the %s %s loaded (%s)\n" % (
+            title, head, d, title, p["version"], p["prefix"]))
+        return
 
 
 class _Hub:
@@ -2806,6 +3553,33 @@ int main(int argc, char** argv) {
     return events > 0 ? 0 : 1;
 }
 '''),
+    ("golem95", ["golem95"], ["golem95"], r'''
+#include "sphere_golem95.h"
+#include <cmath>
+#include <cstdio>
+#include <iostream>
+int main() {
+    // held to closed forms: A0(m2) = m2/eps + m2 (1 - ln(m2/mu2)), A00(m2) = m2^2/4 (1/eps + 3/2 - ln(m2/mu2)) (the
+    // rank Golem95 1.3.4 read cut short, Sphere's fix 2), B0(p2; 0, 0) = 1/eps + 2 - ln(-p2/mu2)
+    const auto a0 = sphere::golem95::integral("aa0", std::vector<double>{4.0}, 2.0);
+    const auto a00 = sphere::golem95::integral("aa00", std::vector<double>{4.0}, 2.0);
+    const auto b0 = sphere::golem95::integral("bb0", std::vector<double>{-3.0, 0.0, 0.0});
+    const double da = std::fabs(a0.pole1.real() - 4.0) + std::fabs(a0.finite.real() - 4.0 * (1.0 - std::log(2.0)))
+                    + std::fabs(a00.pole1.real() - 4.0) + std::fabs(a00.finite.real() - 4.0 * (1.5 - std::log(2.0)));
+    const double db = std::fabs(b0.pole1.real() - 1.0) + std::fabs(b0.finite.real() - (2.0 - std::log(3.0)));
+    bool refused = false;      // a rank gd0i does not compute: refused before Golem95 reads it
+    try { sphere::golem95::integral("dd000000", std::vector<double>(10, 0.0)); } catch (const std::runtime_error&) { refused = true; }
+    // a box with a complex mass (a W of width 2.1 in one propagator), the scalar integral through gd0c
+    const double s = 4e4, t = -1.2e4, mw = 80.4, gw = 2.1;
+    const auto box = sphere::golem95::integral("dd0", std::vector<std::complex<double>>{0, 0, mw * mw, 0, s, t, 0, 0, {mw * mw, -mw * gw}, 0});
+    const bool ok = da < 1e-12 && db < 1e-12 && refused && std::isfinite(box.finite.real());
+    std::printf("SNN golem95 %s %s: A0, A00, B0 to their closed forms (%.1e, %.1e), dd000000 %s, a box with a W of complex mass %.6g%+.6gi\n",
+                ok ? "ok" : "FAIL", sphere::golem95::version().c_str(), da, db, refused ? "refused" : "NOT refused",
+                box.finite.real(), box.finite.imag());
+    std::printf("SNNV golem95.b0 %.17g\n", b0.finite.real());
+    return ok ? 0 : 1;
+}
+'''),
     ("lhapdf", ["lhapdf"], ["lhapdf"], r'''
 #include <LHAPDF/LHAPDF.h>
 #include <cstdio>
@@ -2897,7 +3671,7 @@ int main() {
     std::ifstream probe(dir + "/snn_pythia.hepmc");
     if (!probe) {
         std::cout << "SNN hepmc3>rivet skip no events (the pythia8 check writes them)" << std::endl;
-        std::cout << "SNN rivet>yoda skip no events to analyse" << std::endl;
+        std::cout << "SNN rivet>yoda skip no events to analyze" << std::endl;
         return 0;
     }
     Rivet::AnalysisHandler ah;
@@ -3371,6 +4145,9 @@ def check(only=None, quick=False, progress=print):
 
     cfg = settings()
     cxx = _compiler(cfg)
+    if langs & {"cpp", "python", "cling", "julia"} and golem95_ensure(progress):
+        write(detect())             # Golem95 built for the check: the network is written again, and given it
+        c = detect(local=True)
     tool_log = open(os.path.join(_cache_folder(), "check-tools.log"), "w", encoding="utf-8")
     if "tool" in langs and not WINDOWS:
         progress("Generators, as their users run them:")
@@ -3783,6 +4560,36 @@ def _check_python(dest, langs):
             "%d of %d Python neurons in one process: %s" % (len(held), len(py_neurons), " ".join(held)))
         if "root" in held:          # a crash reported at once: no debugger attached for a backtrace (minutes, on a small machine)
             sys.modules["ROOT"].gEnv.SetValue("Root.Stacktrace", "no")
+    if "python" in langs and "golem95" in can:
+        def golem_py():
+            g = use("golem95")
+            a0, a00 = g.integral("aa0", 4.0, mu2=2.0), g.integral("aa00", 4.0, mu2=2.0)
+            b0 = g.integral("bb0", -3.0, 0.0, 0.0)
+            got = (a0.pole1.real, a0.finite.real, a00.pole1.real, a00.finite.real, b0.pole1.real, b0.finite.real)
+            want = (4.0, 4.0 * (1.0 - math.log(2.0)), 4.0, 4.0 * (1.5 - math.log(2.0)), 1.0, 2.0 - math.log(3.0))
+            if max(abs(x - y) for x, y in zip(got, want)) > 1e-12:
+                raise ValueError("A0, A00, B0 = %s, not their closed forms %s" % (got, want))
+            try:
+                g.integral("dd000000", *([0.0] * 10))
+                raise ValueError("dd000000, a rank Golem95's gd0i does not compute, was not refused")
+            except g.Golem95Error:
+                pass
+            ref = values.get("cpp.golem95.b0")
+            return "%s through ctypes: A0, A00 and B0 to their closed forms to 1e-12, dd000000 refused%s" % (
+                g.version(), "" if ref is None else (", the C++ program's B0 bit for bit" if b0.finite.real == ref else
+                                                     ", B0 %.17g against the C++ program's %.17g" % (b0.finite.real, ref)))
+        attempt("neuron", "golem95", "python", golem_py)
+    if "python" in langs and "rivet" in can and "rivet" not in py_neurons:
+        def rivet_alone():
+            # Rivet's module is built on MadGraph's FastJet: it cannot share a process with the FastJet wheel imported
+            # above, so it is held in a process of its own, as a program using it would be
+            code = "import sys; sys.path.insert(0, %r); import sphere_snn as s; r = s.use('rivet'); print(r.version())" % lib_folder()
+            p = subprocess.run([sys.executable, "-c", code], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600)
+            text = p.stdout.decode("utf-8", "replace").strip()
+            if p.returncode != 0:
+                raise RuntimeError(text.splitlines()[-1][:250] if text else "the process stopped (%d)" % p.returncode)
+            return "Rivet %s imported (in a process of its own: its FastJet is not the wheel's)" % text.splitlines()[-1]
+        attempt("neuron", "rivet", "python", rivet_alone)
     ref = reference_particles()
 
     def near(a, b, rel=1e-12):
@@ -3849,6 +4656,16 @@ def _check_python(dest, langs):
             n = sum(int(p.next()) for _ in range(3))
             return "Pythia %.3f through Cling: %d e+e- -> Z events" % (p.parm("Pythia:versionNumber"), n)
         attempt("neuron", "pythia8", "cling", pythia)
+
+        if "golem95" in can and any("cling" in p["langs"] for p in c["neurons"].get("golem95", {}).get("providers", [])):
+            def golem_cling():
+                gbl = cpp("golem95")
+                b0 = gbl.sphere.golem95.integral("bb0", gbl.std.vector["double"]([-3.0, 0.0, 0.0]), 1.0)
+                pole1, finite = complex(b0.pole1), complex(b0.finite)       # cppyy gives std::complex as complex
+                if abs(pole1 - 1.0) > 1e-12 or abs(finite - (2.0 - math.log(3.0))) > 1e-12:
+                    raise ValueError("B0(-3; 0, 0) = %s/eps + %s" % (pole1, finite))
+                return "Golem95 through Cling (sphere_golem95.h): B0(-3; 0, 0) = 1/eps + %.15f, its closed form" % finite.real
+            attempt("neuron", "golem95", "cling", golem_cling)
 
         def gdml():
             gbl = cpp("geant4", "tgeo")
@@ -4465,15 +5282,58 @@ PY_MODULE_NEURONS = {"ROOT": "root", "cppyy": "root", "fastjet": "fastjet", "pyh
                      "hist": "hist", "coffea": "coffea", "particle": "particle", "numba": "numba", "pandas": "pandas",
                      "matplotlib": "matplotlib", "mplhep": "mplhep", "pyg4ometry": "pyg4ometry", "pylhe": "pylhe",
                      "zfit": "zfit", "spey": "spey", "onnx": "onnx", "onnxruntime": "onnxruntime",
-                     "geant4_pybind": "geant4", "pythia8": "pythia8"}
+                     "geant4_pybind": "geant4", "pythia8": "pythia8", "sphere_golem95": "golem95"}
 # The modules served from another Python when this one has none: physics modules a library does not probe for (a
 # library trying 'import torch' to know whether it may use it must still be told no).
 REMOTE_MODULES = frozenset(("ROOT", "fastjet", "pyhepmc", "lhapdf", "yoda", "rivet", "pythia8", "pylhe", "pyg4ometry"))
+# The C++ neurons whose module, where none is installed, is their namespace through Cling: Pythia's own bindings name
+# its classes as its C++ does (pythia8.Pythia, pythia8.Event, pythia8.Vec4), so 'import pythia8' works where Pythia 8
+# was built without them (MadGraph's).
+CLING_MODULES = {"pythia8": "Pythia8"}
+
+
+def guard(name):
+    """What sphere_snn_hook's guard asks before an import that any finder would make, of a module whose libraries this
+    machine has from two installations (the FastJet wheel's and MadGraph's): ImportError, saying why, when that import
+    would bring a second copy of a library the process holds -- 'import rivet' (MadGraph's FastJet) then 'import fastjet'
+    (the wheel's) would otherwise corrupt the first ClusterSequence. Nothing when it can share the process, or when the
+    module is none the network knows."""
+    import importlib.machinery
+    n = PY_MODULE_NEURONS.get(name)
+    if n is None or name in sys.modules:
+        return
+    spec = importlib.machinery.PathFinder.find_spec(name)
+    if spec is None or not spec.origin or spec.origin == "namespace":
+        return
+    origin = os.path.realpath(spec.origin)
+    # the connectome as it was written, never made again here: an 'import fastjet' must not wait for the machine to be
+    # looked at again (a connectome that is not there lets every import through)
+    c = _CONNECTOME or _written_connectome()
+    if c is None:
+        return
+    mine = [p for p in c["neurons"].get(n, {}).get("providers", [])
+            if p.get("prefix") and origin.startswith(os.path.realpath(p["prefix"]) + os.sep)]
+    if not mine:
+        return
+    held = _holding(c=c)
+    try:
+        mine = _takeable(n, mine, held)
+        resolve(c, [n], "python", pinned=dict(held, **{n: mine[0]}))
+    except SnnError as e:
+        raise ImportError("%s: %s" % (name, e), name=name) from None
+
+
+def _cling_reaches(c, n):
+    """A C++ neuron this Python can be given through Cling: it is on this side, and this Python can import ROOT."""
+    return any("cling" in p["langs"] for p in c["neurons"].get(n, {}).get("providers", [])) and \
+        any(_importable_here(p) for p in c["neurons"].get("root", {}).get("providers", []))
 
 
 def find_spec(name):
     """What sphere_snn_hook asks when every other finder failed: the spec of a neuron's module, from its installation
-    when this Python can load it, else a module served by the Python that holds it; None when neither."""
+    when this Python can load it (or through Cling, for a C++ neuron built without its Python module), else a module
+    served by the Python that holds it; None when neither. A module that cannot be taken beside what the process holds
+    raises SnnError, which the hook says: the import then fails saying why."""
     import importlib.machinery
     import importlib.util
     n = PY_MODULE_NEURONS.get(name)
@@ -4484,10 +5344,13 @@ def find_spec(name):
     mine = [p for p in info["providers"] if "python" in p["langs"] and p["py"] and _importable_here(p)
             and (p.get("module") or n) == name]
     held = _holding()
+    mine = _takeable(n, mine, held)
+    err = None
     for cand in mine:
         try:
             resolve(c, [n], "python", pinned=dict(held, **{n: cand}))
-        except SnnError:
+        except SnnError as e:
+            err = err or e          # the reason of the first one, the installation preferred
             continue
         _apply(cand, "python")
         _HELD[n] = cand
@@ -4496,11 +5359,41 @@ def find_spec(name):
         spec = importlib.machinery.PathFinder.find_spec(name, cand["py"])
         if spec is not None:
             return spec
+    if err is not None:
+        raise err
+    if not mine and name in CLING_MODULES and _cling_reaches(c, n):
+        return importlib.util.spec_from_loader(name, _ClingLoader(name, n, CLING_MODULES[name]))
     if name in REMOTE_MODULES and os.environ.get("SPHERE_SNN_REMOTE", "1") != "0":
         where = routes().get(n)
         if where:
             return importlib.util.spec_from_loader(name, _RemoteLoader(name, where))
     return None
+
+
+class _ClingLoader:
+    """A C++ neuron's namespace through Cling, as the module its Python bindings would be: 'import pythia8' gives
+    Pythia8's classes (pythia8.Pythia("", False), pythia8.Vec4...), from the installation the network chose."""
+
+    def __init__(self, name, neuron, space):
+        self.name, self.neuron, self.space = name, neuron, space
+
+    def create_module(self, spec):
+        return None
+
+    def exec_module(self, module):
+        try:
+            ns = getattr(cpp(self.neuron), self.space)
+        except SnnError as e:
+            raise ImportError("%s: %s" % (self.name, e), name=self.name) from None
+        p = _HELD.get(self.neuron) or {}
+        module.__dict__.update(
+            __getattr__=lambda attr: getattr(ns, attr), __dir__=lambda: sorted(dir(ns)),
+            __version__=p.get("version", ""),
+            __doc__="%s's C++ namespace %s through Cling (ROOT's interpreter), from %s: no Python module of its own is "
+                    "installed. snn.cpp('%s') gives the same." % (NEURONS.get(self.neuron, {}).get("title", self.neuron),
+                                                                    self.space, p.get("prefix", "?"), self.neuron))
+        sys.stderr.write("snn: %s has no Python module here: %s's C++ classes are given through Cling (%s %s)\n" % (
+            self.name, NEURONS.get(self.neuron, {}).get("title", self.neuron), p.get("family_name", "?"), p.get("version", "")))
 
 
 class _RemoteLoader:
@@ -4549,6 +5442,11 @@ except NameError:
 '''
 
 
+# What a refusal to bring a second copy of a library into one process says (_takeable, resolve): a request refused so
+# is made again in a process of its own.
+CONFLICTS = ("cannot share one process", "no single installation holds")
+
+
 class _RemoteSession:
     """The gateway's session where the objects of one remote module live: every request names the module, so that
     the gateway sends it to the Python that holds it, and each object it makes is kept there under a number."""
@@ -4561,10 +5459,12 @@ class _RemoteSession:
         self.ready = False
         self.freed = []
         self._link = None
+        self.alone = False      # served by a gateway of the module's own (its libraries could not share the common one)
 
     def link(self):
         """The gateway of the Python that holds the module, spoken to directly: the folder the gateway of this side
-        would send the request on to (bridge/mlink/via/...), set up the same way, so one hop instead of two."""
+        would send the request on to (bridge/mlink/via/...), set up the same way, so one hop instead of two -- or,
+        once that one has refused the module for a library it holds twice, a gateway of the module's own."""
         if self._link is not None:
             return self._link
         if lib_folder() not in sys.path:
@@ -4577,9 +5477,10 @@ class _RemoteSession:
         if not command:
             self._link = sphere_mlink.link()
             return self._link
-        sub = os.path.join(sphere_mlink.folder(), "via", hashlib.sha1("\0".join(command).encode("utf-8")).hexdigest()[:12])
+        sub = os.path.join(sphere_mlink.folder(), "via", hashlib.sha1("\0".join(command).encode("utf-8")).hexdigest()[:12]
+                           + ("-" + re.sub(r"\W", "_", self.module) if self.alone else ""))
         if sub not in _RemoteSession._links:
-            if not os.path.isfile(os.path.join(sub, "start.bat" if WINDOWS else "start.sh")):
+            if sphere_mlink.installed(sub) is not None:     # not there, or naming what is gone: installed now
                 script, where = os.path.join(lib_folder(), "sphere_mlink.py"), sub
                 if os.path.basename(command[0]).lower().startswith("wsl"):
                     script, where = wsl_path(script), wsl_path(sub)
@@ -4616,7 +5517,16 @@ class _RemoteSession:
         if self.freed:
             head += "for _snn_k in (%s,):\n    _snn_r.pop(_snn_k, None)\n" % ", ".join(str(k) for k in self.freed)
             self.freed = []
-        value = self.link().eval(head + "_snn_keep(%s)" % expr, session=self.session, **(arrays or {}))
+        try:
+            value = self.link().eval(head + "_snn_keep(%s)" % expr, session=self.session, **(arrays or {}))
+        except Exception as e:
+            if self.alone or self.ready or not any(m in str(e) for m in CONFLICTS):
+                raise
+            # the common gateway's process holds another installation of a library this module needs (the FastJet
+            # wheel, where Rivet is built on MadGraph's): a gateway of the module's own serves it, from its first request
+            self.alone, self._link = True, None
+            value = self.link().eval("import %s\n%s_snn_keep(%s)" % (self.module, _REMOTE_SETUP, expr), session=self.session,
+                                     **(arrays or {}))
         self.ready = True
         if isinstance(value, str):
             try:
@@ -4736,7 +5646,15 @@ class RemoteModule(__import__("types").ModuleType):
         super().__init__(name)
         object.__setattr__(self, "_snn_session", _RemoteSession(name))
 
+    # what a program reads of a module to know it (pyhepmc.__version__): asked of the Python that holds it
+    _ASKED = frozenset(("__version__", "__all__"))
+
     def __getattr__(self, attr):
+        if attr in RemoteModule._ASKED:
+            value = object.__getattribute__(self, "_snn_session").ask("getattr(%s, %r, None)" % (self.__name__, attr))
+            if value is None or isinstance(value, _Remote):
+                raise AttributeError(attr)
+            return value
         if attr.startswith("__") and attr.endswith("__"):
             raise AttributeError(attr)
         return _Remote("%s.%s" % (self.__name__, attr), object.__getattribute__(self, "_snn_session"))
@@ -4766,7 +5684,7 @@ INCLUDE_NEURONS = [
     (r"^Minuit2/", "minuit2"), (r"^ROOT/(RDataFrame|RDF/|RResultPtr)", "rdataframe"), (r"^ROOT/RNTuple", "rntuple"),
     (r"^TMVA/", "tmva"), (r"^(Roo\w+\.h|RooFit/|RooStats/|HistFactory/)", "roofit"), (r"^(TGeo\w*|TGDML\w*)\.h$", "tgeo"),
     (r"^(T[A-Z]\w*\.h|R\w+\.h|ROOT/|Math/|Fit/)", "root"),
-    (r"^sphere_graph\.hpp$", "sphere-nn"), (r"^sphere_mlink\.hpp$", "mlink"),
+    (r"^sphere_graph\.hpp$", "sphere-nn"), (r"^sphere_mlink\.hpp$", "mlink"), (r"^sphere_golem95\.h$", "golem95"),
 ]
 # The names a ROOT macro uses without including anything (ROOT's prompt includes for it).
 CODE_NEURONS = [
@@ -4775,6 +5693,7 @@ CODE_NEURONS = [
     (r"\bCLHEP::", "clhep"), (r"\bG4[A-Z]\w+", "geant4"), (r"\btorch::", "torch"), (r"\bTF_[A-Z]\w+", "tensorflow"),
     (r"\bRoo[A-Z]\w+", "roofit"), (r"\bTMVA::", "tmva"), (r"\bROOT::Minuit2::", "minuit2"),
     (r"\bROOT::(RDataFrame|RDF::)", "rdataframe"), (r"\bTGeo[A-Z]\w+", "tgeo"),
+    (r"\bsphere::golem95::|\bsphere_golem95_\w+", "golem95"),
 ]
 
 
@@ -5520,7 +6439,7 @@ def _model_needs(tokens, idx, known, threshold=0.8):
 
 def suggest(path_or_names, lang=None, top=6):
     """What a program holds and what it will likely want next: the neurons its source names (index), those the neural
-    model reads in its identifiers, and the neighbours its neurons fired with before (Hebbian weights) or reach by a
+    model reads in its identifiers, and the neighbors its neurons fired with before (Hebbian weights) or reach by a
     synapse -- each with the code that joins them, in the program's language."""
     if isinstance(path_or_names, str) and os.path.isfile(native(path_or_names)):
         path = native(path_or_names)
@@ -5779,6 +6698,26 @@ def heal_build(c, path, needs, cxx, exe, say=None, attempts=8):
 # ===========================================================================
 
 SECTION_HEAD = (
+    "# The Sphere Neural Network: the choices of the installations its modules are taken from, for C++, Python, Julia and",
+    "# Java, the terminals and the notebooks; nothing is installed on the machine. One line a choice: a module found once",
+    "# on a side has no line (Sphere takes that one), nor one that follows another -- Python's packages the Python chosen",
+    "# here, Julia's Julia, ROOT's parts ROOT, Sphere's own modules Sphere, Windows' Python, Java and Julia [SYSTEM_PATH].",
+    "# To take a module from elsewhere, write its key with one of the installations listed under it (#|), a tree's name",
+    "# (madgraph, pylhc...) or a version; to switch it off, leave it empty. Sphere keeps this section true, and never",
+    "# rewrites a line that differs from its own choice. Keys without a prefix are WSL's, WIN_ keys Windows'.",
+)
+# The heads the section had before: read as the section's own text, not as the user's comments.
+_HEAD_BEFORE = (
+    "# The Sphere Neural Network: where its modules are taken from, for C++, Python, Julia and Java, the terminals and the",
+    "# notebooks; nothing is installed on the machine. One line a choice, each said once: Python's packages come from the",
+    "# Python chosen here, Julia's from Julia, ROOT's parts from ROOT (CLHEP from Geant4...), Sphere's own modules from",
+    "# Sphere, and Windows' Python, Java and Julia from [SYSTEM_PATH]. To take a module from elsewhere, write its key",
+    "# with one of the installations listed under it (#|), a tree's name (madgraph, pylhc...) or a version; to switch it",
+    "# off, leave it empty. Sphere keeps this section true, and never rewrites a line that differs from its own choice.",
+    "# Keys without a prefix are WSL's, WIN_ keys Windows'.",
+)
+# The head the section had before: read as the section's own text, not as the user's comments.
+_OLD_SECTION_HEAD = (
     "# The Sphere Neural Network: every module Sphere found, and the installation each one is taken from by its C++,",
     "# Python, Julia and Java modes, its terminals and its notebooks. Nothing is installed on the machine: this section",
     "# is the whole of it. To switch a module, write one of the installations listed under it (#|), a tree's name",
@@ -5847,14 +6786,52 @@ def _side_choice(c, values):
     return capp, chosen
 
 
+def _key_neuron(key, win):
+    """The neuron (or 'PYTHON') a key of [SNN] names on a side, or None (a setting, the other side's, unknown)."""
+    if key.startswith("SNN_") or key.startswith("WIN_") != win:
+        return None
+    name = key[4:] if win else key
+    return "PYTHON" if name == "PYTHON" else _KEY_NEURON.get(name)
+
+
+def _derived(c, n):
+    """Whether a neuron's installation follows from something else on a side (what _implied says): a part of a tree, a
+    package of a Python or of Julia, one of Sphere's own."""
+    if n == "PYTHON":
+        return False
+    meta = NEURONS.get(n, {})
+    ps = (c.get("neurons", {}).get(n) or {}).get("providers") or []
+    return (n in ANCHORS or _sphere_own(c, n) or (meta.get("group") == "julia" and "julia" in meta.get("deps", ()))
+            or (bool(ps) and all(p.get("python") for p in ps)) or len({p.get("prefix") for p in ps}) == 1)
+
+
+def _says_choice(c, n, value, chosen, python):
+    """Whether a line's value (expanded) says what Sphere chooses anyway: the same Python, the same installation."""
+    if n == "PYTHON":
+        return bool(value) and bool(python) and _decl_norm(value) == _decl_norm(python)
+    if value and "$" in value:       # $ROOT where ROOT has no line: the installation Sphere takes for it
+        def taken(m):
+            name = (m.group(1) or m.group(2)).upper()
+            k = _KEY_NEURON.get(name[4:] if name.startswith("WIN_") else name)
+            return (chosen.get(k) or {}).get("prefix") or _taken(c, name) or m.group(0)
+        value = _VAR.sub(taken, value)
+    p = match_provider((c.get("neurons", {}).get(n) or {}).get("providers", []), value) if value else None
+    if p is not None and _sphere_own(c, n):
+        return True                      # one of Sphere's own installations: Sphere picks among them for each language
+    return p is not None and n in chosen and p.get("prefix") == chosen[n].get("prefix")
+
+
 def render_section(body, snapshot):
-    """[SNN]'s new lines from every side's connectome, the section as it is and what Sphere wrote last. A line whose
-    value is not what Sphere wrote is the user's: kept as it is, and taken as a choice the rest is made around.
+    """[SNN]'s new lines from every side's connectome and the section as it is: one line a choice, each said once.
+    A line is the user's when it says something else than Sphere's own choice (what Sphere wrote last counts as
+    Sphere's): it is kept as it is, and the rest is chosen around it. What Sphere chooses anyway, and what another
+    line or [SYSTEM_PATH] already says (_implied, SYSTEM_TOOLS), gets no line: a section read by an earlier Sphere,
+    with a line for everything, comes out with its duplicates gone and nothing else changed.
     Returns (lines, written by Sphere {key: value}, the user's keys)."""
     cur, comments, last = {}, {}, ""
     for raw_line in body:
         t = raw_line.strip()
-        if not t or t.startswith("#|") or t.startswith("# ----") or t in SECTION_HEAD:
+        if not t or t.startswith("#|") or t.startswith("# ----") or t in SECTION_HEAD or t in _OLD_SECTION_HEAD or t in _HEAD_BEFORE:
             continue
         if t.startswith(("#", ";")):
             comments.setdefault(last, []).append(raw_line.rstrip())
@@ -5862,7 +6839,27 @@ def render_section(body, snapshot):
             k, v = t.split("=", 1)
             last = k.strip().upper()
             cur[last] = v.strip()
-    user = {k for k in cur if snapshot.get(k) != cur[k]}
+    sides = _section_sides()
+    # The user's lines: those that say something else than Sphere's choice. A line of its own (the Python, ROOT,
+    # FastJet...) is held to the choice Sphere makes with no line at all; a line that follows another (a package, a
+    # part of a tree, Sphere's own) to the choice made around the user's own lines -- never around itself.
+    user = {k for k in cur if not k.startswith("SNN_") and all(_key_neuron(k, sd == "windows") is None for sd, _ in sides)}
+    for sd, c in sides:
+        win = sd == "windows"
+        values = declared(sd, list(cur.items()))
+        keys = [k for k in cur if _key_neuron(k, win)]
+        follows = {k for k in keys if _derived(c, _key_neuron(k, win))}
+        for group in ([k for k in keys if k not in follows], [k for k in keys if k in follows]):
+            rows = [(k, cur[k]) for k in cur if k in user]
+            capp, chosen = _side_choice(c, declared(sd, rows))
+            for k in group:
+                n = _key_neuron(k, win)
+                v = values.get(n, cur[k])
+                own = snapshot.get(k) == cur[k] or _says_choice(c, n, v, chosen, capp.get("python"))
+                if v == "" or not own:
+                    user.add(k)          # switched off, or another installation than Sphere's: the user's
+                else:
+                    user.discard(k)
     mine, written = {}, set()
     lines = list(SECTION_HEAD) + comments.get("", [])
 
@@ -5874,7 +6871,6 @@ def render_section(body, snapshot):
         if key not in user:
             mine[key] = value
 
-    sides = _section_sides()
     if WINDOWS:
         put("SNN_WSL", ",".join(sd[4:] for sd, _ in sides if sd.startswith("wsl-")))
     put("SNN_LEARN", "on")
@@ -5883,47 +6879,56 @@ def render_section(body, snapshot):
         if k in cur:
             put(k, cur[k])
     user_rows = [(k, cur[k]) for k in cur if k in user]
-    cfg = settings()
     for sd, c in sides:
         win = sd == "windows"
         title = "Windows" if win else ("WSL " + sd[4:]) if sd.startswith("wsl-") else sd.capitalize()
+        block_at = len(lines)
         lines += ["", "# ---- %s %s" % (title, "-" * max(4, 106 - len(title)))]
         capp, chosen = _side_choice(c, declared(sd, user_rows))
-        pyval = c.get("python") or ""
-        if win and pyval and cfg.get("PYTHON_EXEC") and _decl_norm(cfg["PYTHON_EXEC"]) == _decl_norm(pyval):
-            pyval = "$PYTHON_EXEC"
-        put(snn_key("python", sd), pyval, ["#|     %s   (Python %s, %d neurons)" % (q["python"], q.get("version", "?"), len(q.get("can", {})))
-                                           for q in c.get("pythons", []) if _decl_norm(q["python"]) != _decl_norm(capp.get("python") or "")][:4])
+        implied = _implied(capp)
+        # Windows' Python, Java and Julia: those of [SYSTEM_PATH], when no line of the user's says otherwise
+        tools = {n: v for n, v in declared(sd, []).items()} if win else {}
+        pykey = snn_key("python", sd)
+        others = ["#|     %s   (Python %s, %d neuron%s)" % (q["python"], q.get("version", "?"), len(q.get("can", {})),
+                                                            "" if len(q.get("can", {})) == 1 else "s")
+                  for q in c.get("pythons", []) if _decl_norm(q["python"]) != _decl_norm(capp.get("python") or "")][:4]
+        several = len({_decl_norm(q["python"]) for q in c.get("pythons", []) if q.get("python")}) > 1
+        if pykey in user or (several and not (win and "PYTHON" in tools)):
+            put(pykey, capp.get("python") or c.get("python") or "", others)
         order = sorted(chosen, key=lambda n: (GROUPS.index(NEURONS[n]["group"]) if NEURONS.get(n, {}).get("group") in GROUPS else 99,
                                               ANCHORS.get(n, n), n in ANCHORS, n))      # ROOT, then the parts that follow it
         for n in order:
+            key = snn_key(n, sd)
             p = chosen[n]
-            val = p.get("prefix") or p.get("origin") or ""
-            a = ANCHORS.get(n)
-            if a and a in chosen and p.get("prefix") and chosen[a].get("prefix") == p["prefix"]:
-                val = "$" + snn_key(a, sd)
+            if key not in user:
+                if _sphere_own(c, n) or (n in implied and implied[n].get("prefix") == p.get("prefix")):
+                    continue             # Sphere's own, or said by another line, by the side's Python or Julia
+                if n in tools and _says_choice(c, n, tools[n], chosen, capp.get("python")):
+                    continue             # said by [SYSTEM_PATH]
             alts, seen = [], {p.get("prefix")}
             for q in c["neurons"].get(n, {}).get("providers", []):
                 if q.get("prefix") not in seen:
                     seen.add(q.get("prefix"))
                     alts.append(_alt_line(n, q))
-            put(snn_key(n, sd), val, alts[:4])
-        for k in [k for k in cur if k not in written and not k.startswith("SNN_") and k.startswith("WIN_") == win]:
-            n = _KEY_NEURON.get(k[4:] if win else k)
-            if n is None:
-                continue
+            put(key, p.get("prefix") or p.get("origin") or "", alts[:4])
+        for k in [k for k in cur if k in user and k not in written and _key_neuron(k, win)]:
+            n = _key_neuron(k, win)
             info = c["neurons"].get(n)
             extra = [_alt_line(n, q) for q in info["providers"][:4]] if info else ["#|     not found on this side any more"]
             lines.append("%s=%s" % (k, cur[k]))
             lines.extend(extra)
             lines.extend(comments.get(k, []))
             written.add(k)
-    left = [k for k in cur if k not in written]
-    if left:
+        if len(lines) == block_at + 2:
+            del lines[block_at:]         # a side with no choice to say has no block
+    left = [k for k in cur if k not in written and (k in user or k.startswith("SNN_"))]
+    orphans = [line for k, cs in comments.items() if k and k not in written and k not in left for line in cs]
+    if left or orphans:
         lines += ["", "# ---- kept as written " + "-" * 92]
         for k in left:
             lines.append("%s=%s" % (k, cur[k]))
             lines.extend(comments.get(k, []))
+        lines.extend(orphans)
     return lines, mine, user
 
 
@@ -5993,6 +6998,11 @@ def main(argv):
         sys.path.insert(0, os.path.dirname(os.path.abspath(rest[0])))
         runpy.run_path(rest[0], run_name="__main__")
         return 0
+    if cmd == "graph":                      # the network drawn: cells and arrows written as C++, Python or Julia
+        if HERE not in sys.path:
+            sys.path.insert(0, HERE)
+        import sphere_snn_graph
+        return sphere_snn_graph.main(rest)
     if cmd == "run":                        # options before the file; what follows the file is the program's
         k = next((i for i, a in enumerate(rest) if not a.startswith("--")), None)
         if k is None:
@@ -6116,6 +7126,9 @@ def main(argv):
                 only = rest[i + 1] if i + 1 < len(rest) else None
             report = check(only=only, quick="--quick" in opts)
             print(json.dumps(report) if "--json" in opts else "\n" + matrix_text(report=report))
+        elif cmd == "golem95-selftest":     # a build held to its closed forms, in a process of its own
+            print("SNNG95 " + json.dumps(_golem95_selftest(words[0])))
+            sys.stdout.flush()
         elif cmd in ("check-python", "check-graphs"):
             code = _check_python(words[0], words[1] if len(words) > 1 else "python,cling") if cmd == "check-python" else _check_graphs(words[0])
             sys.stdout.flush()
@@ -6138,6 +7151,41 @@ def main(argv):
                 return 1
             for s in chain:
                 print("%-26s %s   [%s]" % (s["id"], s["what"], "; ".join("%s: %s" % kv for kv in s.get("how", {}).items())))
+        elif cmd == "golem95":              # Golem95 for every language: built once for this side, said, tried
+            what = words[0] if words else "status"
+            say = (lambda s: (print(s), sys.stdout.flush()))
+            if what in ("build", "ensure"):
+                # build: now, or say why not; ensure (what Sphere runs in the background): when it can and must
+                built = golem95_build(force="--force" in opts, progress=say)[1] if what == "build" else golem95_ensure(say)
+                lib = golem95_library()
+                if (settings().get("SNN_GOLEM95") or "on").strip().lower() in ("off", "0", "no", "false"):
+                    why = "SNN_GOLEM95=off in [SNN]"
+                elif not all(_compilers()):
+                    why = "no gfortran and C compiler on this side"
+                else:
+                    why = "its build failed (said above)"
+                print(lib if lib else "Golem95 is not built for %s: %s" % (side(), why))
+                if built and "--no-write" not in opts:      # the next process Sphere starts is given it
+                    write(detect(rescan="--rescan" in opts))
+            elif what == "path":
+                lib = golem95_library()
+                if lib is None:
+                    raise SnnError("Golem95 is not built for %s yet: 'snn golem95 build'" % side())
+                print(lib)
+            elif what in ("status", "test"):
+                info = golem95_build_info()
+                if info is None:
+                    fc, cc = _compilers()
+                    print("Golem95 is not built for %s (%s): 'snn golem95 build'" % (
+                        side(), "gfortran %s, C compiler %s" % (fc, cc) if fc and cc else "no gfortran found"))
+                    return 1
+                print("Golem95 %s with OneLOop %s for %s: %s\n  built by %s in %.0f s; %s" % (
+                    info["version"], info["oneloop"], side(), _golem95_files()["shared"], info.get("compiler_version") or info["compiler"],
+                    info.get("seconds", 0), "; ".join("%s = %s" % kv for kv in sorted((info.get("checked") or {}).items()))))
+                if what == "test":
+                    print("  " + json.dumps(_golem95_selftest(_golem95_files()["shared"])))
+            else:
+                raise SnnError("golem95 build [--force] | ensure | path | status | test")
         elif cmd == "routes":
             print(json.dumps(routes()))
         elif cmd == "here":

@@ -71,13 +71,15 @@ function gb0i(idt,s1,m1,m2,mu2,eps_flag)
   integer, intent(in) :: eps_flag
   complex(ki) :: gb0i
   !
-  integer, dimension(4) :: tab
+  integer, dimension(5) :: tab
   integer :: n1,n2
-  integer, dimension(4) :: temp
+  integer, dimension(5) :: temp
   integer :: j1,j2,j3
   type(form_factor) :: ff
   real(ki) :: lmu2,mu2store
-  character (len=4) :: idt_temp
+  ! Sphere's fix 2: one character more than Golem95 1.3.4 had, so that the name of the highest rank this
+  ! function computes is read whole (it was read cut short, as the name of another form factor)
+  character (len=5) :: idt_temp
   !
   ! to avoid confusion if mu2_scale_par is not=1 in main program: 
   !   
@@ -319,13 +321,15 @@ function gb0iC(idt,s1,m1,m2,mu2,eps_flag)
   integer, intent(in) :: eps_flag
   complex(ki) :: gb0iC
   !
-  integer, dimension(4) :: tab
+  integer, dimension(5) :: tab
   integer :: n1,n2
-  integer, dimension(4) :: temp
+  integer, dimension(5) :: temp
   integer :: j1,j2,j3
   type(form_factor) :: ff
   real(ki) :: lmu2,mu2store
-  character (len=4) :: idt_temp
+  ! Sphere's fix 2: one character more than Golem95 1.3.4 had, so that the name of the highest rank this
+  ! function computes is read whole (it was read cut short, as the name of another form factor)
+  character (len=5) :: idt_temp
   !
   ! to avoid confusion if mu2_scale_par is not=1 in main program: 
   !   

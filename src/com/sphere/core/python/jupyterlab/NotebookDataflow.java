@@ -242,7 +242,7 @@ final class NotebookDataflow {
     }
 
     /**
-     * @param summaries what each code cell binds, needs and changes, in notebook order (null: not analysed yet)
+     * @param summaries what each code cell binds, needs and changes, in notebook order (null: not analyzed yet)
      * @param counts    each cell's execution count, null when it has not run on this kernel
      * @param edited    whether each cell's text changed since it ran
      * @param running   the index of the running cell, or -1

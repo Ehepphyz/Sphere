@@ -137,7 +137,7 @@ public final class GdbAdapter implements DebugAdapter {
         // pretty printers, so a std::vector reads as its elements rather than its guts.
         send("-gdb-set mi-async on");
         send("-gdb-set confirm off");
-        // gdb colours its messages for a terminal; in a panel the escapes would show as text.
+        // gdb colors its messages for a terminal; in a panel the escapes would show as text.
         send("-gdb-set style enabled off");
         send("-enable-pretty-printing");
         sync();
@@ -655,8 +655,8 @@ public final class GdbAdapter implements DebugAdapter {
             return;
         }
         String signal = record.string("signal-name");
-        boolean signalled = "signal-received".equals(reason);
-        boolean interruption = signalled && ("0".equals(signal) || "SIGINT".equals(signal) || "SIGTRAP".equals(signal));
+        boolean signaled = "signal-received".equals(reason);
+        boolean interruption = signaled && ("0".equals(signal) || "SIGINT".equals(signal) || "SIGTRAP".equals(signal));
         if (interruptSent && interruption && !userPause) {
             // Our own stop, to change breakpoints: changed, and the program goes on unseen.
             interruptSent = false;
@@ -670,7 +670,7 @@ public final class GdbAdapter implements DebugAdapter {
             syncWanted = false;
             sync();
         }
-        boolean cppUncaught = signalled && "?".equals(signal) && lastLog.contains(GCC_EXCEPTION);
+        boolean cppUncaught = signaled && "?".equals(signal) && lastLog.contains(GCC_EXCEPTION);
         if (cppUncaught && exceptions == ExceptionMode.NEVER) {
             send("-exec-continue");                 // let it end the program, as it would undebugged
             return;
@@ -704,7 +704,7 @@ public final class GdbAdapter implements DebugAdapter {
         } else if (cppUncaught) {
             text = "Uncaught C++ exception";
             problem = true;
-        } else if (signalled) {
+        } else if (signaled) {
             String meaning = record.string("signal-meaning");
             if ("?".equals(signal)) {
                 int at = lastLog.indexOf("exception 0x");

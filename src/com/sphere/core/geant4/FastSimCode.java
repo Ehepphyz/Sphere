@@ -242,7 +242,7 @@ public final class FastSimCode {
           double low, high, weight;
         };
 
-        // written once by Load, before any thread starts; only read afterwards
+        // written once by Load, before any thread starts; only read afterward
         struct Control
         {
           std::string mode = SphereFastTable::kDefaultMode;

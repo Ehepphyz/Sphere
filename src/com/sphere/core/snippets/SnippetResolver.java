@@ -59,7 +59,7 @@ public class SnippetResolver {
         }
 
         // Context 4: the ROOT macros of user_scripts/, the project's before the
-        // global ones as RootUserPipeline orders them, so [@ analyse.C] names a
+        // global ones as RootUserPipeline orders them, so [@ analyze.C] names a
         // macro the way [@ gen.py] names a snippet. Searched last, it changes
         // nothing for a name the folders above already answer.
         for (java.nio.file.Path layer : reversed(com.sphere.core.rootbackend.RootUserPipeline.layers(activeProject))) {

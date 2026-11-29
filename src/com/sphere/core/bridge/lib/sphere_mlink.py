@@ -43,6 +43,11 @@ Nothing has to be decided by hand:
     that kills it twice is reported);
   * a framework this Python lacks is served by the Python that has it (routes.txt, written by Sphere): a gateway is
     started there, in a folder of its own, and the request forwarded;
+  * a session named "own:<pid>:<name>" is served by a gateway of its own, which stops (and its folder goes) when the
+    program <pid> ends. What a library allows once in the life of a process, Geant4's run manager, is then made once
+    in it: a Julia program of an SNN graph that runs Geant4 through the gateway names its session so. If that
+    gateway dies, the request says why (Geant4's exception, from its log) instead of being sent to a new one, which
+    would hold none of what the session made;
   * a model called again and again is promoted. Its framework's answer on the program's own inputs in hand, the gateway
     makes the model a portable graph, in the background, holds the graph to that answer, and says so in its replies
     (Native: <file>). A client that can run graphs (C++, Python) then runs it itself, in microseconds instead of the
@@ -62,6 +67,7 @@ import math
 import os
 import re
 import secrets
+import shutil
 import struct
 import subprocess
 import sys
@@ -387,6 +393,9 @@ SNN = {"ROOT": "root", "cppyy": "root", "fastjet": "fastjet", "pyhepmc": "hepmc3
        "contrib": "fjcontrib", "hepmc3": "hepmc3", "pythia8": "pythia8", "clhep": "clhep"}
 AUTO.update({name: "snn:" + name for name in SNN})
 AUTO["snn"] = "sphere_snn"
+# What the network says when a neuron cannot join a process that holds another installation of one of its libraries
+# (sphere_snn.CONFLICTS): a request refused so is sent to a gateway of its own.
+SNN_CONFLICTS = ("cannot share one process", "no single installation holds")
 
 
 def _names(code):
@@ -441,6 +450,28 @@ def _alive(pid):
     return True
 
 
+def _owner(session):
+    """The process a session "own:<pid>:<name>" belongs to, or None for a session shared as usual."""
+    parts = (session or "").split(":", 2)
+    return int(parts[1]) if len(parts) == 3 and parts[0] == "own" and parts[1].isdigit() else None
+
+
+def _failure(log):
+    """What a gateway's log says of how its process ended: Geant4's exception when there is one, its last lines else."""
+    try:
+        with open(log, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return ""
+    at = text.rfind("G4Exception-START")
+    if at >= 0:
+        end = text.find("G4Exception-END", at)
+        block = text[text.rfind("\n", 0, at) + 1:end if end >= 0 else at + 1500]
+        return re.sub(r"\s+", " ", re.sub(r"-{2,}|EEEE|G4Exception-START|\*{3}", " ", block)).strip()
+    lines = [l for l in text.splitlines() if l.strip() and not l.startswith("#")]
+    return " | ".join(lines[-6:])
+
+
 def frameworks_text(found):
     """frameworks.txt: 'Key: value' lines, what a program can read with no gateway running."""
     lines = ["python: " + str(found.get("executable", sys.executable))]
@@ -474,6 +505,9 @@ class Gateway:
         self.hot = {}              # what is known of each model in use: calls, its graph, why it has none
         self.extra = {}            # what the running request adds to its answer
         self.vias = {}             # the gateways of the other Pythons, by folder
+        self.alone_sessions = {}   # (command, session) -> the neuron whose own gateway serves that session
+        self.own = {}              # "own:<pid>:<name>" session -> (command, folder suffix) of the gateway of its own
+        self.closing = {}          # the folders of the own gateways told to stop -> since when
         import sphere_ml as ml
         self.ml = ml
         self.have = ml.frameworks()
@@ -534,7 +568,7 @@ class Gateway:
     def run(self):
         self._announce()
         threading.Thread(target=self._heart, daemon=True).start()
-        last = time.monotonic()
+        last = swept = time.monotonic()
         while not self.stopping:
             served = False
             for name in sorted(os.listdir(self.inbox)):
@@ -545,13 +579,17 @@ class Gateway:
                 elif name.endswith(".spx"):
                     served = self._handle(path, name[:-4]) or served
             now = time.monotonic()
+            if (self.own or self.closing) and now - swept > 2.0:
+                swept = now
+                self._close_own()
             if served:
                 last = now
-            elif now - last > self.idle:
+            elif now - last > self.idle and not self.own:
                 break
             quiet = now - last
             time.sleep(0.0005 if quiet < 0.5 else 0.005 if quiet < 30 else 0.05)
         self.stopping = True
+        self._close_own(everything=True)
         self._remove(os.path.join(self.spool, "gateway.txt"))
 
     def _handle(self, path, rid):
@@ -659,7 +697,14 @@ class Gateway:
         return set()
 
     def _forward(self, op, meta, arrays):
-        """The answer of the Python that holds what this one lacks; None when this one can answer (or say why not)."""
+        """The answer of the Python that holds what this one lacks; None when this one can answer (or say why not).
+
+        A session named "own:<pid>:<name>" is served by a gateway of its own, from its first request until the program
+        <pid> ends: what a library makes once in the life of a process (Geant4's run manager) is then made once in it,
+        and nothing another program left in a shared process is found there."""
+        session = meta.get("Session") or "default"
+        if op == "py" and session in self.own:
+            return self._own(session, op, meta, arrays)
         try:
             missing = sorted(f for f in self._wanted(op, meta) if not self.have.get(f))
         except Exception:      # a syntax error, a file that is not there: the request's own failure, reported in its place
@@ -667,7 +712,10 @@ class Gateway:
         if missing:                    # what the network says this Python holds is not missing
             held = self._snn_held()
             missing = [f for f in missing if f not in held]
-        if not missing:
+        # (a gateway that is itself another's, in a via folder, never starts one of its own: no chain of them)
+        own = (op == "py" and _owner(session) is not None
+               and os.path.basename(os.path.dirname(os.path.normpath(os.path.abspath(self.spool)))) != "via")
+        if not missing and not own:
             return None
         routes = {}
         for line in read_lines(os.path.join(self.spool, "routes.txt")):
@@ -677,17 +725,71 @@ class Gateway:
             for neuron, command in self._snn_routes().items():
                 routes.setdefault(neuron, command)
         target = next((routes[f] for f in missing if f in routes), None)
+        if own and (target is not None or not missing):
+            self.own[session] = (target or [sys.executable], "own-" + hashlib.sha1(session.encode("utf-8")).hexdigest()[:12])
+            return self._own(session, op, meta, arrays)
         if target is None:
             return None
         fields = {k: v for k, v in meta.items() if k not in ("Op", "Token", "Protocol", "Order", "Title") and not k.startswith("Shape.")}
-        reply = self._via(target).request(op, fields, arrays)
+        # A session stays with the gateway that served it. One refused there because its process holds another
+        # installation of a library the request needs (the FastJet wheel, where Rivet is built on MadGraph's) is
+        # served by a gateway of its own, from then on.
+        key = ("\0".join(target), meta.get("Session") or "default")
+        alone = self.alone_sessions.get(key)
+        reply = self._via(target, alone).request(op, fields, arrays)
+        if alone is None and not reply.ok and any(m in (reply.error or "") for m in SNN_CONFLICTS):
+            alone = next(f for f in missing if f in routes)
+            self.alone_sessions[key] = alone
+            reply = self._via(target, alone).request(op, fields, arrays)
         head = {k: v for k, v in reply.meta.items() if k not in ("Order", "Seconds")}
         head["Via"] = target[-1]
         return head, [(name, reply._array(name)) for name in reply.columns]
 
-    def _via(self, command):
-        """The gateway of another Python, in its own folder, started the first time it is needed."""
-        sub = os.path.join(self.spool, "via", hashlib.sha1("\0".join(command).encode("utf-8")).hexdigest()[:12])
+    def _own(self, session, op, meta, arrays):
+        """A request of a session with a gateway of its own. That gateway is never replaced behind the session's back:
+        a new process would hold none of what the session made, so its end is reported with what its log says."""
+        target, alone = self.own[session]
+        fields = {k: v for k, v in meta.items() if k not in ("Op", "Token", "Protocol", "Order", "Title") and not k.startswith("Shape.")}
+        fields["Session"] = session.split(":", 2)[2] or "default"    # there, a session like any other (not one more gateway)
+        link = self._via(target, alone)
+        try:
+            reply = link.request(op, fields, arrays, retry=False)
+        except LinkError as e:
+            why = _failure(os.path.join(link.spool, "gateway.log"))
+            kept = os.path.join(self.spool, "via", "own-last-failure.log")
+            with contextlib.suppress(OSError):
+                shutil.copyfile(os.path.join(link.spool, "gateway.log"), kept)    # its folder goes with the session
+            raise LinkError("the process serving session %s ended%s (its log: %s)" % (session, ": " + why if why else "", kept)) from e
+        head = {k: v for k, v in reply.meta.items() if k not in ("Order", "Seconds")}
+        head["Via"] = target[-1]
+        return head, [(name, reply._array(name)) for name in reply.columns]
+
+    def _close_own(self, everything=False):
+        """The gateways of the own sessions whose program has ended (all of them when this gateway stops) are told to
+        stop, and their folders go once they have."""
+        for session, (target, alone) in list(self.own.items()):
+            pid = _owner(session)
+            if everything or pid is None or not _alive(pid):
+                sub = self._via_folder(target, alone)
+                with contextlib.suppress(OSError):
+                    open(os.path.join(sub, "stop"), "w").close()
+                self.vias.pop(sub, None)
+                del self.own[session]
+                self.closing[sub] = time.monotonic()
+        for sub, since in list(self.closing.items()):
+            if not os.path.exists(os.path.join(sub, "gateway.txt")) or time.monotonic() - since > 120:
+                shutil.rmtree(sub, ignore_errors=True)
+                if not os.path.exists(sub):
+                    del self.closing[sub]
+
+    def _via_folder(self, command, alone=None):
+        return os.path.join(self.spool, "via", hashlib.sha1("\0".join(command).encode("utf-8")).hexdigest()[:12]
+                            + ("-" + re.sub(r"\W", "_", alone) if alone else ""))
+
+    def _via(self, command, alone=None):
+        """The gateway of another Python, in its own folder, started the first time it is needed (alone: one of a
+        neuron's own, or of a session's own, beside the common one)."""
+        sub = self._via_folder(command, alone)
         if sub not in self.vias:
             script, where = os.path.abspath(__file__), sub
             if os.path.basename(command[0]).lower().startswith("wsl"):
@@ -1020,6 +1122,74 @@ def install(spool, env=(), idle=None):
     return 0
 
 
+def installed(spool):
+    """Why the gateway's installation in a folder cannot start it, or None when it can: its start script for this
+    system there, the interpreter and the sphere_mlink.py it names still there, frameworks.txt written."""
+    spool = native(os.path.abspath(native(spool)))
+    script = os.path.join(spool, "start.bat" if os.name == "nt" else "start.sh")
+    text = ""
+    try:
+        with open(script, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return "no %s" % os.path.basename(script)
+    if os.name == "nt" and "wsl.exe" in text.lower():
+        # a gateway served by a Python of WSL: the paths it names are Linux's, seen from there
+        return None if os.path.isfile(os.path.join(spool, "frameworks.txt")) else "no frameworks.txt"
+    named = re.findall(r'"([^"]+)"|\'([^\']+)\'', text)
+    paths = [a or b for a, b in named][:2]
+    if len(paths) < 2:
+        return "%s names no interpreter and script" % os.path.basename(script)
+    for p in paths:
+        q = native(p)
+        if not (os.path.isfile(q) or (os.name != "nt" and p.lower().endswith(".exe") and _in_wsl())):
+            return "%s names %s, which is gone" % (os.path.basename(script), p)
+    if not os.path.isfile(os.path.join(spool, "frameworks.txt")):
+        return "no frameworks.txt"
+    return None
+
+
+def ensure(spool, env=(), idle=None, wait=120.0):
+    """The gateway installed in a folder when it is not, or no longer can start (the folder emptied, the Python it
+    named moved): what every client does before it starts a gateway, so that no one has to. One process installs at a
+    time; another one under way is waited for. Returns 0, the installation sound."""
+    spool = native(os.path.abspath(native(spool)))
+    if installed(spool) is None:
+        return 0
+    os.makedirs(spool, exist_ok=True)
+    lock = os.path.join(spool, "install.lock")
+    t0 = time.time()
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                stale = time.time() - os.path.getmtime(lock) > 300
+            except OSError:
+                continue
+            if stale:
+                with contextlib.suppress(OSError):
+                    os.remove(lock)
+                continue
+            if installed(spool) is None:
+                return 0
+            if time.time() - t0 > wait:
+                raise LinkError("another process has been installing the gateway in %s for %.0f s" % (spool, time.time() - t0))
+            time.sleep(0.5)
+    try:
+        if installed(spool) is not None:        # not done meanwhile by the process waited for
+            install(spool, env, idle)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(lock)
+    why = installed(spool)
+    if why is not None:
+        raise LinkError("the gateway could not be installed in %s: %s" % (spool, why))
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # The client, for a Python that wants the frameworks of another (PyROOT's, Geant4's, one with no torch)
 # ---------------------------------------------------------------------------
@@ -1110,6 +1280,11 @@ class Link:
 
     def _start(self):
         script = os.path.join(self.spool, "start.bat" if os.name == "nt" else "start.sh")
+        if installed(self.spool) is not None and np is not None:
+            # the installation is not there (the folder emptied) or no longer starts anything: this client makes it,
+            # for itself and for every other one (Julia's, C++'s and Fortran's read the same start scripts)
+            with contextlib.suppress(Exception):
+                ensure(self.spool)
         if os.path.exists(script):
             subprocess.run(["cmd", "/c", script] if os.name == "nt" else ["sh", script], check=False, stdin=subprocess.DEVNULL,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -1299,7 +1474,7 @@ def main(argv):
         a = argv[i]
         if a == "--crosscheck":
             return 0 if crosscheck(argv[i + 1]) else 1
-        if a in ("--serve", "--spawn", "--install", "--status", "--stop"):
+        if a in ("--serve", "--spawn", "--install", "--ensure", "--status", "--stop"):
             action, spool = a[2:], argv[i + 1] if i + 1 < len(argv) and not argv[i + 1].startswith("--") else None
             i += 2 if spool else 1
         elif a == "--env":
@@ -1321,6 +1496,8 @@ def main(argv):
         return spawn(spool, idle, parent, env)
     if action == "install":
         return install(spool, env, opts.get("idle"))
+    if action == "ensure":          # installed when it is not, or no longer can start (what every client asks first)
+        return ensure(spool, env, opts.get("idle"))
     if action == "stop":
         with open(os.path.join(spool, "stop"), "w"):
             pass

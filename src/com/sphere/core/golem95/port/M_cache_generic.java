@@ -7,7 +7,7 @@ import java.util.HashMap;
  * The cache of generic form factors (Golem95's module cache_generic), written for Sphere.
  *
  * <p>Golem95 keeps the integrals its recursion has already computed in a table of two million entries
- * per program, found through a 64-bit hash of the key and recognised by that hash alone: two integrals
+ * per program, found through a 64-bit hash of the key and recognized by that hash alone: two integrals
  * whose hashes collide would be taken for one another. Here the table is keyed by the whole key
  * (number of legs, extra dimensions, pinched propagators, Feynman parameters), holds only what was
  * computed, and is cleared, like the Fortran's, each time the kinematics changes.

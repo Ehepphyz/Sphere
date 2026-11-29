@@ -246,13 +246,57 @@ contains
         if (script(k:k) == '/') script(k:k) = '\'
       end do
       inquire(file=script, exist=there)
+      if (.not. there) call ensure_gateway(script, .true.)
+      inquire(file=script, exist=there)
       if (there) call execute_command_line('"' // script // '"', wait=.true., exitstat=status)
     else
       script = spool // '/start.sh'
       inquire(file=script, exist=there)
+      if (.not. there) call ensure_gateway(script, .false.)
+      inquire(file=script, exist=there)
       if (there) call execute_command_line("sh '" // script // "'", wait=.true., exitstat=status)
     end if
   end subroutine start_gateway
+
+  ! The gateway installed in its folder when it is not (Sphere does it in the background; the folder may have been
+  ! emptied): sphere_mlink.py --ensure, run by the Python Sphere gives the processes it starts (SPHERE_ML_PYTHON, the
+  ! gateway's; SPHERE_SNN_PYTHON, the network's) or a python on the PATH. Nothing is asked of the user.
+  subroutine ensure_gateway(script, windows)
+    character(len=*), intent(in) :: script
+    logical, intent(in) :: windows
+    character(len=4096) :: lib, py
+    character(len=:), allocatable :: tool, cmd
+    character(len=20), dimension(4) :: names = [character(len=20) :: 'SPHERE_ML_PYTHON', 'SPHERE_SNN_PYTHON', '', '']
+    logical :: there
+    integer :: k, n, status
+    lib = ''
+    call get_environment_variable('SPHERE_BRIDGE_LIB', lib, n)
+    if (n == 0) return
+    tool = trim(lib) // '/sphere_mlink.py'
+    inquire(file=tool, exist=there)
+    if (.not. there) return
+    do k = 1, 4
+      py = ''
+      if (k <= 2) then
+        call get_environment_variable(trim(names(k)), py, n)
+        if (n == 0) cycle
+        inquire(file=trim(py), exist=there)
+        if (.not. there) cycle
+      else if (k == 3) then
+        py = merge('python ', 'python3', windows)
+      else
+        py = 'python'
+      end if
+      if (windows) then
+        cmd = '""' // trim(py) // '" "' // tool // '" --ensure "' // spool // '" >nul 2>&1"'
+      else
+        cmd = "'" // trim(py) // "' '" // tool // "' --ensure '" // spool // "' >/dev/null 2>&1"
+      end if
+      call execute_command_line(cmd, wait=.true., exitstat=status)
+      inquire(file=script, exist=there)
+      if (status == 0 .and. there) return
+    end do
+  end subroutine ensure_gateway
 
   subroutine read_token()
     token = spx_meta(read_file(spool // '/gateway.txt'), 'Token', '')

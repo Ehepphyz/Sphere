@@ -17,7 +17,7 @@ import java.util.Set;
  * description, the tags, the functions, what is imported or included, and last
  * the content itself, each worth less than the one before. Filters narrow:
  *
- *   lang:py   #plot   tag:mg5   uses:TH1F   fn:analyse   in:project   in:MG5Workflow
+ *   lang:py   #plot   tag:mg5   uses:TH1F   fn:analyze   in:project   in:MG5Workflow
  *   is:macro  is:snippet  is:twin  is:issue  is:pinned  is:args  is:plot
  *
  * A leading minus turns any of them, or a word, into an exclusion. With no

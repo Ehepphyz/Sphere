@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
  * Every rule is chosen to be right when it speaks. A name is a unit only where
  * the file brings the units in, never where it declares a variable of that name,
  * and the one- and two-letter units (m, s, g, ns...) only right after a number
- * ("10*m"), since "m" is a mass as often as a metre; anything not understood
+ * ("10*m"), since "m" is a mass as often as a meter; anything not understood
  * leaves the line without a lens.
  */
 public final class UnitsLens {
@@ -87,7 +87,7 @@ public final class UnitsLens {
     }
 
     /** Reads a file; safe off the event thread. */
-    public static Result analyse(String text, LanguageSpec spec) {
+    public static Result analyze(String text, LanguageSpec spec) {
         boolean cpp = spec == LanguageSpec.CPP;
         boolean python = spec == LanguageSpec.PYTHON;
         if (!cpp && !python || text.length() > 2_000_000) {
@@ -367,7 +367,7 @@ public final class UnitsLens {
             return null;
         }
         if (last.length() <= 2 && !afterQuantity(toks, at, ctx)) {
-            return null;                                // "m" is a mass as often as a metre
+            return null;                                // "m" is a mass as often as a meter
         }
         return last;
     }

@@ -19,7 +19,7 @@ import java.util.Map;
  * S(i-1, i) = p_i^2 - m_{i-1}^2 - m_i^2, and for a box S(1,3) = t = (p_2+p_3)^2, S(2,4) = s = (p_1+p_2)^2.
  * Masses are complex (m^2 - i m Gamma) for unstable particles.
  *
- * <p>Built from the matrix, from invariants, or from four-momenta; and read back: {@link #analyse()}
+ * <p>Built from the matrix, from invariants, or from four-momenta; and read back: {@link #analyze()}
  * says what kind of integral it is, where it is singular (soft and collinear regions, thresholds, a
  * vanishing det S), and how well conditioned the reduction Golem95 will apply to it is.
  */
@@ -296,7 +296,7 @@ public final class Kinematics {
      * particles. They are moved separately and S rebuilt, so the invariants stay real (moving the entries
      * of S one by one would give them imaginary parts, a kinematics no process has and Golem95 does not
      * expect). And every exact zero of S stays: a massless propagator (S_ii = 0) and a leg on the mass
-     * shell of its neighbours (S_ij = 0) are what makes an integral infrared divergent, and a move that
+     * shell of its neighbors (S_ij = 0) are what makes an integral infrared divergent, and a move that
      * removed them would change the integral, not measure it.
      */
 
@@ -578,7 +578,7 @@ public final class Kinematics {
     /**
      * What the integral is and where it is delicate.
      *
-     * @param soft        propagators j whose region is soft (massless, both neighbours on their mass shell)
+     * @param soft        propagators j whose region is soft (massless, both neighbors on their mass shell)
      * @param collinear   pairs (j, j+1) of massless propagators around a light-like leg
      * @param detS        det S: zero on the leading Landau singularity
      * @param detG        the Gram determinant of the propagator momenta
@@ -634,7 +634,7 @@ public final class Kinematics {
 
     private Analysis analysis;
 
-    public synchronized Analysis analyse() {
+    public synchronized Analysis analyze() {
         if (analysis == null) {
             analysis = computeAnalysis();
         }
@@ -823,7 +823,7 @@ public final class Kinematics {
 
     /** Several lines saying what the integral is, for ':golem show'. */
     public List<String> describe() {
-        final Analysis an = analyse();
+        final Analysis an = analyze();
         final List<String> out = new ArrayList<>();
         int offShell = 0;
         final List<String> legs = new ArrayList<>();

@@ -108,7 +108,7 @@ public class CodeTab extends JPanel {
         default void runToLine(CodeTab tab, int line) { }
     }
 
-    /** Analyses the Units Lens off the event thread, one file at a time. */
+    /** Analyzes the Units Lens off the event thread, one file at a time. */
     private static final java.util.concurrent.ExecutorService LENS = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "sphere-units-lens");
         t.setDaemon(true);
@@ -795,7 +795,7 @@ public class CodeTab extends JPanel {
         LENS.execute(() -> {
             UnitsLens.Result result;
             try {
-                result = UnitsLens.analyse(text, spec);
+                result = UnitsLens.analyze(text, spec);
             } catch (RuntimeException ex) {
                 result = UnitsLens.Result.EMPTY;            // a lens that fails says nothing
             }

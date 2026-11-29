@@ -1564,7 +1564,7 @@ public final class G4EditorFrame extends JFrame {
             b.append("&bull; ").append(f.replace("&", "&amp;").replace("<", "&lt;")).append("<br>");
         }
         b.append("<br>Variables: <b>").append(String.join(", ", p.variables())).append("</b><br><br>Nothing moves now."
-            + " Change a variable afterwards (double click on the model, the Variables, a goal) and the stack follows.");
+            + " Change a variable afterward (double click on the model, the Variables, a goal) and the stack follows.");
         if (JOptionPane.showConfirmDialog(this, b.append("</body></html>").toString(), "Relations",
             JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) != JOptionPane.OK_OPTION) {
             return;

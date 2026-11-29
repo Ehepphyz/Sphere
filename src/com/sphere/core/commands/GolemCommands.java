@@ -157,7 +157,7 @@ public final class GolemCommands {
             + "[--csv file] [--even]", GolemCommands::scan);
         reg("set", "Golem95's settings. Usage: :golem set [mu2=..] [rational=on|off] [tolerance=..] [accuracy=..] "
             + "[cut=..]  (alone: the settings)", GolemCommands::set);
-        reg("convention", "The normalisation answers are printed in: r_gamma (Golem95's, OneLOop's), gamma "
+        reg("convention", "The normalization answers are printed in: r_gamma (Golem95's, OneLOop's), gamma "
             + "(Gamma(1+eps)) or msbar. Usage: :golem convention [r_gamma|gamma|msbar]", GolemCommands::convention);
         reg("table", "The form factors Golem95 has for N points, by rank. Usage: :golem table [N]", GolemCommands::table);
         reg("b", "Golem95's b_i = sum_j (S^-1)_ij and B for the current kinematics, and whether B is only rounding",
@@ -770,7 +770,7 @@ public final class GolemCommands {
 
     private static String header(String what, Definition d) {
         return f("%s, %s (mu^2 = %s%s):", what, d.name(), num(settings.mu2()),
-            convention == Laurent.Convention.R_GAMMA ? "" : ", normalised by " + convention.text());
+            convention == Laurent.Convention.R_GAMMA ? "" : ", normalized by " + convention.text());
     }
 
     /**
@@ -865,7 +865,7 @@ public final class GolemCommands {
             }
         }
         if (convention != Laurent.Convention.R_GAMMA) {
-            AppLogger.raw("  (values in Golem95's r_Gamma normalisation; the best one in " + convention.text() + ":)");
+            AppLogger.raw("  (values in Golem95's r_Gamma normalization; the best one in " + convention.text() + ":)");
             print(r.best());
         }
     }
@@ -960,14 +960,14 @@ public final class GolemCommands {
         for (String l : settings.describe()) {
             AppLogger.raw("  " + l);
         }
-        AppLogger.raw("  answers   normalised by " + convention.text() + "  (':golem convention')");
+        AppLogger.raw("  answers   normalized by " + convention.text() + "  (':golem convention')");
     }
 
     private static synchronized void convention(Args a) {
         if (!a.plain.isEmpty()) {
             convention = Laurent.Convention.parse(a.plain.get(0));
         }
-        AppLogger.result("Answers are normalised by " + convention.text() + ".");
+        AppLogger.result("Answers are normalized by " + convention.text() + ".");
         AppLogger.raw("  r_gamma   Golem95's and OneLOop's: r_Gamma = Gamma(1+eps) Gamma(1-eps)^2 / Gamma(1-2eps)");
         AppLogger.raw("  gamma     Gamma(1+eps): the finite part changes by -pi^2/6 times the 1/eps^2 coefficient");
         AppLogger.raw("  msbar     exp(-gamma_E eps): the finite part changes by -pi^2/12 times the 1/eps^2 coefficient");
@@ -1004,7 +1004,7 @@ public final class GolemCommands {
         final Definition d = currentDefinition();
         final Kinematics k = d.build();
         final Cx[] b = engine().set(k).b();
-        final Kinematics.Analysis an = k.analyse();
+        final Kinematics.Analysis an = k.analyze();
         AppLogger.result("Golem95's b_i = sum_j (S^-1)_ij for " + d.name() + ":");
         for (int i = 0; i < k.n(); i++) {
             AppLogger.raw(f("  b%d = %s", i + 1, cx(b[i])));

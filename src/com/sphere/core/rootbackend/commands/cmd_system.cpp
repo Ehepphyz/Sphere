@@ -1053,6 +1053,42 @@ bool object_lookup_ready() {
 }
 
 /**
+ * Independent loop indices i0$ ... i9$ in TTree::Draw and TTree::Scan
+ * (sphere_draw.h, in the bridge's lib folder): every tree drawn from from now on
+ * gets Sphere's player, which also gives ROOT's own pairing of arrays their
+ * exact lengths. Declared on its own and before any tree draws; a ROOT that
+ * refuses it keeps its own TTree::Draw, and says so in the engine log.
+ */
+bool loop_indices_ready() {
+  static const bool ready = []() -> bool {
+    if (gInterpreter == nullptr) {
+      return false;
+    }
+    std::string header = "sphere_draw.h"; // found on ROOT_INCLUDE_PATH otherwise
+    if (const char *lib = std::getenv("SPHERE_BRIDGE_LIB")) {
+      std::string full = std::string(lib) + "/sphere_draw.h";
+      std::replace(full.begin(), full.end(), '\\', '/');
+      if (std::filesystem::exists(full)) {
+        header = full;
+      }
+    }
+    if (!declare_block("loop indices", ("#include \"" + header + "\"\n").c_str())) {
+      return false;
+    }
+    OutputCapture capture;
+    TInterpreter::EErrorCode error = TInterpreter::kNoError;
+    const Long_t on = gInterpreter->ProcessLine("(Long_t)sphere::draw::Enable()", &error);
+    const std::string diagnostic = capture.stop();
+    if (error != TInterpreter::kNoError || on == 0) {
+      std::cerr << "[cmd_system] TTree::Draw keeps ROOT's own player:\n" << diagnostic << "\n";
+      return false;
+    }
+    return true;
+  }();
+  return ready;
+}
+
+/**
  * Objects the interpreter keeps between two commands, addressed by name.
  *
  * A data frame, a workspace, a factory, a connection or a socket is not a named
@@ -1737,6 +1773,7 @@ void warm_up() {
   if (interpreter_result_slot() != nullptr && gInterpreter != nullptr) {
     (void)object_lookup_ready();
     (void)handles_ready();
+    (void)loop_indices_ready();
     OutputCapture capture;
     TInterpreter::EErrorCode error = TInterpreter::kNoError;
     (void)gInterpreter->ProcessLine(

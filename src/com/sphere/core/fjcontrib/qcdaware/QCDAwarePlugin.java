@@ -16,7 +16,7 @@ import java.util.List;
 /**
  * QCD-aware partonic clustering, fastjet::contrib::QCDAwarePlugin
  * (QCDAwarePlugin 2.0.0; A. Buckley and C. Pollard, "QCD-aware partonic jet
- * clustering for truth-jet flavour labelling", Eur. Phys. J. C 76 (2016) 71,
+ * clustering for truth-jet flavour labeling", Eur. Phys. J. C 76 (2016) 71,
  * arXiv:1507.00508).
  *
  * <p>Partons, photons and leptons carrying their PDG code in the user index

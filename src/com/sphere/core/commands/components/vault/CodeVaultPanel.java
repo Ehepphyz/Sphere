@@ -1170,7 +1170,7 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
               #plot  tag:mg5        tagged so (@tags in the first comment block)
               lang:py  lang:root    the language; root is a ROOT macro
               uses:TH1F  uses:numpy what it includes, imports or uses
-              fn:analyse            a function it defines
+              fn:analyze            a function it defines
               in:project  in:global in:MG5Workflow
               is:macro  is:snippet  is:twin  is:issue  is:pinned  is:args  is:plot
 

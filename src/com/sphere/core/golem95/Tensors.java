@@ -13,7 +13,7 @@ import java.util.Map;
  * One-loop tensor integrals, every component, built from Golem95's form factors:
  *
  * <pre>
- *   I^{mu1..mur} = integral of k^mu1 ... k^mur / prod_i ((k + r_i)^2 - m_i^2)     (Golem95's normalisation)
+ *   I^{mu1..mur} = integral of k^mu1 ... k^mur / prod_i ((k + r_i)^2 - m_i^2)     (Golem95's normalization)
  *                = sum_g sum_{j1..jm in S} [g^g r_j1 ... r_jm]^{mu1..mur} F_g(j1 .. jm),   m = r - 2g,
  * </pre>
  *

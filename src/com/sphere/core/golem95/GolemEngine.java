@@ -49,7 +49,7 @@ public final class GolemEngine {
      * @param rationalOnly only the rational part of each form factor (Golem95's rat_or_tot = rat)
      * @param tolerance    the accuracy of the one-dimensional numerical integrals Golem95 uses where |B| is small
      * @param accuracy     how far a matrix inverse may be from exact before Golem95 tries another method
-     * @param cut          the |B| (normalised) below which 3- and 4-point basis integrals are integrated
+     * @param cut          the |B| (normalized) below which 3- and 4-point basis integrals are integrated
      *                     numerically instead of reduced (Golem95's coupure_*, 5e-3)
      */
     public record Settings(double mu2, boolean rationalOnly, double tolerance, double accuracy, double cut) {

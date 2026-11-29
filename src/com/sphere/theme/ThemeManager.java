@@ -19,6 +19,7 @@ public final class ThemeManager {
     }
 
     private static ThemePalette currentPalette = ThemePaletteDark.INSTANCE;
+    private static boolean applied;     // a palette of Sphere's has been put under the Nimbus in place
 
     public static ThemePalette getCurrentPalette() {
         return currentPalette;
@@ -34,8 +35,16 @@ public final class ThemeManager {
 
     public static void applyTheme(ThemeVariant variant) {
         try {
+            final ThemePalette next = (variant == ThemeVariant.DARK)
+                    ? ThemePaletteDark.INSTANCE
+                    : ThemePaletteLight.INSTANCE;
             LookAndFeel currentLaf = UIManager.getLookAndFeel();
-            if (currentLaf == null || !"Nimbus".equals(currentLaf.getName())) {
+            final boolean nimbus = currentLaf != null && "Nimbus".equals(currentLaf.getName());
+            // Nimbus keeps, for each region it has drawn, the painters and colors it read the first time
+            // (NimbusStyle caches them once per region): a new palette put under the same instance left the
+            // old one's on menu bars, tabs, table headers, list cells, viewports and the text of labels, in
+            // the windows open and in those made after. A fresh Nimbus reads the new palette everywhere.
+            if (!nimbus || !applied || next != currentPalette) {
                 for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
                     if ("Nimbus".equals(info.getName())) {
                         UIManager.setLookAndFeel(info.getClassName());
@@ -44,9 +53,8 @@ public final class ThemeManager {
                 }
             }
 
-            currentPalette = (variant == ThemeVariant.DARK)
-                    ? ThemePaletteDark.INSTANCE
-                    : ThemePaletteLight.INSTANCE;
+            currentPalette = next;
+            applied = true;
 
             ThemeDefaults.apply(currentPalette);
 

@@ -248,6 +248,9 @@ public final class Snn {
     /**
      * Once a session, in the background: the neurons found on both sides of WSL, every way in written inside Sphere,
      * settings.conf [SNN] made true, and every API indexed (what heals programs and what the neural model learns from).
+     * Then Golem95 for C, C++, Python and Julia: built once a side from the sources Sphere carries (a few minutes, apart
+     * from the network's writing, which it never holds up); once built, the network is written again and the next
+     * process Sphere starts reaches it. A side without gfortran keeps Golem95 in Java.
      */
     public static void prepare() {
         if (!PREPARED.compareAndSet(false, true)) {
@@ -259,6 +262,10 @@ public final class Snn {
                 cortex(List.of("index"), d, 900, line -> { });
             }
             cortex(List.of("index"), null, 900, line -> { });
+            cortex(List.of("golem95", "ensure"), null, 3600, line -> { });
+            for (String d : distros()) {
+                cortex(List.of("golem95", "ensure"), d, 3600, line -> { });
+            }
         });
     }
 
@@ -347,6 +354,15 @@ public final class Snn {
     /** The same, the process handed to started as soon as it runs (for :kill and a cancel to reach it). */
     public static int cortex(List<String> args, String distro, long seconds, Consumer<String> out,
                              Consumer<Process> started) throws IOException {
+        return cortex(args, distro, seconds, out, started, Map.of());
+    }
+
+    /**
+     * The same with variables of its own (SPHERE_PLOTS...), given as they are to be read where the cortex runs: a
+     * Windows path for Windows, a WSL one for a distribution (where they go through env, wsl.exe passing none).
+     */
+    public static int cortex(List<String> args, String distro, long seconds, Consumer<String> out,
+                             Consumer<Process> started, Map<String, String> extra) throws IOException {
         final Path lib = Bridge.libraries();
         final List<String> cmd = new ArrayList<>();
         if (distro == null) {
@@ -358,14 +374,20 @@ public final class Snn {
             cmd.add(lib.resolve("sphere_snn.py").toString());
         } else {
             cmd.addAll(List.of(MlLink.wslExe(), "-d", distro, "--", "env", "SPHERE_SNN=" + MlLink.wslPath(folder()),
-                "SPHERE_BRIDGE=" + MlLink.wslPath(Bridge.folder()), "PYTHONDONTWRITEBYTECODE=1",
-                "python3", MlLink.wslPath(lib.resolve("sphere_snn.py"))));
+                "SPHERE_BRIDGE=" + MlLink.wslPath(Bridge.folder()), "PYTHONDONTWRITEBYTECODE=1"));
+            for (Map.Entry<String, String> e : extra.entrySet()) {
+                cmd.add(e.getKey() + "=" + e.getValue());
+            }
+            cmd.addAll(List.of("python3", MlLink.wslPath(lib.resolve("sphere_snn.py"))));
         }
         cmd.addAll(args);
         final ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
         pb.environment().put("SPHERE_SNN", folder().toString());
         pb.environment().put("PYTHONDONTWRITEBYTECODE", "1");
         pb.environment().put("PYTHONIOENCODING", "utf-8");
+        if (distro == null) {
+            pb.environment().putAll(extra);
+        }
         final Process p = pb.start();
         p.getOutputStream().close();
         if (started != null) {

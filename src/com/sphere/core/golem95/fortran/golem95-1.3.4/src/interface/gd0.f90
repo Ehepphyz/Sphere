@@ -80,14 +80,16 @@ function gd0i(idt,s1,s2,s3,s4,s,t,m1,m2,m3,m4,mu2,eps_flag)
   integer, intent(in) :: eps_flag
   complex(ki) :: gd0i
   !
-  integer, dimension(6) :: tab
+  integer, dimension(7) :: tab
   integer :: n1,n2
-  integer, dimension(6) :: temp
+  integer, dimension(7) :: temp
   integer :: j1,j2,j3,j4,j5
   type(form_factor) :: ff
   ! real(ki) :: lmu2
   real(ki) :: mu2store
-  character (len=6) :: idt_temp
+  ! Sphere's fix 2: one character more than Golem95 1.3.4 had, so that the name of the highest rank this
+  ! function computes is read whole (it was read cut short, as the name of another form factor)
+  character (len=7) :: idt_temp
   !
   mu2store=mu2_scale_par
   mu2_scale_par=mu2

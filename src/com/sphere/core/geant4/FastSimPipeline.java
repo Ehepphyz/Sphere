@@ -700,7 +700,7 @@ public final class FastSimPipeline {
         /**
          * The flow's latent space on showers it never saw. Invertible, it maps a real shower to its latent point, N(0, 1)
          * in every coordinate if it were exact. The mean and the log of the width found there at each energy -- shrunk
-         * towards zero by as much as their noise explains (James-Stein), so that noise is not learned -- become, as
+         * toward zero by as much as their noise explains (James-Stein), so that noise is not learned -- become, as
          * parabolas in t, the base distribution the C++ draws from.
          */
         void recalibrate(Path encoder, List<Shower> development, double[] energies) throws IOException {

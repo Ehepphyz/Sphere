@@ -29,7 +29,7 @@ public class JupyLabMarkdown {
     /**
      * The colors of a rendered cell, taken from the theme and made to read on the
      * surface the preview is painted on (the notebook's background). The former
-     * page hard-coded a dark body, a grey code block that held its light text at
+     * page hard-coded a dark body, a gray code block that held its light text at
      * 1.9:1, and quotes at 2.4:1; on the light theme every Markdown cell was a dark
      * box in a light window.
      */

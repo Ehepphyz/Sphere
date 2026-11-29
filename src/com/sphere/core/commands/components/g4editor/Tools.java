@@ -1671,7 +1671,7 @@ final class Tools {
 
         /**
          * Puts the dragged placements back where the drag found them and closes the live change without a step.
-         * (Cancelling it would read the document back from its GDML: new objects, and the ones held here stale.)
+         * (Canceling it would read the document back from its GDML: new objects, and the ones held here stale.)
          */
         private void restoreStart() {
             final EditorModel m = vp.model;

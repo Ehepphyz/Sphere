@@ -645,11 +645,42 @@ private:
 #if defined(_WIN32)
         std::string script = folder_ + "\\start.bat";
         for (char& c : script) if (c == '/') c = '\\';
+        if (!detail::exists(script)) ensure(script);
         if (detail::exists(script)) std::system(("\"\"" + script + "\"\"").c_str());
 #else
         const std::string script = folder_ + "/start.sh";
+        if (!detail::exists(script)) ensure(script);
         if (detail::exists(script)) std::system(("sh '" + script + "'").c_str());
 #endif
+    }
+
+    // The gateway installed in its folder when it is not (Sphere does it in the background; the folder may have been
+    // emptied): sphere_mlink.py --ensure, run by the Python Sphere gives the processes it starts (SPHERE_ML_PYTHON,
+    // the gateway's; SPHERE_SNN_PYTHON, the network's) or a python on the PATH. Nothing is asked of the user.
+    void ensure(const std::string& script) const {
+        const char* lib = std::getenv("SPHERE_BRIDGE_LIB");
+        if (!lib || !*lib) return;
+        const std::string tool = std::string(lib) + "/sphere_mlink.py";
+        if (!detail::exists(tool)) return;
+        std::vector<std::string> pythons;
+        for (const char* var : {"SPHERE_ML_PYTHON", "SPHERE_SNN_PYTHON"}) {
+            const char* p = std::getenv(var);
+            if (p && *p && detail::exists(p)) pythons.push_back(p);
+        }
+#if defined(_WIN32)
+        pythons.push_back("python");
+#else
+        pythons.push_back("python3");
+        pythons.push_back("python");
+#endif
+        for (const std::string& py : pythons) {
+#if defined(_WIN32)
+            const std::string cmd = "\"\"" + py + "\" \"" + tool + "\" --ensure \"" + folder_ + "\" >nul 2>&1\"";
+#else
+            const std::string cmd = "'" + py + "' '" + tool + "' --ensure '" + folder_ + "' >/dev/null 2>&1";
+#endif
+            if (std::system(cmd.c_str()) == 0 && detail::exists(script)) return;
+        }
     }
 
     static const char* gone() { return "(gateway gone)"; }

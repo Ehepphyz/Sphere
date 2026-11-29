@@ -13,7 +13,7 @@ import java.util.function.BiConsumer;
  * The first methods are the transport every debugger has. The defaults below them
  * are what a richer adapter adds (evaluating in a frame, walking the stack, running
  * to a line, pausing a running program, following breakpoints while it runs); an
- * adapter without them simply keeps the default, and the panel greys the feature out.
+ * adapter without them simply keeps the default, and the panel grays the feature out.
  */
 public interface DebugAdapter {
 

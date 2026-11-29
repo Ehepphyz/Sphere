@@ -35,10 +35,13 @@ public final class GolemNative {
 
     /**
      * Sphere's own fixes to the Golem95 sources it carries, counted: 1, the rank-7 hexagons, whose reduction
-     * read an array entry Golem95 1.3.4 never sets (src/higherrank/generic_function_np.f90). A build made from
-     * sources with fewer fixes is not used again: it is made anew.
+     * read an array entry Golem95 1.3.4 never sets (src/higherrank/generic_function_np.f90); 2, the LoopTools
+     * names read whole: ga0i(C), gb0i(C), gc0i(C) and gd0i copied the name into a buffer one character too short
+     * for the highest rank they compute, so aa00, bb001, cc0000 and dd00001 were computed as aa0, bb00, cc000 (which
+     * stopped the program) and dd0000 (src/interface/g[a-d]0.f90). A build made from sources with fewer fixes is not
+     * used again: it is made anew. The cortex counts them too (sphere_snn.GOLEM95_FIXES).
      */
-    static final int FIXES = 1;
+    static final int FIXES = 2;
 
     /** The file in a build folder that says which fixes its library has. */
     private static final String FIXES_FILE = "sphere-fixes.txt";

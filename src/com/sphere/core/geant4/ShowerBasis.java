@@ -16,7 +16,7 @@ import java.util.SplittableRandom;
  * logarithms stay finite, and the floor is taken off again when a shower is drawn.
  *
  * <p>Each coordinate's mean is a cubic and its log-variance a parabola in t = (ln E - mid) / half, t in [-1, 1], fitted
- * by weighted least squares: an energy has every shower's help, not only its own neighbours'. The network then reads
+ * by weighted least squares: an energy has every shower's help, not only its own neighbors'. The network then reads
  * (f - mean(t)) / width(t), a variable of mean 0 and width 1 at every energy.
  */
 final class ShowerBasis {

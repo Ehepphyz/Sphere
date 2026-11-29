@@ -47,7 +47,7 @@ public class Sphere extends JFrame {
      */
 
     /** Sphere itself (:version). */
-    public static final String VERSION = "v2026.2.2.0";
+    public static final String VERSION = "v2026.3.0.0";
 
     // ---- FastJet, SISCone and fjcontrib, ported to Java ----------------------------
     /** The FastJet release the Java port follows. */
@@ -1208,6 +1208,11 @@ public class Sphere extends JFrame {
         // with a decimal point. On a French Windows they came out in French, with decimal commas.
         java.util.Locale.setDefault(java.util.Locale.US);
         javax.swing.JComponent.setDefaultLocale(java.util.Locale.US);
+
+        // settings.conf in order before anything reads it: each key in its group and declared once, the values kept
+        for (String change : com.sphere.utils.SettingsTidy.apply()) {
+            com.sphere.utils.AppLogger.info("settings.conf: " + change + ".");
+        }
 
         String os = System.getProperty("os.name").toLowerCase();
 

@@ -242,6 +242,7 @@ public final class MlLink {
                 "SPHERE_ML_FRAMEWORKS", "CPLUS_INCLUDE_PATH/l", "ROOT_INCLUDE_PATH/l"));
         }
         prepare();
+        repairIfNeeded();
     }
 
     /**
@@ -264,19 +265,89 @@ public final class MlLink {
         env.put(key, String.join(":", all));
     }
 
-    /** Once a session, in the background: which Python has the most, and the files that say so. */
+    /**
+     * Once a session, in the background: which Python has the most, and the files that say so. Then, every time a
+     * process is started, the installation is held to be sound (its start script there, the Python and the
+     * sphere_mlink.py it names still there): one that is not -- the folder emptied, the Python moved -- is made again
+     * in the background, at most once a half-minute, and checked once made. No one has to install anything; and a
+     * client that comes first installs it itself (sphere_mlink.py --ensure, which Julia's, C++'s, Fortran's and
+     * Python's clients run when they find no start script).
+     */
     public static void prepare() {
         if (PREPARING.compareAndSet(false, true)) {
-            final Thread t = new Thread(() -> {
-                try {
-                    install(false);
-                } catch (IOException | RuntimeException e) {
-                    AppLogger.warn("ml link: " + e.getMessage());
-                }
-            }, "sphere-mlink-prepare");
-            t.setDaemon(true);
-            t.start();
+            installInBackground("sphere-mlink-prepare");
         }
+    }
+
+    private static final AtomicBoolean INSTALLING = new AtomicBoolean();
+    private static final java.util.concurrent.atomic.AtomicLong REPAIRED = new java.util.concurrent.atomic.AtomicLong();
+
+    private static void installInBackground(String name) {
+        if (!INSTALLING.compareAndSet(false, true)) {
+            return;
+        }
+        final Thread t = new Thread(() -> {
+            try {
+                install(false);
+                final String why = notInstalled();
+                if (why != null) {
+                    AppLogger.warn("ml link: the gateway's installation in " + folder() + " is not sound: " + why);
+                }
+            } catch (IOException | RuntimeException e) {
+                AppLogger.warn("ml link: " + e.getMessage());
+            } finally {
+                INSTALLING.set(false);
+            }
+        }, name);
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** The installation made again in the background when it is not sound (rate-limited). */
+    private static void repairIfNeeded() {
+        if (notInstalled() == null || INSTALLING.get()) {
+            return;
+        }
+        final long now = System.currentTimeMillis();
+        final long last = REPAIRED.get();
+        if (now - last > 30_000 && REPAIRED.compareAndSet(last, now)) {
+            installInBackground("sphere-mlink-repair");
+        }
+    }
+
+    private static final java.util.regex.Pattern QUOTED = java.util.regex.Pattern.compile("\"([^\"]+)\"|'([^']+)'");
+
+    /**
+     * Why the gateway cannot be started from its folder, or null when it can: the start script of this system, the
+     * interpreter and sphere_mlink.py it names, frameworks.txt (what sphere_mlink.installed says, in Java).
+     */
+    public static String notInstalled() {
+        final Path script = folder().resolve(WINDOWS ? "start.bat" : "start.sh");
+        if (!Files.isRegularFile(script)) {
+            return "no " + script.getFileName();
+        }
+        try {
+            final String text = Files.readString(script, StandardCharsets.UTF_8);
+            if (WINDOWS && text.toLowerCase(Locale.ROOT).contains("wsl.exe")) {
+                // a gateway served by a Python of WSL: the paths it names are Linux's, seen from there
+                return Files.isRegularFile(folder().resolve("frameworks.txt")) ? null : "no frameworks.txt";
+            }
+            final java.util.regex.Matcher m = QUOTED.matcher(text);
+            int named = 0;
+            while (named < 2 && m.find()) {
+                final String p = m.group(1) != null ? m.group(1) : m.group(2);
+                if (!Files.isRegularFile(Path.of(p))) {
+                    return script.getFileName() + " names " + p + ", which is gone";
+                }
+                named++;
+            }
+            if (named < 2) {
+                return script.getFileName() + " names no interpreter and script";
+            }
+        } catch (IOException | RuntimeException e) {
+            return "unreadable " + script.getFileName() + ": " + e.getMessage();
+        }
+        return Files.isRegularFile(folder().resolve("frameworks.txt")) ? null : "no frameworks.txt";
     }
 
     private static int score(MlLocator.Interpreter i) {

@@ -211,7 +211,7 @@ public final class FastSimStats {
         return v;
     }
 
-    /** The shower's centre of gravity along the cells. */
+    /** The shower's center of gravity along the cells. */
     static double[] depth(double[][] rows, double[] totals) {
         final double[] out = new double[rows.length];
         for (int e = 0; e < rows.length; e++) {

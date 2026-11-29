@@ -2491,7 +2491,7 @@ public final class RootFormula {
         return bestDistance <= allowed ? best : null;
     }
 
-    /** Edits between two words, a swap of neighbours counting as one. */
+    /** Edits between two words, a swap of neighbors counting as one. */
     static int distance(String a, String b) {
         final int[][] d = new int[a.length() + 1][b.length() + 1];
         for (int i = 0; i <= a.length(); i++) {

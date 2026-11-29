@@ -2857,7 +2857,7 @@ def pyhf_backends():
 
 def framework_state():
     """Keeps what a pyhf backend changes for the whole process. Its PyTorch backend in 64 bits makes float64 PyTorch's
-    default dtype, and pyhf.set_backend("numpy") does not take it back: every network built afterwards by this engine
+    default dtype, and pyhf.set_backend("numpy") does not take it back: every network built afterward by this engine
     was float64 against float32 inputs, ':ml unfold' stopping on 'mat1 and mat2 must have the same dtype'."""
     import contextlib
 

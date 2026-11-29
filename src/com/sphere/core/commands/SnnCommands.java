@@ -25,7 +25,9 @@ final class SnnCommands {
     }
 
     static void register() {
-        CommandDefinitions.register(":snn", "The Sphere Neural Network: every module (ROOT, Geant4, FastJet, fjcontrib, HepMC3, LHAPDF, Pythia8, Rivet, PyTorch, TensorFlow, JAX, pyhf...) a neuron wired to every other, reached from C++, Python and Julia. What it is and how to use it", SnnCommands::overview);
+        CommandDefinitions.register(":snn", "The Sphere Neural Network drawn: a window after PTC Creo's where cells (their shape is their function) joined by colored arrows (yellow if / else if / else, orange for each, green then, red on error) make a graph of ROOT, Geant4, LHAPDF, Pythia8, HepMC3, FastJet and your own code (drawn, or built from a sentence in English or French), written as a C++, Python or Julia program, run where its modules are and held across the three languages. Usage: :snn [graph.snng]   (':snn help' for the rest of the network)", SnnCommands::graph);
+        CommandDefinitions.register(":snn graph", "Open the graph window on a graph. Usage: :snn graph [file.snng | name in the graphs folder]", SnnCommands::graph);
+        CommandDefinitions.register(":snn help", "The Sphere Neural Network: every module (ROOT, Geant4, FastJet, fjcontrib, HepMC3, LHAPDF, Pythia8, Rivet, PyTorch, TensorFlow, JAX, pyhf...) a neuron wired to every other, reached from C++, Python and Julia. What it is and how to use it", SnnCommands::overview);
         CommandDefinitions.register(":snn status", "The neurons of the machine, side by side of WSL: version, installation, the languages that reach each", SnnCommands::status);
         CommandDefinitions.register(":snn detect", "Find the neurons again (both sides of WSL), write every way in inside Sphere (snn-config, CMake, pkg-config, snn_load.C, what its terminals read) and settings.conf [SNN]", SnnCommands::detect);
         CommandDefinitions.register(":snn check", "Run every neuron and synapse for real, in C++, Cling, Python, Julia and through the gateway, numbers held across languages. Usage: :snn check [--quick] [--only cpp,python,cling,julia,gateway]", SnnCommands::check);
@@ -40,7 +42,7 @@ final class SnnCommands {
         CommandDefinitions.register(":snn train", "Train the network's neural model on every API indexed (an identifier's spelling in, its module out), exported as a graph Sphere runs itself", SnnCommands::train);
         CommandDefinitions.register(":snn learn", "Fine-tune the neural model on your own programs (your classes deriving from a module's, the fixes the healer made) with Sphere's own trainer", SnnCommands::learn);
         CommandDefinitions.register(":snn predict", "What the neural model reads in identifiers or in a file: the module each one belongs to. Usage: :snn predict <file|identifiers>", SnnCommands::predict);
-        CommandDefinitions.register(":snn suggest", "What a program holds and will likely want next: the modules it names, those the model reads in it, the neighbours they fired with before, and the code joining them. Usage: :snn suggest <file>", SnnCommands::suggest);
+        CommandDefinitions.register(":snn suggest", "What a program holds and will likely want next: the modules it names, those the model reads in it, the neighbors they fired with before, and the code joining them. Usage: :snn suggest <file>", SnnCommands::suggest);
         CommandDefinitions.register(":snn memory", "What the network learned from what it ran: its strongest synapses, the fixes it remembers", SnnCommands::memory);
     }
 
@@ -200,6 +202,50 @@ final class SnnCommands {
         return d.isEmpty() ? null : d.get(0);
     }
 
+    /**
+     * ':snn' alone: the network drawn, in its window; with a graph (a file, or a name in the graphs folder) on that
+     * graph. Anything else after ':snn' is not a command of the network: what the network is, and its commands.
+     */
+    private static void graph(String input, CommandExecutionContext ctx) {
+        final String t = input == null ? "" : input.trim();
+        final boolean named = t.startsWith(":snn graph");
+        String rest = named ? t.substring(":snn graph".length()).trim() : t.startsWith(":snn") ? t.substring(":snn".length()).trim() : "";
+        if (rest.length() > 1 && (rest.startsWith("\"") && rest.endsWith("\"") || rest.startsWith("'") && rest.endsWith("'"))) {
+            rest = rest.substring(1, rest.length() - 1);
+        }
+        Path file = null;
+        if (!rest.isEmpty()) {
+            final Path graphs = Snn.folder().resolve("graphs");
+            try {
+                for (Path p : List.of(Path.of(rest), Path.of(rest + ".snng"), graphs.resolve(rest), graphs.resolve(rest + ".snng"))) {
+                    if (Files.isRegularFile(p)) {
+                        file = p.toAbsolutePath();
+                        break;
+                    }
+                }
+            } catch (java.nio.file.InvalidPathException e) {
+                // not a path: not a graph
+            }
+            if (file == null) {
+                if (named) {
+                    AppLogger.warn("No graph '" + rest + "' (neither a file nor one of " + graphs + ")");
+                } else {
+                    AppLogger.warn("':snn " + rest + "' is not a command of the network.");
+                    overview(input, ctx);
+                }
+                return;
+            }
+        }
+        if (java.awt.GraphicsEnvironment.isHeadless()) {
+            AppLogger.warn("The graph window needs a display. Without one the cortex writes and runs a graph itself: "
+                + "python3 sphere_snn.py graph run <graph.snng> --lang cpp|python|julia (sphere_snn.py is in config/bridge/lib)");
+            return;
+        }
+        com.sphere.core.snn.graph.GraphWindow.open(file);
+        AppLogger.info("Sphere Neural Network: the graph window " + (file == null ? "opens on the last graph" : "opens " + file)
+            + ". ':snn help' for the network's other commands.");
+    }
+
     private static void overview(String input, CommandExecutionContext ctx) {
         AppLogger.result("The Sphere Neural Network: every module of this machine a neuron, wired to every other.");
         line("  Neurons   ROOT (RDataFrame, RooFit, TMVA, Minuit2, GenVector, TGeo), Geant4, CLHEP, VecGeom, FastJet, fjcontrib, HepMC3,");
@@ -218,7 +264,12 @@ final class SnnCommands {
         line("                 what Sphere starts is given the network, the machine's shells, Pythons and Julias are left as they are.");
         line("  It learns      programs that work strengthen the synapses of their modules (Hebb); a failed build is read, fixed");
         line("                 and built again, the fix remembered; a neural model trained on every API reads code in any language.");
-        line("  :snn status | detect | declare | check [--quick] | matrix | config <neurons> | route <a> <b> | code <language>");
+        line("  Drawn          ':snn' alone opens the network's window (after PTC Creo): cells whose shape is their function");
+        line("                 (hexagon prepare, stadium source, rectangle process, double bar module, diamond decision,");
+        line("                 parallelogram output, cylinder store, document result, octagon stop), arrows whose color is theirs");
+        line("                 (gray data, yellow if / else if / else, orange for each, green then, red on error); the graph is");
+        line("                 written as a C++, Python or Julia program, run where its modules are, held across the three.");
+        line("  :snn [graph] | help | status | detect | declare | check [--quick] | matrix | config <neurons> | route <a> <b> | code <language>");
         line("  :snn run <file> | suggest <file> | predict <file|names> | index | train | learn | memory");
         line("  One program holds one copy of a library: the installations are chosen together (Rivet brings MadGraph's FastJet,");
         line("  Geant4 its own CLHEP), and a second copy of a library in a Python process is refused with the way round it.");

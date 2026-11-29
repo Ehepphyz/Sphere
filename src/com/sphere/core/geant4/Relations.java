@@ -14,7 +14,7 @@ import java.util.Set;
  * The design intent behind volumes drawn by hand, read from where they stand and written as relations, the way Creo
  * keeps a part's relations: plates stacked face to face along an axis become a stack whose thicknesses are variables
  * and whose positions follow from them; an envelope that holds a stack exactly is sized by it; a width all the plates
- * of a stack share becomes one variable. A thickness changed afterwards (on the model, in the Variables, by a goal)
+ * of a stack share becomes one variable. A thickness changed afterward (on the model, in the Variables, by a goal)
  * moves the plates after it and resizes the envelope.
  *
  * <p>What the designer wrote is kept: a position that already names a variable keeps its stack out of the relations,

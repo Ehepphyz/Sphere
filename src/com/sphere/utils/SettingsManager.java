@@ -409,20 +409,96 @@ public class SettingsManager {
     public String getProperty(String section, String key) {
         if (section == null || key == null) return null;
         String targetSection = section.toUpperCase().trim();
+        String lookupKey = key.toUpperCase().trim();
         List<Map.Entry<String, String>> s = sections.get(targetSection);
-        if (s == null) return null;
-        return sanitizeValue(accumulate(s, targetSection, key.toUpperCase().trim(), 0));
+        if (s != null && s.stream().anyMatch(e -> e.getKey().equals(lookupKey))) {
+            return sanitizeValue(accumulate(s, targetSection, lookupKey, 0));
+        }
+        // A key is declared once, in its group: asked in another section (a reader written before the file was
+        // grouped), it is answered from where it is. [SNN] keeps its own names (ROOT, JAVA...), and PATH stacks per
+        // section, so neither is looked for elsewhere.
+        String home = placeOf(lookupKey);
+        if (home == null || home.equals(targetSection) || "SNN".equals(targetSection)) {
+            return s == null ? null : sanitizeValue(accumulate(s, targetSection, lookupKey, 0));
+        }
+        return sanitizeValue(accumulate(sections.get(home), home, lookupKey, 0));
     }
 
     public String getProperty(String key) {
         if (key == null) return null;
         String lookupKey = key.toUpperCase().trim();
 
+        String found = null;
         for (var s : sections.entrySet()) {
             String v = sanitizeValue(accumulate(s.getValue(), s.getKey(), lookupKey, 0));
-            if (v != null) return v;
+            if (v != null) {
+                found = v;
+                break;
+            }
+        }
+        return "PATH".equals(lookupKey) ? withToolFolders(found) : found;
+    }
+
+    /** Keys that stack per section (PATH=$X:$PATH): each section's are its own. */
+    private static boolean stacks(String key) {
+        return "PATH".equals(key) || "LD_LIBRARY_PATH".equals(key);
+    }
+
+    /** The one section outside [SNN] that declares a key, or null (none, or a key that stacks per section). */
+    private String placeOf(String key) {
+        if (stacks(key)) {
+            return null;
+        }
+        for (var s : sections.entrySet()) {
+            if (!"SNN".equals(s.getKey()) && s.getValue().stream().anyMatch(e -> e.getKey().equals(key))) {
+                return s.getKey();
+            }
         }
         return null;
+    }
+
+    /**
+     * The folders of the tools declared as *_BASE keys ([ENGINEERING]'s FCAD_BASE...), in the order they are
+     * declared: Sphere puts each in front of PATH, as a line PATH=$X_BASE:$PATH did, so the file needs no such line.
+     */
+    public List<String> toolFolders() {
+        List<String> out = new ArrayList<>();
+        for (var s : sections.entrySet()) {
+            if ("SNN".equals(s.getKey())) {
+                continue;
+            }
+            for (var e : s.getValue()) {
+                if (e.getKey().endsWith("_BASE")) {
+                    String v = sanitizeValue(accumulate(s.getValue(), s.getKey(), e.getKey(), 0));
+                    if (v != null && !v.isBlank() && !out.contains(v)) {
+                        out.add(v);
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    /** PATH with the tool folders in front, the last declared first (each one put in front of the PATH so far). */
+    private String withToolFolders(String path) {
+        List<String> folders = toolFolders();
+        if (folders.isEmpty()) {
+            return path;
+        }
+        String sep = File.pathSeparator;
+        LinkedHashSet<String> parts = new LinkedHashSet<>();
+        for (int i = folders.size() - 1; i >= 0; i--) {
+            parts.add(folders.get(i));
+        }
+        String rest = path != null ? path : System.getenv("PATH");
+        if (rest != null) {
+            for (String p : rest.split(java.util.regex.Pattern.quote(sep))) {
+                if (!p.isBlank()) {
+                    parts.add(p);
+                }
+            }
+        }
+        return String.join(sep, parts);
     }
 
     /**
@@ -854,7 +930,15 @@ public class SettingsManager {
         if (section == null || key == null) return;
         String targetSection = section.toUpperCase().trim();
         String targetKey = key.toUpperCase().trim();
-        
+        // A key lives in one place: set from another section, it is changed where it is, not declared a second time
+        List<Map.Entry<String, String>> here = sections.get(targetSection);
+        if (!"SNN".equals(targetSection) && (here == null || here.stream().noneMatch(e -> e.getKey().equals(targetKey)))) {
+            String home = placeOf(targetKey);
+            if (home != null) {
+                targetSection = home;
+            }
+        }
+
         List<Map.Entry<String, String>> s = sections.computeIfAbsent(targetSection, k -> new ArrayList<>());
         
         boolean updated = false;

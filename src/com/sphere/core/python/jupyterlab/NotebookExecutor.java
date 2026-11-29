@@ -78,7 +78,7 @@ public final class NotebookExecutor implements PythonKernelProcess.Listener {
     private final View view;
     private final Supplier<Path> workingDirectory;
     private final Map<Integer, Cell> pending = new ConcurrentHashMap<>();
-    /** Cells whose run ended, for what a background thread prints afterwards. */
+    /** Cells whose run ended, for what a background thread prints afterward. */
     private final Map<Integer, Cell> recent = java.util.Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, false) {
         private static final long serialVersionUID = 1L;
         @Override

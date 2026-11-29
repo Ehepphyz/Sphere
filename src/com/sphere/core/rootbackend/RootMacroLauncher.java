@@ -31,6 +31,18 @@ public final class RootMacroLauncher {
 
     private static final AtomicInteger RUNS = new AtomicInteger();
 
+    /**
+     * The launcher's first lines: TTree::Draw and TTree::Scan with independent loop indices i0$ ... i9$, and ROOT's
+     * own pairing of arrays given their exact lengths (sphere_draw.h, in the bridge's lib folder). A ROOT that cannot
+     * read the header runs the macro with its own TTree::Draw.
+     */
+    static final String LOOP_INDICES =
+        "   if (const char *lib = gSystem->Getenv(\"SPHERE_BRIDGE_LIB\")) {\n"
+        + "      TString header = TString(lib).ReplaceAll(\"\\\\\", \"/\") + \"/sphere_draw.h\";\n"
+        + "      if (!gSystem->AccessPathName(header) && gInterpreter->Declare(\"#include \\\"\" + header + \"\\\"\"))\n"
+        + "         gROOT->ProcessLine(\"sphere::draw::Enable();\");\n"
+        + "   }\n";
+
     private RootMacroLauncher() {
         throw new UnsupportedOperationException("Utility class cannot be instantiated.");
     }
@@ -83,8 +95,10 @@ public final class RootMacroLauncher {
         Files.writeString(launcher,
             "// Written by Sphere for one run of " + Path.of(RootAclic.split(macro)[0]).getFileName()
             + "; removed after it.\n"
-            + "#include \"TROOT.h\"\n#include \"TCanvas.h\"\n#include \"TString.h\"\n\n"
+            + "#include \"TROOT.h\"\n#include \"TCanvas.h\"\n#include \"TInterpreter.h\"\n#include \"TString.h\"\n"
+            + "#include \"TSystem.h\"\n\n"
             + "void " + name + "() {\n"
+            + LOOP_INDICES
             + "   gROOT->ProcessLine(" + literal(line) + ");\n"
             + canvases
             + "}\n", StandardCharsets.UTF_8);

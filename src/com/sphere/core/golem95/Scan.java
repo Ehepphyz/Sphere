@@ -184,7 +184,7 @@ public final class Scan {
         for (Point p : points) {
             String here;
             try {
-                final Kinematics.Analysis an = at.apply(p.x()).analyse();
+                final Kinematics.Analysis an = at.apply(p.x()).analyze();
                 here = an.landau() ? "landau" : an.thresholds().isEmpty() ? "" : "threshold";
             } catch (RuntimeException e) {
                 here = "";

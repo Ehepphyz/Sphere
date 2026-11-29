@@ -969,7 +969,7 @@ final class CellDoctor {
         return bestD <= limit ? best : null;
     }
 
-    /** Edits from one word to another: insertions, deletions, substitutions, swaps of neighbours. */
+    /** Edits from one word to another: insertions, deletions, substitutions, swaps of neighbors. */
     static int distance(String a, String b) {
         int n = a.length();
         int m = b.length();

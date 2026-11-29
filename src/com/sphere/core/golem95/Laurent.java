@@ -11,8 +11,8 @@ import java.util.Locale;
  *   I = N(eps) (mu^2)^eps [ a / eps^2 + b / eps + c ] + O(eps)
  * </pre>
  *
- * with Golem95's normalisation N = r_Gamma = Gamma(1+eps) Gamma(1-eps)^2 / Gamma(1-2eps), which is
- * OneLOop's and QCDLoop's too. The same integral in another normalisation, or at another scale mu,
+ * with Golem95's normalization N = r_Gamma = Gamma(1+eps) Gamma(1-eps)^2 / Gamma(1-2eps), which is
+ * OneLOop's and QCDLoop's too. The same integral in another normalization, or at another scale mu,
  * is the same function of eps re-expanded: {@link #in(Convention)} and {@link #atScale(double)} do that
  * exactly, which is also what lets Sphere check an answer against itself (a result computed at mu'
  * must be the one computed at mu, re-expanded).
@@ -24,7 +24,7 @@ import java.util.Locale;
  */
 public record Laurent(Cx a, Cx b, Cx c, double mu2) {
 
-    /** The normalisation factored out of a result. */
+    /** The normalization factored out of a result. */
     public enum Convention {
         /** r_Gamma = Gamma(1+eps) Gamma(1-eps)^2 / Gamma(1-2eps): Golem95, OneLOop, QCDLoop. */
         R_GAMMA("r_Gamma = Gamma(1+eps) Gamma(1-eps)^2/Gamma(1-2eps) (Golem95, OneLOop, QCDLoop)"),
@@ -79,7 +79,7 @@ public record Laurent(Cx a, Cx b, Cx c, double mu2) {
     }
 
     /**
-     * The coefficients with another normalisation factored out. r_Gamma/Gamma(1+eps) = 1 - (pi^2/6) eps^2
+     * The coefficients with another normalization factored out. r_Gamma/Gamma(1+eps) = 1 - (pi^2/6) eps^2
      * and r_Gamma/exp(-gamma_E eps) = 1 - (pi^2/12) eps^2 + O(eps^3): only the finite part of an integral
      * with a double pole changes.
      */

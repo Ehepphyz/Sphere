@@ -128,6 +128,23 @@ public final class EngineConfigRegistry {
             });
         });
 
+        // Every tool folder declared as a *_BASE key in front of PATH, the last declared first: what a line
+        // PATH=$X_BASE:$PATH did, without the line (SettingsManager.toolFolders)
+        List<String> folders = settingsManager.toolFolders();
+        if (!folders.isEmpty()) {
+            String separator = System.getProperty("path.separator");
+            Set<String> parts = new LinkedHashSet<>();
+            for (int i = folders.size() - 1; i >= 0; i--) {
+                parts.add(folders.get(i));
+            }
+            for (String p : rawMap.getOrDefault("PATH", "").split(Pattern.quote(separator))) {
+                if (!p.isBlank()) {
+                    parts.add(p);
+                }
+            }
+            rawMap.put("PATH", String.join(separator, parts));
+        }
+
         // 3. Final pipeline execution loop across remaining uncached properties
         Set<String> sharedActiveStack = new HashSet<>();
         for (String key : rawMap.keySet()) {

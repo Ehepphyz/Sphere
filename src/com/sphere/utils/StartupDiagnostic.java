@@ -74,10 +74,19 @@ public final class StartupDiagnostic {
             // that was just located.
             List<File> knownFolders = new ArrayList<>();
             String previousSystemKey = null;
+            // The tools already written: an optional key that would only name one of them again (JAVA_ALTER found as
+            // the Java of JAVA_EXEC) gets no line, since an alternative that is the same tool is none.
+            java.util.Set<String> written = new java.util.HashSet<>();
             for (DiagnosticTarget target : targets) {
                 String value = discovered.get(target.key());
                 if (value == null) {
                     value = besideKnown(knownFolders, target.defaultExe(), isWin);
+                }
+                if (value != null && target.isOptional() && written.contains(sameTool(value))) {
+                    continue;
+                }
+                if (value != null) {
+                    written.add(sameTool(value));
                 }
                 if (value != null) {
                     File folder = new File(value).getParentFile();
@@ -172,6 +181,12 @@ public final class StartupDiagnostic {
     }
 
     /** Mirrors the section SettingsManager files a key under. */
+    /** A tool's path as compared with another: separators and, on Windows, case set aside. */
+    private static String sameTool(String path) {
+        String p = path.trim().replace('\\', '/');
+        return OSValidator.isWindows() ? p.toLowerCase(java.util.Locale.ROOT) : p;
+    }
+
     private static boolean isSystemPathKey(String key) {
         String k = key.toUpperCase().trim();
         if (k.startsWith("WIN_") || k.startsWith("UNIX_")) {

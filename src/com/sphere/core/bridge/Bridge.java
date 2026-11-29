@@ -65,7 +65,16 @@ public final class Bridge {
         // the Sphere Neural Network: the cortex (every module found, chosen together, checked, learned from), its synapses
         // in C++ and Julia, and the import finder Sphere's sitecustomize gives the Pythons Sphere starts (ROOT importable
         // where it is, served from WSL where it is not) -- with no file written in any Python of the machine
-        "sphere_snn.py", "sphere_snn.hpp", "SphereSNN.jl", "sphere_snn_hook.py", "sitecustomize.py");
+        "sphere_snn.py", "sphere_snn.hpp", "SphereSNN.jl", "sphere_snn_hook.py", "sitecustomize.py",
+        // the network drawn: a graph of cells (shapes that say what they do) and arrows (colors that say what they carry)
+        // written as a C++, Python or Julia program and run where its modules are (':snn' opens its window)
+        "sphere_snn_graph.py",
+        // Golem95 for C, C++, Cling, Python and Julia: the C interface the network builds with Golem95's own sources
+        // (bridge/snn/<side>/golem95), its header, and its Python module
+        "sphere_golem95.f90", "sphere_golem95_guard.c", "sphere_golem95.h", "sphere_golem95.py",
+        // TTree::Draw and TTree::Scan with independent loop indices i0$ ... i9$, and ROOT's own pairing of arrays given
+        // their exact lengths: the player the ROOT engine and the macros Sphere runs are given
+        "sphere_draw.h");
 
     private static volatile boolean materialized;
 

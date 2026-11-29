@@ -26,7 +26,7 @@ import java.util.function.Supplier;
  * When a line has been edited (the caret leaves it, or typing pauses), the change
  * is read as a pattern: the tokens before and after are aligned (longest common
  * subsequence), each run of changed tokens becomes a rewrite anchored on the
- * unchanged tokens around it, and those anchors are generalised the way a reader
+ * unchanged tokens around it, and those anchors are generalized the way a reader
  * would: a variable stands for any name (bound, so "x = x + 1" only fits a line
  * that repeats its own name), a called function, a member, a keyword or a
  * namespace must be the same. "h1->Fill(x)" made "h1->Fill(x, w)" then fits
@@ -359,7 +359,7 @@ public final class EditEcho {
      * Reads the change from one line to its edited version as a pattern, or null
      * when it is not one to offer elsewhere: no change but blanks, more than three
      * separate changes, a rewrite of most of the line, or a change with nothing
-     * fixed to recognise it by.
+     * fixed to recognize it by.
      */
     public static Pattern infer(String before, String after, LanguageSpec spec) {
         if (before.equals(after) || before.isBlank() || after.isBlank()) {
@@ -403,7 +403,7 @@ public final class EditEcho {
         for (int[] h : hunks) {
             int li = h[0];
             int ri = h[1];
-            // The unchanged neighbours first, so a removed token repeating one of them
+            // The unchanged neighbors first, so a removed token repeating one of them
             // is read as that same variable ("x = x + 1").
             Slot l = li >= 0 ? context(a, li, spec, vars, originals) : null;
             Slot r = ri < a.size() ? context(a, ri, spec, vars, originals) : null;

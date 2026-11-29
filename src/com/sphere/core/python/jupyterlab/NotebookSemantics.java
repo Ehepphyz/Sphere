@@ -103,7 +103,7 @@ final class NotebookSemantics {
         return state.cells;
     }
 
-    /** The summaries, aligned with cells(); null for a cell not analysed yet. */
+    /** The summaries, aligned with cells(); null for a cell not analyzed yet. */
     List<PySemantics.Summary> summaries() {
         return state.summaries;
     }
