@@ -2414,15 +2414,13 @@ public final class RootBackend implements AutoCloseable, Backend {
 
         // Priority 1: User setting. Priority 2: Auto-inject default setting if unconfigured
         if (pathStr == null || pathStr.isBlank()) {
-            AppLogger.info("SHM_PATH missing in settings.conf. Automatically assigning default path: " + defaultPath);
+            AppLogger.info("SHM_PATH is not set in settings.conf: Sphere writes the default there, " + defaultPath + ".");
             pathStr = defaultPath;
 
             try {
                 settings.setProperty("SHM_PATH", defaultPath);
-                settings.save();
-                AppLogger.success("Updated settings.conf with default SHM_PATH=" + defaultPath);
             } catch (Exception e) {
-                AppLogger.warn("Could not save default SHM_PATH to settings.conf: " + e.getMessage());
+                AppLogger.warn("Could not write the default SHM_PATH to settings.conf: " + e.getMessage());
             }
         }
 

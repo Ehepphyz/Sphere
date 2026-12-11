@@ -224,14 +224,30 @@ public final class RootPlot extends JComponent {
         if (n <= 0) {
             return;
         }
+        final RootPlotSense sense = RootPlotSense.of(h);
+        if (sense.nothingOnAxis()) {
+            // The axis the histogram was booked with, and why nothing stands on it:
+            // an empty frame read as a viewer that failed.
+            paintFrame(g, box, h.xAxis.min, h.xAxis.max, 0, 1, h);
+            paintVerdict(g, box, sense.verdict(h), sense.verdictDetail(h));
+            final java.util.List<Rectangle2D> taken = new java.util.ArrayList<>();
+            paintEdgeShares(g, box, sense, taken);
+            paintTitle(g, h.title.isEmpty() ? h.name : h.title, box);
+            return;
+        }
 
         double top = h.maxContent();
         double bottom = Math.min(0, h.minContent());
         if (showErrors && style != Style.LINE) {
-            // Room for the bar above the tallest bin, otherwise it gets cut off.
+            // Room for the bars above the tallest bin and below the deepest
+            // negative one, otherwise they get cut off.
             for (int bin = 1; bin <= n; bin++) {
-                if (h.content(bin) != 0) {
-                    top = Math.max(top, h.content(bin) + h.error(bin));
+                final double v = h.content(bin);
+                if (v != 0) {
+                    top = Math.max(top, v + h.error(bin));
+                    if (v < 0) {
+                        bottom = Math.min(bottom, v - h.error(bin));
+                    }
                 }
             }
         }
@@ -243,27 +259,48 @@ public final class RootPlot extends JComponent {
             top = bottom + 1;
         }
         top += (top - bottom) * 0.08;
+        final boolean tags = sense.tagsBars();
+        if (tags) {
+            // Room for the values (and the particle names) written above the bars.
+            if (logY) {
+                top *= sense.codes ? 30 : 8;
+            } else {
+                top += (top - bottom) * (sense.codes ? 0.16 : 0.08);
+            }
+        }
+        if (!logY && bottom < 0) {
+            bottom -= (top - bottom) * 0.03;
+        }
 
         paintFrame(g, box, h.xAxis.min, h.xAxis.max, bottom, top, h);
 
         final Color fill = new Color(0x3B82F6);
         final Color line = new Color(0x93C5FD);
+        final Color negative = new Color(0xF59E0B);
+        // Bars stand on zero, and hang below it for negative weights; on a log
+        // scale they stand on the bottom of the frame.
+        final double base = logY ? bottom : Math.max(bottom, Math.min(0, top));
+        final int yBase = (int) Math.round(mapY(base, bottom, top, box));
+        final java.util.List<Rectangle2D> taken = new java.util.ArrayList<>();
+        final java.awt.Shape clip = g.getClip();
+        g.clip(new Rectangle(box.x, box.y, box.width + 1, box.height + 1));
 
         for (int bin = 1; bin <= n; bin++) {
             final double value = h.content(bin);
-            final double left = h.xAxis.edge(bin - 1);
-            final double right = h.xAxis.edge(bin);
-            final int x0 = (int) Math.round(mapX(left, h.xAxis.min, h.xAxis.max, box));
-            final int x1 = (int) Math.round(mapX(right, h.xAxis.min, h.xAxis.max, box));
-            final int yBase = (int) Math.round(mapY(bottom, bottom, top, box));
+            if (value == 0) {
+                continue;
+            }
+            final int x0 = (int) Math.round(mapX(h.xAxis.edge(bin - 1), h.xAxis.min, h.xAxis.max, box));
+            final int x1 = (int) Math.round(mapX(h.xAxis.edge(bin), h.xAxis.min, h.xAxis.max, box));
             final int y = (int) Math.round(mapY(value, bottom, top, box));
-
+            // A filled bin is never thinner than two pixels: a spike stays in sight.
+            final int width = Math.max(2, x1 - x0);
+            final int left = x1 - x0 >= 2 ? x0 : (x0 + x1) / 2 - 1;
+            final Rectangle bar = new Rectangle(left, Math.min(y, yBase), width, Math.max(1, Math.abs(yBase - y)));
+            taken.add(bar);
             if (style == Style.BARS) {
-                if (value != 0) {
-                    g.setColor(bin - 1 == hoverBin ? line : fill);
-                    final int height = Math.abs(yBase - y);
-                    g.fillRect(x0, Math.min(y, yBase), Math.max(1, x1 - x0), Math.max(1, height));
-                }
+                g.setColor(bin - 1 == hoverBin ? line : value < 0 ? negative : fill);
+                g.fill(bar);
             }
         }
 
@@ -307,12 +344,214 @@ public final class RootPlot extends JComponent {
                 g.draw(new Line2D.Double(cx, ya, cx, yb));
                 g.draw(new Line2D.Double(cx - 3, ya, cx + 3, ya));
                 g.draw(new Line2D.Double(cx - 3, yb, cx + 3, yb));
+                taken.add(new Rectangle2D.Double(cx - 3, Math.min(ya, yb), 6, Math.abs(yb - ya)));
             }
         }
 
+        if (style == Style.POINTS) {
+            // Points are drawn as points: the error bars alone left a bin
+            // without an error invisible.
+            for (int bin = 1; bin <= n; bin++) {
+                final double value = h.content(bin);
+                if (value == 0) {
+                    continue;
+                }
+                final double cx = mapX(h.xAxis.center(bin - 1), h.xAxis.min, h.xAxis.max, box);
+                final double cy = mapY(value, bottom, top, box);
+                g.setColor(bin - 1 == hoverBin ? line : value < 0 ? negative : fill);
+                g.fill(new java.awt.geom.Ellipse2D.Double(cx - 3, cy - 3, 6, 6));
+            }
+        }
+
+        if (!logY && bottom < 0 && top > 0) {
+            // Where zero is, once bars hang below it.
+            g.setColor(ImagingTheme.subduedText());
+            g.setStroke(new BasicStroke(1f));
+            g.draw(new Line2D.Double(box.x, yBase, box.getMaxX(), yBase));
+        }
+        g.setClip(clip);
+
+        if (tags) {
+            paintTags(g, h, sense, box, bottom, top, taken);
+        }
+        paintEdgeShares(g, box, sense, taken);
         paintTitle(g, h.title.isEmpty() ? h.name : h.title, box);
-        paintStatBox(g, h, box);
+        final Rectangle stats = paintStatBox(g, h, sense, box, taken);
+        paintHints(g, box, sense.hints(logY), stats, taken);
         paintProbeLine(g, box);
+    }
+
+    /**
+     * What the plot says in place of bars it does not have: a sentence in the
+     * middle of the frame, and what the histogram was booked for under it.
+     */
+    private void paintVerdict(Graphics2D g, Rectangle box, String verdict, String detail) {
+        final Font big = ImagingTheme.uiFont(Font.BOLD, 13f);
+        final Font small = ImagingTheme.uiFont(Font.PLAIN, 11f);
+        final int wide = Math.max(g.getFontMetrics(big).stringWidth(verdict), g.getFontMetrics(small).stringWidth(detail));
+        final int w = Math.min(box.width - 16, wide + 36);
+        final int hgt = 54;
+        final int x = box.x + (box.width - w) / 2;
+        final int y = box.y + (box.height - hgt) / 2;
+        g.setColor(new Color(0xE0101418, true));
+        g.fillRoundRect(x, y, w, hgt, 10, 10);
+        g.setColor(new Color(0xF59E0B));
+        g.drawRoundRect(x, y, w, hgt, 10, 10);
+        g.setFont(big);
+        g.setColor(ImagingTheme.text());
+        g.drawString(fit(g, verdict, w - 20), x + (w - Math.min(w - 20, g.getFontMetrics().stringWidth(verdict))) / 2, y + 23);
+        g.setFont(small);
+        g.setColor(ImagingTheme.subduedText());
+        g.drawString(fit(g, detail, w - 20), x + (w - Math.min(w - 20, g.getFontMetrics().stringWidth(detail))) / 2, y + 41);
+    }
+
+    /**
+     * The value of each filled bin above it (below it when negative): with a
+     * dozen bins or fewer, a bar too short or too thin to see still says what
+     * it holds. On a particle-code axis each bar first gets its particle's
+     * name (or its code when the table does not know it), then its value
+     * above the name where there is room; the value always stays in the
+     * tooltip. Tags never cover one another: the larger contents are placed
+     * first.
+     */
+    private void paintTags(Graphics2D g, RootHistogram h, RootPlotSense sense, Rectangle box,
+                           double bottom, double top, java.util.List<Rectangle2D> taken) {
+        final Font font = ImagingTheme.uiFont(Font.PLAIN, 10f);
+        final Font bold = ImagingTheme.uiFont(Font.BOLD, 11f);
+        final java.util.List<Integer> order = new java.util.ArrayList<>();
+        for (int bin = 1; bin <= h.xAxis.bins; bin++) {
+            if (h.content(bin) != 0) {
+                order.add(bin);
+            }
+        }
+        order.sort((a, b) -> Double.compare(Math.abs(h.content(b)), Math.abs(h.content(a))));
+        final java.util.List<Rectangle2D> placed = new java.util.ArrayList<>();
+        // Where each bar's tag starts: just past the end of its error bar.
+        final java.util.Map<Integer, Double> edge = new java.util.HashMap<>();
+        for (int bin : order) {
+            final double value = h.content(bin);
+            edge.put(bin, mapY(value + (showErrors && style != Style.LINE ? Math.signum(value) * h.error(bin) : 0),
+                               bottom, top, box));
+        }
+        if (sense.codes) {
+            for (int bin : order) {
+                final int code = RootPdg.codeOf(h, bin);
+                final String latex = RootPdg.name(code);
+                final java.awt.font.TextLayout name =
+                    RootLatex.layout(latex != null ? latex : Integer.toString(code), bold, g.getFontRenderContext());
+                if (name == null) {
+                    continue;
+                }
+                final double value = h.content(bin);
+                final Rectangle2D tag = tagBox(box, mapX(h.xAxis.center(bin - 1), h.xAxis.min, h.xAxis.max, box),
+                                               edge.get(bin), value, name.getAdvance() + 6, 16);
+                if (free(tag, placed)) {
+                    placed.add(tag);
+                    taken.add(tag);
+                    g.setColor(latex != null ? new Color(0xFDE68A) : ImagingTheme.subduedText());
+                    name.draw(g, (float) (tag.getCenterX() - name.getAdvance() / 2), (float) tag.getY() + 12);
+                    // The value goes beyond the name.
+                    edge.put(bin, value >= 0 ? tag.getY() : tag.getMaxY());
+                }
+            }
+        }
+        g.setFont(font);
+        for (int bin : order) {
+            final double value = h.content(bin);
+            final String number = format(value);
+            final int width = g.getFontMetrics().stringWidth(number);
+            final double cx = mapX(h.xAxis.center(bin - 1), h.xAxis.min, h.xAxis.max, box);
+            final Rectangle2D tag = tagBox(box, cx, edge.get(bin), value, width + 6, 14);
+            if (!free(tag, placed)) {
+                continue;
+            }
+            placed.add(tag);
+            taken.add(tag);
+            g.setColor(value < 0 ? new Color(0xF59E0B) : ImagingTheme.text());
+            g.drawString(number, (float) (cx - width / 2.0), (float) tag.getY() + 11);
+        }
+    }
+
+    /** A tag of that size beside a bar's end: above it for a positive value, below for a negative one, kept in the frame. */
+    private static Rectangle2D tagBox(Rectangle box, double cx, double end, double value, double w, double hgt) {
+        double y = value >= 0 ? end - hgt - 1 : end + 1;
+        y = Math.max(box.y + 2, Math.min(box.getMaxY() - hgt - 2, y));
+        return new Rectangle2D.Double(cx - w / 2, y, w, hgt);
+    }
+
+    private static boolean free(Rectangle2D tag, java.util.List<Rectangle2D> placed) {
+        for (Rectangle2D other : placed) {
+            if (other.intersects(tag)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Content outside the axis, counted at the edge it left by: a histogram
+     * whose filling ran past its range otherwise looks complete.
+     */
+    private void paintEdgeShares(Graphics2D g, Rectangle box, RootPlotSense sense, java.util.List<Rectangle2D> taken) {
+        g.setFont(ImagingTheme.uiFont(Font.BOLD, 10f));
+        if (sense.shareUnder >= 0.01) {
+            final String text = "◀ " + RootPlotSense.percent(sense.shareUnder) + " below";
+            taken.add(badge(g, text, box.x + 6, (int) box.getMaxY() - 24));
+        }
+        if (sense.shareOver >= 0.01) {
+            final String text = RootPlotSense.percent(sense.shareOver) + " above ▶";
+            final int w = g.getFontMetrics().stringWidth(text) + 12;
+            taken.add(badge(g, text, (int) box.getMaxX() - 6 - w, (int) box.getMaxY() - 24));
+        }
+    }
+
+    /** A small amber note on a dark ground, its top left at (x, y); where it went. */
+    private static Rectangle badge(Graphics2D g, String text, int x, int y) {
+        final int w = g.getFontMetrics().stringWidth(text) + 12;
+        final Rectangle r = new Rectangle(x, y, w, 18);
+        g.setColor(new Color(0xE0101418, true));
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+        g.setColor(new Color(0xF59E0B));
+        g.drawRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+        g.drawString(text, x + 6, y + 13);
+        return r;
+    }
+
+    /** The remarks of the reading, in the top corner the statistics left free. */
+    private void paintHints(Graphics2D g, Rectangle box, java.util.List<String> hints, Rectangle stats,
+                            java.util.List<Rectangle2D> taken) {
+        if (hints.isEmpty()) {
+            return;
+        }
+        g.setFont(ImagingTheme.uiFont(Font.PLAIN, 10f));
+        final boolean statsLeft = stats != null && stats.x < box.getCenterX();
+        int y = box.y + 8;
+        for (String hint : hints) {
+            final int w = g.getFontMetrics().stringWidth(hint) + 12;
+            final int x = statsLeft ? (int) box.getMaxX() - 8 - w : box.x + 8;
+            final Rectangle r = new Rectangle(x, y, w, 16);
+            if (stats != null && stats.intersects(r)) {
+                break;
+            }
+            g.setColor(new Color(0xC0101418, true));
+            g.fillRoundRect(r.x, r.y, r.width, r.height, 8, 8);
+            g.setColor(ImagingTheme.subduedText());
+            g.drawString(hint, x + 6, y + 12);
+            taken.add(r);
+            y += 19;
+        }
+    }
+
+    /** Text cut with an ellipsis to fit a width. */
+    private static String fit(Graphics2D g, String text, int width) {
+        if (g.getFontMetrics().stringWidth(text) <= width) {
+            return text;
+        }
+        String cut = text;
+        while (cut.length() > 1 && g.getFontMetrics().stringWidth(cut + "…") > width) {
+            cut = cut.substring(0, cut.length() - 1);
+        }
+        return cut + "…";
     }
 
     /** The width the color scale takes on the right of a two dimensional plot. */
@@ -331,6 +570,14 @@ public final class RootPlot extends JComponent {
             return;
         }
         Rectangle box = frame();
+        final RootPlotSense sense = RootPlotSense.of(h);
+        if (sense.empty || sense.weightless) {
+            paintFrame(g, box, h.xAxis.min, h.xAxis.max, h.yAxis.min, h.yAxis.max, h);
+            paintVerdict(g, box, sense.verdict(h), String.format(Locale.ROOT, "%d by %d cells, %s entries",
+                nx, ny, RootPlotSense.count(h.entries)));
+            paintTitle(g, h.title.isEmpty() ? h.name : h.title, box);
+            return;
+        }
         box.width = Math.max(10, box.width - SCALE);
 
         double top = Double.NEGATIVE_INFINITY;
@@ -538,10 +785,14 @@ public final class RootPlot extends JComponent {
         g.fillRect(box.x, box.y, box.width, box.height);
 
         g.setFont(ImagingTheme.uiFont(Font.PLAIN, 10f));
-        final double[] xTicks = ticks(xLow, xHigh, logX);
+        final boolean categories = h != null && h.dimensions == 1 && h.xAxis.hasLabels() && !logX;
+        final double[] xTicks = categories ? new double[0] : ticks(xLow, xHigh, logX);
         final double[] yTicks = ticks(yLow, yHigh, logY);
         final int xDecimals = decimalsFor(xTicks);
         final int yDecimals = decimalsFor(yTicks);
+        if (categories) {
+            paintCategories(g, box, h);
+        }
 
         for (double t : xTicks) {
             final double px = mapX(t, xLow, xHigh, box);
@@ -581,13 +832,37 @@ public final class RootPlot extends JComponent {
 
         if (h != null) {
             final String xTitle = h.xAxis.title.isEmpty() ? "" : h.xAxis.title;
-            if (!xTitle.isEmpty()) {
+            final java.awt.font.TextLayout layout = xTitle.isEmpty() ? null
+                : RootLatex.layout(xTitle, ImagingTheme.uiFont(Font.PLAIN, 11f), g.getFontRenderContext());
+            if (layout != null) {
                 g.setColor(ImagingTheme.text());
-                g.setFont(ImagingTheme.uiFont(Font.PLAIN, 11f));
-                final int width = g.getFontMetrics().stringWidth(xTitle);
-                g.drawString(xTitle, box.x + (box.width - width) / 2,
-                             (int) box.getMaxY() + 36);
+                layout.draw(g, box.x + (box.width - layout.getAdvance()) / 2, (float) box.getMaxY() + 36);
             }
+        }
+    }
+
+    /**
+     * A labeled axis: each bin's name under it, in place of numbers that mean
+     * nothing for a list of categories. Names too long for their bin are cut,
+     * and when the bins are too narrow for all of them, every few are shown.
+     */
+    private void paintCategories(Graphics2D g, Rectangle box, RootHistogram h) {
+        final int n = h.xAxis.bins;
+        final double binWidth = box.width / (double) Math.max(1, n);
+        final int step = Math.max(1, (int) Math.ceil(28 / Math.max(1e-9, binWidth)));
+        final int room = (int) Math.max(12, binWidth * step - 4);
+        for (int bin = 1; bin <= n; bin += step) {
+            final String label = h.xAxis.label(bin);
+            final double px = mapX(h.xAxis.center(bin - 1), h.xAxis.min, h.xAxis.max, box);
+            g.setColor(ImagingTheme.subduedText());
+            g.draw(new Line2D.Double(px, box.getMaxY(), px, box.getMaxY() + 4));
+            if (label == null || label.isEmpty()) {
+                continue;
+            }
+            final String shown = fit(g, RootLatex.text(label), room);
+            final int width = g.getFontMetrics().stringWidth(shown);
+            g.setColor(ImagingTheme.text());
+            g.drawString(shown, (int) (px - width / 2.0), (int) box.getMaxY() + 18);
         }
     }
 
@@ -600,37 +875,79 @@ public final class RootPlot extends JComponent {
         if (title == null || title.isEmpty()) {
             return;
         }
+        // p_{T}, #eta, E_{T}^{miss}: the title as TLatex sets it, not as typed.
+        final java.awt.font.TextLayout layout =
+            RootLatex.layout(title, ImagingTheme.uiFont(Font.BOLD, 12f), g.getFontRenderContext());
+        if (layout == null) {
+            return;
+        }
         g.setColor(ImagingTheme.text());
-        g.setFont(ImagingTheme.uiFont(Font.BOLD, 12f));
-        final int width = g.getFontMetrics().stringWidth(title);
-        g.drawString(title, box.x + (box.width - width) / 2, box.y - 12);
+        layout.draw(g, box.x + (box.width - layout.getAdvance()) / 2, box.y - 12);
     }
 
-    /** The box ROOT puts in the corner: entries, mean, standard deviation. */
-    private void paintStatBox(Graphics2D g, RootHistogram h, Rectangle box) {
-        final String[] lines = {
-            "entries  " + format(h.entries),
-            "mean     " + format(h.mean()),
-            "std dev  " + format(h.stdDev())
-        };
+    /**
+     * The box ROOT puts in the corner: entries, mean, standard deviation, and
+     * what else the histogram needs said -- the sum of weights when the bins
+     * hold weights, the content outside the axis when there is some. A list
+     * of categories or of particle codes has no mean worth giving. The box
+     * goes to the corner where it covers the least of what is drawn, so the
+     * only bar of a spike at the edge is not hidden under it.
+     */
+    private Rectangle paintStatBox(Graphics2D g, RootHistogram h, RootPlotSense sense, Rectangle box,
+                                   java.util.List<Rectangle2D> taken) {
+        final java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add("entries  " + format(h.entries));
+        if (!sense.labeled && !sense.codes) {
+            lines.add("mean     " + format(h.mean()));
+            lines.add("std dev  " + format(h.stdDev()));
+        }
+        if (sense.weighted) {
+            lines.add("sum w    " + format(sense.inside));
+        }
+        if (!sense.profile && h.underflow() != 0) {
+            lines.add("under    " + format(h.underflow()));
+        }
+        if (!sense.profile && h.overflow() != 0) {
+            lines.add("over     " + format(h.overflow()));
+        }
         g.setFont(ImagingTheme.uiFont(Font.PLAIN, 10f));
         int width = 0;
         for (String line : lines) {
             width = Math.max(width, g.getFontMetrics().stringWidth(line));
         }
         final int w = width + 16;
-        final int hgt = lines.length * 14 + 10;
-        final int x = (int) box.getMaxX() - w - 8;
-        final int y = box.y + 8;
-
-        g.setColor(new Color(0xD0000000, true));
-        g.fillRect(x, y, w, hgt);
-        g.setColor(ImagingTheme.border());
-        g.drawRect(x, y, w, hgt);
-        g.setColor(ImagingTheme.text());
-        for (int i = 0; i < lines.length; i++) {
-            g.drawString(lines[i], x + 8, y + 18 + i * 14);
+        final int hgt = lines.size() * 14 + 10;
+        final Rectangle[] corners = {
+            new Rectangle((int) box.getMaxX() - w - 8, box.y + 8, w, hgt),
+            new Rectangle(box.x + 8, box.y + 8, w, hgt),
+            new Rectangle((int) box.getMaxX() - w - 8, box.y + (box.height - hgt) / 2, w, hgt),
+            new Rectangle(box.x + 8, box.y + (box.height - hgt) / 2, w, hgt)
+        };
+        Rectangle best = corners[0];
+        double least = Double.POSITIVE_INFINITY;
+        for (Rectangle corner : corners) {
+            double covered = 0;
+            for (Rectangle2D r : taken) {
+                final Rectangle2D overlap = corner.createIntersection(r);
+                if (!overlap.isEmpty()) {
+                    covered += overlap.getWidth() * overlap.getHeight();
+                }
+            }
+            // The usual corner unless another covers clearly less.
+            if (covered < least - 1) {
+                least = covered;
+                best = corner;
+            }
         }
+        g.setColor(new Color(0xD0000000, true));
+        g.fillRect(best.x, best.y, best.width, best.height);
+        g.setColor(ImagingTheme.border());
+        g.drawRect(best.x, best.y, best.width, best.height);
+        g.setColor(ImagingTheme.text());
+        for (int i = 0; i < lines.size(); i++) {
+            g.drawString(lines.get(i), best.x + 8, best.y + 18 + i * 14);
+        }
+        return best;
     }
 
     private void paintProbeLine(Graphics2D g, Rectangle box) {
@@ -736,8 +1053,10 @@ public final class RootPlot extends JComponent {
         final double step = magnitude * (normalized < 1.5 ? 1 : normalized < 3 ? 2
                                        : normalized < 7 ? 5 : 10);
         java.util.List<Double> out = new java.util.ArrayList<>();
-        for (double t = Math.ceil(low / step) * step; t <= high && out.size() < 40; t += step) {
-            out.add(t);
+        // Each tick a whole number of steps: adding the step over and over
+        // put the tick at zero at -5.55e-17 on an axis from -1 to 1.
+        for (long k = (long) Math.ceil(low / step); k * step <= high + step * 1e-9 && out.size() < 40; k++) {
+            out.add(k * step);
         }
         double[] result = new double[out.size()];
         for (int i = 0; i < result.length; i++) {
@@ -833,8 +1152,16 @@ public final class RootPlot extends JComponent {
         RootHistogram h = effective();
         if (h != null && hoverBin >= 0) {
             final int bin = hoverBin + 1;
+            final String label = h.xAxis.label(bin);
+            String what = label == null ? null : RootLatex.text(label);
+            if (what == null && RootPdg.isCodeAxis(h)) {
+                final int code = RootPdg.codeOf(h, bin);
+                final String particle = RootPdg.plainName(code);
+                what = "pdgId " + code + (particle == null ? "" : ": " + particle);
+            }
             return String.format(Locale.ROOT,
-                "<html>bin %d<br>%s to %s<br><b>%s</b> &plusmn; %s</html>",
+                "<html>%sbin %d<br>%s to %s<br><b>%s</b> &plusmn; %s</html>",
+                what == null ? "" : "<b>" + escape(what) + "</b><br>",
                 bin, format(h.xAxis.edge(bin - 1)), format(h.xAxis.edge(bin)),
                 format(h.content(bin)), format(h.error(bin)));
         }
@@ -854,6 +1181,10 @@ public final class RootPlot extends JComponent {
             }
         }
         return null;
+    }
+
+    private static String escape(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private static int binOf(RootAxis axis, double value) {

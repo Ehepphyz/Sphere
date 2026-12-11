@@ -8,7 +8,6 @@ import java.awt.Font;
 import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GraphicsEnvironment;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.font.TextAttribute;
@@ -20,7 +19,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.text.AttributedString;
-import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -46,6 +45,8 @@ final class CreoLook {
     static Color panel() { return c(0xFFFFFF, 0x2E3136); }
     static Color text() { return c(0x1E2329, 0xE4E7EB); }
     static Color dim() { return c(0x66707C, 0x9AA3AD); }
+    /** The text of a command that cannot run now: flat and gray, as Creo shows it. */
+    static Color disabled() { return c(0xA4ABB4, 0x6B727B); }
     static Color line() { return c(0xC8CED6, 0x464B52); }
     static Color accent() { return new Color(0x2C7BD6); }
     static Color fileTab() { return new Color(0x2F8F3A); }
@@ -61,16 +62,20 @@ final class CreoLook {
 
     private static final String FAMILY_FONT = pick("Segoe UI", "Inter", "Helvetica Neue", "Arial");
 
+    /**
+     * The first of these families the system has. Each is asked for by its name: Java answers with that family when it
+     * has it, with Dialog's when not; getAvailableFontFamilyNames() would open every font of the system instead, a second
+     * the first time, which the first window of the look (Feynman Studio by :feyn) waited for.
+     */
     private static String pick(String... names) {
-        try {
-            final String[] have = GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames();
-            for (String n : names) {
-                if (Arrays.asList(have).contains(n)) {
+        for (String n : names) {
+            try {
+                if (new Font(n, Font.PLAIN, 12).getFamily(Locale.ROOT).equalsIgnoreCase(n)) {
                     return n;
                 }
+            } catch (RuntimeException headless) {
+                // the next one
             }
-        } catch (RuntimeException headless) {
-            // the first that Java maps
         }
         return Font.DIALOG;
     }
@@ -492,6 +497,63 @@ final class CreoLook {
                     g.fill(new RoundRectangle2D.Double(15, 7 + 7 * k, 12, 6, 2, 2));
                     g.setColor(ink);
                 }
+            }
+            case "scode" -> {
+                // a page of code, and the arrow that takes the graph there and back
+                page(g, ink, 3, 3);
+                g.setColor(new Color(0x7A4BA6));
+                g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Line2D.Double(9, 13, 6.5, 16));
+                g.draw(new Line2D.Double(6.5, 16, 9, 19));
+                g.draw(new Line2D.Double(14, 13, 16.5, 16));
+                g.draw(new Line2D.Double(16.5, 16, 14, 19));
+                g.setColor(BLUE);
+                g.draw(new Line2D.Double(21, 24, 29, 24));
+                g.draw(new Line2D.Double(26, 21, 29, 24));
+                g.draw(new Line2D.Double(26, 27, 29, 24));
+                g.draw(new Line2D.Double(29, 29, 21, 29));
+                g.draw(new Line2D.Double(24, 26, 21, 29));
+                g.draw(new Line2D.Double(24, 32, 21, 29));
+            }
+            case "rewrite" -> {
+                // a page written again: a circle of arrows over it
+                page(g, ink, 4, 4);
+                g.setColor(BLUE);
+                g.setStroke(new BasicStroke(2.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new java.awt.geom.Arc2D.Double(12, 12, 16, 16, 20, 280, java.awt.geom.Arc2D.OPEN));
+                g.draw(new Line2D.Double(27.5, 17, 28, 22));
+                g.draw(new Line2D.Double(28, 22, 23, 21));
+            }
+            case "close" -> {
+                // a window, and the cross that closes it
+                g.setColor(ink);
+                g.draw(new RoundRectangle2D.Double(4, 6, 24, 20, 4, 4));
+                g.draw(new Line2D.Double(4, 11, 28, 11));
+                g.setColor(new Color(0xD93636));
+                g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(new Line2D.Double(12.5, 14.5, 19.5, 22.5));
+                g.draw(new Line2D.Double(19.5, 14.5, 12.5, 22.5));
+            }
+            case "ghost" -> {
+                // a cell, and the dashed one the network proposes after it
+                g.setColor(BLUE);
+                g.fill(new RoundRectangle2D.Double(3, 11, 9, 10, 3, 3));
+                g.setColor(ink);
+                g.draw(new Line2D.Double(12, 16, 17, 16));
+                g.setColor(new Color(0x7A4BA6));
+                g.setStroke(new BasicStroke(1.9f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]{3, 3}, 0));
+                g.draw(new RoundRectangle2D.Double(18, 8, 11, 16, 4, 4));
+            }
+            case "impact" -> {
+                // what feeds a cell, the cell, what depends on it
+                g.setColor(ink);
+                g.draw(new Line2D.Double(8, 16, 24, 16));
+                g.setColor(new Color(0x22A9E6));
+                g.fill(new java.awt.geom.Ellipse2D.Double(2, 11, 10, 10));
+                g.setColor(new Color(0x18B418));
+                g.fill(new java.awt.geom.Ellipse2D.Double(11, 10, 12, 12));
+                g.setColor(new Color(0xE08A00));
+                g.fill(new java.awt.geom.Ellipse2D.Double(21, 11, 10, 10));
             }
             case "spark" -> {
                 // the assistant: a large four-pointed star and two small ones

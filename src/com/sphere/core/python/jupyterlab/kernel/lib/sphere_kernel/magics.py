@@ -4,7 +4,8 @@ IPython's everyday magics, written again on the standard library (%time,
 %timeit, %prun, %who, %whos, %reset, %cd, %env, %pip, %run, %load, %matplotlib,
 %%writefile, %%bash, %%html, %%capture...), and a few for physics notebooks:
 
-    %%cpp       compiles the cell as C++ (g++, clang++, or SPHERE_CXX) and runs it;
+    %%cpp       compiles the cell as C++ (g++, clang++, or SPHERE_CXX) and runs it, in
+                the compiler's own standard unless the line gives a -std;
                 a cell without main() becomes main's body, with the usual headers
     %deps       where each variable comes from: the cell that made it, what from
     %stale      the variables computed from a value that has changed since
@@ -703,9 +704,12 @@ def stale(kernel, line):
     print("\nRe-run the cells that compute them (or Restart & Run All).")
 
 
+# The headers a cell without main() is given: C++11's, so that any compiler builds it in its own standard; <numbers>
+# (std::numbers::pi...) when that standard is C++20 or newer.
 _CPP_HEADERS = ["iostream", "iomanip", "vector", "array", "string", "cmath", "cstdint", "algorithm", "numeric",
                 "map", "unordered_map", "set", "memory", "random", "chrono", "functional", "utility", "tuple",
-                "sstream", "fstream", "limits", "complex", "numbers"]
+                "sstream", "fstream", "limits", "complex"]
+_CPP_FROM_20 = "#if __cplusplus >= 202002L\n#include <numbers>\n#endif\n"
 
 
 def _compiler():
@@ -717,9 +721,59 @@ def _compiler():
     return None
 
 
+_STANDARDS = {}
+_LEVELS = ((2011, ("11", "0x")), (2014, ("14", "1y")), (2017, ("17", "1z")), (2020, ("20", "2a")),
+           (2023, ("23", "2b")), (2026, ("26", "2c")))
+
+
+def _cplusplus(compiler, std=None):
+    """The compiler's __cplusplus, by default or with a -std, and whether it speaks GNU's dialect; None if it refused."""
+    env = dict(os.environ, PATH=os.path.dirname(compiler) + os.pathsep + os.environ.get("PATH", ""))
+    try:
+        p = subprocess.run([compiler] + (["-std=" + std] if std else []) + ["-dM", "-E", "-x", "c++", "-"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    text = _decode(p.stdout)
+    m = re.search(r"^#define __cplusplus (\d+)", text, re.M)
+    if p.returncode != 0 or not m:
+        return None
+    return max(int(m.group(1)), 199711), "__STRICT_ANSI__" not in text
+
+
+def _year(value):
+    """The standard a __cplusplus names (2011, 2014, 2017, 2020...; a draft counts as the one it leads to)."""
+    if value < 201103:
+        return 1998
+    year = 2011
+    while year * 100 + 6 < value:
+        year += 3
+    return year
+
+
+def _standard(compiler):
+    """(the compiler's default __cplusplus, the -std a cell is given): none unless its default is older than C++11,
+    what the cell's headers need; then the oldest it takes from C++11 on, in its own dialect. Asked once a kernel."""
+    try:
+        st = os.stat(compiler)
+        key = (compiler, st.st_size, st.st_mtime)
+    except OSError:
+        key = (compiler,)
+    if key not in _STANDARDS:
+        got = _cplusplus(compiler)
+        flags = []
+        if got and _year(got[0]) < 2011:
+            dialects = ("gnu++", "c++") if got[1] else ("c++", "gnu++")
+            flags = next((["-std=" + d + s] for _, suffixes in _LEVELS for d in dialects for s in suffixes
+                          if _cplusplus(compiler, d + s)), [])
+        _STANDARDS[key] = (got[0] if got else 0, flags)
+    return _STANDARDS[key]
+
+
 @cell_magic("cpp", "c++")
 def cpp(kernel, line, cell):
-    """Compiles the cell as C++ and runs it: %%cpp [-std=c++20] [-O2] [-Iinc] [-lfoo] [-- program args]."""
+    """Compiles the cell as C++ and runs it: %%cpp [-std=...] [-O2] [-Iinc] [-lfoo] [-- program args]. Without a
+    -std the compiler keeps its own standard (shown after the run); one older than C++11 is given C++11."""
     compiler = _compiler()
     if compiler is None:
         raise UsageError("No C++ compiler found: install g++ or clang++, or set SPHERE_CXX.")
@@ -729,14 +783,19 @@ def cpp(kernel, line, cell):
         program_args = tokens[tokens.index("--") + 1:]
         tokens = tokens[:tokens.index("--")]
     flags = tokens or []
-    if not any(f.startswith("-std=") for f in flags):
-        flags = ["-std=c++20"] + flags
+    default, raised = _standard(compiler)
+    asked = [f for f in flags if f.startswith("-std=")]
+    if not asked:
+        flags = raised + flags
     if not any(f.startswith("-O") for f in flags):
         flags = ["-O2"] + flags
+    std_used = (asked or raised or [None])[-1]
+    standard = ("C++" + std_used.split("++")[-1]) if std_used and "++" in std_used else (
+        "C++%02d" % (_year(default) % 100) if default else "C++")
     if re.search(r"\bint\s+main\s*\(", cell):
         source = cell
     else:
-        source = "".join("#include <%s>\n" % h for h in _CPP_HEADERS) + "using namespace std;\n\nint main() {\n" + cell + "\n    return 0;\n}\n"
+        source = "".join("#include <%s>\n" % h for h in _CPP_HEADERS) + _CPP_FROM_20 + "using namespace std;\n\nint main() {\n" + cell + "\n    return 0;\n}\n"
     folder = tempfile.mkdtemp(prefix="sphere_cpp_")
     src = os.path.join(folder, "cell.cpp")
     exe = os.path.join(folder, "cell.exe" if os.name == "nt" else "cell")
@@ -762,8 +821,8 @@ def cpp(kernel, line, cell):
         shutil.rmtree(folder, ignore_errors=True)
     ran = time.perf_counter() - started
     sys.stdout.flush()
-    sys.stderr.write("\x1b[2m[%s: compiled in %s, ran in %s%s]\x1b[0m\n" % (
-        os.path.basename(compiler), format_time(compiled), format_time(ran),
+    sys.stderr.write("\x1b[2m[%s, %s: compiled in %s, ran in %s%s]\x1b[0m\n" % (
+        os.path.basename(compiler), standard, format_time(compiled), format_time(ran),
         "" if code == 0 else ", exit code %d" % code))
 
 

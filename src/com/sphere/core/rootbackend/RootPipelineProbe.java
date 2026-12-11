@@ -360,7 +360,7 @@ public final class RootPipelineProbe {
             Path binary = workspace.resolve(manifest.name + "_probe");
 
             RootUserCompiler.Build built =
-                compiler.buildProgram(program, binary, manifest.flags());
+                compiler.buildProgram(program, binary, manifest.flags(), manifest.need());
             if (!built.succeeded()) {
                 return new Ran(null, whyNotBuilt(built, compiler));
             }

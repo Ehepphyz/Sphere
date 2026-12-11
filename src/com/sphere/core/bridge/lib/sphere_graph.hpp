@@ -25,6 +25,13 @@
 #ifndef SPHERE_GRAPH_HPP
 #define SPHERE_GRAPH_HPP
 
+// The standard this header needs (std::filesystem, hexadecimal floating literals), said at once rather than through
+// the errors of what it uses (MSVC says its own in _MSVC_LANG). Sphere reads the number below to give a compiler
+// older than that by default the -std it lacks; a newer one keeps its own.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201703L) || (!defined(_MSVC_LANG) && __cplusplus < 201703L)
+#error "sphere_graph.hpp needs C++17 or newer: give this compiler -std=c++17 (or a later standard)"
+#endif
+
 #include "sphere_spx.hpp"
 
 #include <algorithm>
@@ -36,6 +43,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -54,6 +62,20 @@
 #include <fcntl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#endif
+
+// std::stable_sort, unless it would warn inside the standard library: clang with a libstdc++ older than GCC 13's, in
+// C++14 or later, where the std::get_temporary_buffer its stable_sort calls is marked deprecated (C++17's deprecation,
+// and C++14's in the libstdc++ before GCC 12). There the same sort is made by merging, which keeps equal elements in
+// their order as stable_sort does: the same order, element for element. -DSPHERE_STABLE_SORT_MERGE=1 (or =0) chooses
+// the one or the other everywhere.
+#ifndef SPHERE_STABLE_SORT_MERGE
+#if defined(__clang__) && defined(__GLIBCXX__) && (!defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE < 13) \
+    && __cplusplus >= 201402L
+#define SPHERE_STABLE_SORT_MERGE 1
+#else
+#define SPHERE_STABLE_SORT_MERGE 0
+#endif
 #endif
 
 // A product and a sum stay two roundings, as in Java and numpy's elementwise operations: no fused multiply-add.
@@ -955,6 +977,29 @@ inline Tensor index_select(const Tensor& x, int d, const Tensor& idx) {
 /** numpy's order of floats for sorting: NaN last, -0 and 0 alike. */
 inline bool before(double a, double b) { return a < b || (std::isnan(b) && !std::isnan(a)); }
 
+/** std::stable_sort, or the same sort by merging where SPHERE_STABLE_SORT_MERGE says so (see above). */
+template <class It, class Less>
+inline void stable_sort_(It first, It last, Less less) {
+#if SPHERE_STABLE_SORT_MERGE
+    typedef typename std::iterator_traits<It>::value_type T;
+    typedef typename std::vector<T>::difference_type D;
+    std::vector<T> a(first, last);
+    const D n = static_cast<D>(a.size());
+    if (n < 2) return;
+    std::vector<T> b(a);
+    for (D w = 1; w < n; w *= 2) {
+        for (D i = 0; i < n; i += 2 * w) {
+            const D m = std::min(i + w, n), e = std::min(i + 2 * w, n);
+            std::merge(a.begin() + i, a.begin() + m, a.begin() + m, a.begin() + e, b.begin() + i, less);
+        }
+        a.swap(b);
+    }
+    std::copy(a.begin(), a.end(), first);
+#else
+    std::stable_sort(first, last, less);
+#endif
+}
+
 /** Division rounded down, as PyTorch does it: from the remainder, which is exact where the quotient is not, or is infinite. */
 inline double floor_div(double a, double b) {
     if (b == 0) return a / b;
@@ -986,7 +1031,7 @@ inline Value order(const Tensor& x, int d, I k, bool descending) {
         for (I q = 0; q < a.inner; ++q) {
             const I base = p * a.n * a.inner + q;
             std::iota(perm.begin(), perm.end(), I(0));
-            std::stable_sort(perm.begin(), perm.end(), [&](I u, I v) {
+            stable_sort_(perm.begin(), perm.end(), [&](I u, I v) {
                 const double xu = x.p[base + u * a.inner], xv = x.p[base + v * a.inner];
                 return descending ? before(xv, xu) : before(xu, xv);   // NaN greater than everything: first when descending
             });

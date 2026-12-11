@@ -17,6 +17,8 @@ public final class RootGraph2D {
 
     /** False when the decode did not land where the object said it ends. */
     public boolean consistent = true;
+    /** The colors and styles it was saved with. */
+    public final RootAttributes attributes = new RootAttributes();
 
     public double[] x = new double[0];
     public double[] y = new double[0];
@@ -89,6 +91,7 @@ public final class RootGraph2D {
 
         for (int i = 0; i < 3; i++) {          // line, fill and marker attributes
             RootBuffer.Header attributes = b.beginObject();
+            g.attributes.read(b, attributes, i);
             b.endObject(attributes);
         }
 

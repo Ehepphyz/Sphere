@@ -14,9 +14,9 @@ project(geant4-bridge VERSION 1.0.0 LANGUAGES C CXX)
 # transports and the common commands, every Geant4 command answering that it
 # is missing. That is how the channel is tested where Geant4 is not installed.
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# The engine needs C++17 at least: target_compile_features below asks that as a minimum, so that a compiler whose
+# own standard is newer keeps it (CMAKE_CXX_STANDARD would take it back to C++17). Geant4's targets add their own
+# minimum, the standard Geant4 was built in.
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
@@ -47,6 +47,7 @@ else()
   endif()
 endif()
 
+target_compile_features(geant4-bridge PRIVATE cxx_std_17)
 target_include_directories(geant4-bridge PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
 target_link_libraries(geant4-bridge PRIVATE Threads::Threads)
 

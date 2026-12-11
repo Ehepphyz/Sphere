@@ -72,6 +72,9 @@ public final class Bridge {
         // Golem95 for C, C++, Cling, Python and Julia: the C interface the network builds with Golem95's own sources
         // (bridge/snn/<side>/golem95), its header, and its Python module
         "sphere_golem95.f90", "sphere_golem95_guard.c", "sphere_golem95.h", "sphere_golem95.py",
+        // Feynman diagrams drawn from code (the ':snn' Feynman studio writes programs on them): matplotlib in Python,
+        // SVG and PDF with no library in C++ (any compiler of C++11 or newer) and in Julia (any 1.x)
+        "sphere_feynman.py", "sphere_feynman.hpp", "SphereFeynman.jl",
         // TTree::Draw and TTree::Scan with independent loop indices i0$ ... i9$, and ROOT's own pairing of arrays given
         // their exact lengths: the player the ROOT engine and the macros Sphere runs are given
         "sphere_draw.h");

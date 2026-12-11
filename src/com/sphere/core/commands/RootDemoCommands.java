@@ -344,7 +344,6 @@ final class RootDemoCommands {
         final String spec = off ? "none" : String.join(" ", chosen);
         final SettingsManager settings = new SettingsManager();
         settings.setProperty("ROOT_CANVAS_FORMATS", spec);
-        settings.save();
         final com.sphere.core.rootbackend.RootBackend b = Handlers.backend(c);
         if (b != null && b.isAvailable()) {
             b.executeClingAwait("gEnv->SetValue(\"Sphere.Canvas.Formats\", \"" + spec + "\")", Handlers.TIMEOUT_MS);

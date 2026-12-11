@@ -808,8 +808,9 @@ public class ProjectCreatorWindow extends JFrame {
         cmake_minimum_required(VERSION 3.16)
         project(%s LANGUAGES CXX)
 
-        set(CMAKE_CXX_STANDARD 17)
-        set(CMAKE_CXX_STANDARD_REQUIRED ON)
+        # The compiler's own C++ standard is kept. A target that needs a newer one asks it as a minimum,
+        # which a compiler already past it ignores (CMAKE_CXX_STANDARD would take a newer one back):
+        #   target_compile_features(<target> PRIVATE cxx_std_17)
         """.formatted(projectName);
     }
 }

@@ -1,6 +1,7 @@
 package com.sphere.core.ml;
 
 import com.sphere.core.bridge.Bridge;
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.core.ml.GraphCompiler.Arg;
 import com.sphere.core.ml.GraphCompiler.Binding;
 import com.sphere.core.ml.GraphCompiler.CompiledGraph;
@@ -42,8 +43,9 @@ import java.util.stream.Stream;
  * one header, no library at all, no file beside it.
  *
  * <p>What is written is what {@link GraphCompiler} lowers the graph to, once more but as text: its fused loops, its
- * products over strided views, its planned buffers. The weights are hexadecimal literals, so that none changes by a
- * bit. The memory of a call is one buffer per thread, allocated once, which is what Geant4's worker threads need.
+ * products over strided views, its planned buffers. Each weight is written as the shortest decimal that reads back to
+ * the same double, so that none changes by a bit; the source is C++11, so that an application keeps its own standard,
+ * whichever it is. The memory of a call is one buffer per thread, allocated once, which is what Geant4's worker threads need.
  * The header carries inputs and the outputs Sphere's interpreter gave for them, and {@code SelfTestError()} compares
  * the two with the compiler and the flags of the application itself.
  *
@@ -226,7 +228,11 @@ public final class GraphCpp {
         Files.writeString(dir.resolve("verify.cpp"), "#include \"" + t.fileName() + "\"\n#include <cstdio>\n"
             + "int main() { std::printf(\"%.17g\\n\", " + t.className() + "::SelfTestError()); return 0; }\n", StandardCharsets.UTF_8);
         final String exe = "verify" + (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? ".exe" : "");
-        final Run build = run(List.of(compiler, "-std=c++17", "-O2", "-Wall", "-I.", "verify.cpp", "-o", exe), compiler, dir, 600);
+        // The header is C++11: the compiler's own standard, unless that is older (then the oldest -std that does).
+        final List<String> cmd = new ArrayList<>(List.of(compiler));
+        cmd.addAll(Toolchain.flagsFor(compiler, Toolchain.CXX11));
+        cmd.addAll(List.of("-O2", "-Wall", "-I.", "verify.cpp", "-o", exe));
+        final Run build = run(cmd, compiler, dir, 600);
         if (build.code != 0) {
             log.accept(build.output);
             return new Verdict(false, Double.NaN, "the compiler refused the header");
@@ -418,7 +424,9 @@ public final class GraphCpp {
             if (Double.isInfinite(x)) {
                 return (x < 0 ? "-" : "") + "std::numeric_limits<double>::infinity()";
             }
-            return Double.toHexString(x);
+            // The shortest decimal that reads back to x (Java's own, "1.0E-5"): exact as hexadecimal is, and C++11,
+            // which hexadecimal floating literals are not (C++17).
+            return Double.toString(x);
         }
 
         static void array(StringBuilder b, String indent, String id, double[] data) {
@@ -880,7 +888,8 @@ public final class GraphCpp {
             final String guard = cls + "_hh";
             h.append("// ").append(cls).append(".hh -- the network \"").append(g.name).append("\" (").append(g.framework).append(") as C++ source.\n");
             h.append("// Written by Sphere from its graph: no PyTorch, no TensorFlow, no file to load. Thread-safe, for Geant4's workers.\n");
-            h.append("// ").append(constants).append(" constants, in hexadecimal so that none changes by a bit; needs C++17.\n");
+            h.append("// ").append(constants).append(" constants, each the shortest decimal that reads back to the same double: none changes by a bit.\n");
+            h.append("// C++11 or newer: the application's own standard, whichever it is.\n");
             h.append("// Specialized to a batch of ").append(cg.batch).append(": transcribe again for another.\n//\n");
             h.append("// ").append(cg.report()).append("\n//\n");
             h.append("// Written again by :g4 model cpp: change the model rather than this file.\n");
@@ -888,17 +897,31 @@ public final class GraphCpp {
             for (String inc : List.of("algorithm", "cmath", "cstddef", "limits", "stdexcept", "vector")) {
                 h.append("#include <").append(inc).append(">\n");
             }
-            h.append("\nclass ").append(cls).append(" {\npublic:\n");
+            // The sizes in a base of their own, a template: before C++17 a static constexpr member is not inline, and
+            // one that a program binds to a reference (std::max(n, kInput0)) needs a definition, which a template may
+            // give in a header included by any number of files.
+            final String sizes = cls + "_sizes";
+            final List<String> defined = new ArrayList<>();
+            h.append("\n/** The sizes of ").append(cls).append(", which has them as its own. */\n");
+            h.append("template <class = void>\nstruct ").append(sizes).append(" {\n");
             h.append("    static constexpr int kBatch = ").append(cg.batch).append(";\n");
+            defined.add("template <class T> constexpr int " + sizes + "<T>::kBatch;\n");
             for (int i = 0; i < params.size(); i++) {
                 h.append("    static constexpr std::size_t kInput").append(i).append(" = ").append(NeuralGraph.numel(cg.inShapes[i])).append(";   // ")
                     .append(params.get(i)).append(" ").append(shape(cg.inShapes[i])).append(", row-major\n");
+                defined.add("template <class T> constexpr std::size_t " + sizes + "<T>::kInput" + i + ";\n");
             }
             for (int i = 0; i < outShapes.length; i++) {
                 h.append("    static constexpr std::size_t kOutput").append(i).append(" = ").append(NeuralGraph.numel(outShapes[i])).append(";   // output ")
                     .append(i).append(" ").append(shape(outShapes[i])).append("\n");
+                defined.add("template <class T> constexpr std::size_t " + sizes + "<T>::kOutput" + i + ";\n");
             }
-            h.append("\n    /** The network on these inputs; each pointer holds kInputN or receives kOutputN numbers. */\n");
+            h.append("};\n");
+            h.append("#if (defined(_MSVC_LANG) && _MSVC_LANG < 201703L) || (!defined(_MSVC_LANG) && __cplusplus < 201703L)\n");
+            defined.forEach(h::append);
+            h.append("#endif\n");
+            h.append("\nclass ").append(cls).append(" : public ").append(sizes).append("<> {\npublic:\n");
+            h.append("    /** The network on these inputs; each pointer holds kInputN or receives kOutputN numbers. */\n");
             h.append("    static void Evaluate(").append(signature(outShapes.length)).append(") {\n");
             int total = 0;
             for (int z : buffers.values()) {

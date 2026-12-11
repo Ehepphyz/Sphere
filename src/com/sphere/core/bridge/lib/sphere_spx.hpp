@@ -1,6 +1,8 @@
 // sphere_spx.hpp -- Sphere Physics eXchange, the C++ and ROOT reader.
 //
-// One header, no library, C++17. Sphere writes PDF sets, event samples and
+// One header, no library, C++11 or newer: every standard from C++11 to C++26
+// builds it as it is, so a compiler keeps its own (a compiler older than C++11
+// by default is given -std=c++11). Sphere writes PDF sets, event samples and
 // jets into SPX files; this maps them and reads them in place. It is the same
 // file Julia, Fortran and Python read, and the PDF interpolation below is the
 // same arithmetic, in the same order, as Sphere's Java one and LHAPDF's
@@ -27,6 +29,12 @@
 
 #ifndef SPHERE_SPX_HPP
 #define SPHERE_SPX_HPP
+
+// The standard this header needs, said at once rather than through the errors of what it uses (MSVC says its own in
+// _MSVC_LANG). Sphere reads the number below to give a compiler older than that by default the -std it lacks.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201103L) || (!defined(_MSVC_LANG) && __cplusplus < 201103L)
+#error "sphere_spx.hpp needs C++11 or newer: give this compiler -std=c++11 (or a later standard)"
+#endif
 
 #include <algorithm>
 #include <chrono>

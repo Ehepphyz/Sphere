@@ -1,18 +1,14 @@
 package com.sphere.components.spherebrowser;
 
-import com.sphere.components.rootview.RootAxis;
 import com.sphere.components.rootview.RootGraph;
 import com.sphere.components.rootview.RootGraph2D;
 import com.sphere.components.rootview.RootHistogram;
 import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Axis;
 import com.sphere.components.rootview.RootScene.Graph;
 import com.sphere.components.rootview.RootScene.Graph2D;
 import com.sphere.components.rootview.RootScene.Hist;
 import com.sphere.components.rootview.RootScene.Item;
 import com.sphere.components.rootview.RootScene.Pad;
-
-import java.awt.Color;
 
 /**
  * Scenes made here rather than read: an object of a .root file read without
@@ -81,94 +77,15 @@ final class Scenes {
     /* ------------------------------------------------------------------ */
 
     static Hist hist(RootHistogram r) {
-        final Hist h = new Hist();
-        h.dim = Math.max(1, Math.min(3, r.dimensions));
-        h.kind = "h" + h.dim;
-        h.className = r.className;
-        h.name = r.name;
-        h.title = r.title;
-        h.x = axis(r.xAxis);
-        h.y = h.dim > 1 ? axis(r.yAxis) : null;
-        h.z = h.dim > 2 ? axis(r.zAxis) : null;
-        final int nx = h.nx();
-        final int ny = h.dim > 1 ? h.y.n : 1;
-        final int nz = h.dim > 2 ? h.z.n : 1;
-        h.v = new double[nx * ny * nz];
-        final boolean weights = r.sumw2.length == r.contents.length && r.sumw2.length > 0;
-        if (h.dim == 1) h.err = new double[nx];
-        for (int k = 0; k < nz; k++) {
-            for (int j = 0; j < ny; j++) {
-                for (int i = 0; i < nx; i++) {
-                    final int bin = h.dim == 1 ? i + 1
-                        : h.dim == 2 ? (i + 1) + (nx + 2) * (j + 1)
-                        : (i + 1) + (nx + 2) * ((j + 1) + (ny + 2) * (k + 1));
-                    final double v = bin < r.contents.length ? r.contents[bin] : 0;
-                    h.v[(k * ny + j) * nx + i] = v;
-                    if (h.dim == 1) {
-                        h.err[i] = weights ? Math.sqrt(Math.max(0, r.sumw2[bin])) : Math.sqrt(Math.abs(v));
-                    }
-                }
-            }
-        }
-        h.entries = r.entries;
-        h.stats = true;
-        if (h.dim == 1) {
-            h.mean = r.mean();
-            h.std = r.stdDev();
-            h.option = "HIST";
-            h.line = new Color(0x2050A0);
-            h.fill = new Color(0x9CC0EC);
-            h.fillStyle = 1001;
-        } else {
-            h.option = h.dim == 2 ? "COLZ" : "BOX";
-        }
-        if (Double.isFinite(r.maximum) && r.maximum != -1111) h.max = r.maximum;
-        if (Double.isFinite(r.minimum) && r.minimum != -1111) h.min = r.minimum;
-        return h;
-    }
-
-    private static Axis axis(RootAxis a) {
-        final Axis x = new Axis();
-        x.n = a.bins;
-        x.lo = a.min;
-        x.hi = a.max;
-        x.title = a.title == null ? "" : a.title;
-        if (a.isVariable()) x.edges = a.edges.clone();
-        return x;
+        return com.sphere.components.rootview.RootCanvasScene.hist(r);
     }
 
     static Graph graph(RootGraph r) {
-        final Graph g = new Graph();
-        g.kind = "g";
-        g.className = r.className;
-        g.name = r.name;
-        g.title = r.title;
-        g.x = r.x.clone();
-        g.y = r.y.clone();
-        if (r.hasErrors()) {
-            g.exl = r.exLow.length == r.x.length ? r.exLow.clone() : null;
-            g.exh = r.exHigh.length == r.x.length ? r.exHigh.clone() : g.exl;
-            g.eyl = r.eyLow.length == r.x.length ? r.eyLow.clone() : null;
-            g.eyh = r.eyHigh.length == r.x.length ? r.eyHigh.clone() : g.eyl;
-        }
-        g.option = "ALP";
-        g.marker = new Color(0x2050A0);
-        g.markerStyle = 20;
-        g.line = new Color(0x2050A0);
-        return g;
+        return com.sphere.components.rootview.RootCanvasScene.graph(r);
     }
 
     static Graph2D graph2d(RootGraph2D r) {
-        final Graph2D g = new Graph2D();
-        g.kind = "g2";
-        g.className = r.className;
-        g.name = r.name;
-        g.title = r.title;
-        g.x = r.x.clone();
-        g.y = r.y.clone();
-        g.z = r.z.clone();
-        g.option = "TRI1";
-        return g;
+        return com.sphere.components.rootview.RootCanvasScene.graph2d(r);
     }
 
     /** The first histogram of a pad, or of the canvas's pads, for the analysis. */

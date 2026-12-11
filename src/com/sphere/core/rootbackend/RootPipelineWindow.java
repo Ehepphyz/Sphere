@@ -1,6 +1,7 @@
 package com.sphere.core.rootbackend;
 
 import com.sphere.components.TextLineNumber;
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.components.editor.CodeTextPane;
 import com.sphere.components.editor.EditorTheme;
 import com.sphere.components.editor.LanguageSpec;
@@ -110,7 +111,9 @@ public final class RootPipelineWindow extends JFrame {
     private final JCheckBox openMp = new JCheckBox("OpenMP");
     /** The compiler's own choices: how hard it optimizes, the standard, its review, symbols, fast math. */
     private final JComboBox<String> level = new JComboBox<>(new String[]{"-O0", "-O1", "-O2", "-O3", "-Ofast"});
-    private final JComboBox<String> standard = new JComboBox<>(new String[]{"C++17", "C++20", "C++23"});
+    /** The standard: ROOT's own, named when it is known, or the least the body needs when that is newer. */
+    private final JComboBox<String> standard = new JComboBox<>(new String[]{rootStandardChoice(),
+        "C++17 at least", "C++20 at least", "C++23 at least", "C++26 at least"});
     private final JCheckBox warnings = new JCheckBox("warnings");
     private final JCheckBox debug = new JCheckBox("debug symbols");
     private final JCheckBox fastMath = new JCheckBox("fast math");
@@ -865,10 +868,12 @@ public final class RootPipelineWindow extends JFrame {
             compiler.add(box);
         }
         level.setSelectedItem("-O3");
-        standard.setSelectedItem("C++20");
+        standard.setSelectedIndex(0);
         level.setToolTipText("-O0 builds fastest and debugs best; -O3 runs fastest; -Ofast also"
             + " relaxes the floating-point rules, as fast math does.");
-        standard.setToolTipText("The C++ standard the body is written in.");
+        standard.setToolTipText("<html>ROOT's: the standard ROOT was built in, which its headers insist on"
+            + " (the compiler's own when no ROOT says it).<br>At least: what the body needs; a ROOT older than"
+            + " that is raised to it, and ROOT then warns that the two differ. A compiler is never taken back.</html>");
         warnings.setToolTipText("-Wall -Wextra: the compiler's own review of the code, in the build log.");
         debug.setToolTipText("-g: symbols a debugger can stop on.");
         fastMath.setToolTipText("-ffast-math: faster arithmetic that may assume no NaN or infinity ever"
@@ -2298,10 +2303,33 @@ public final class RootPipelineWindow extends JFrame {
         return notes.get(0);
     }
 
+    /** The first choice of the standard: ROOT's own, with its name when known ("ROOT's · C++20"). */
+    private static String rootStandardChoice() {
+        final long v = Toolchain.current().root().standard();
+        return v > 0 ? "ROOT's · " + Toolchain.standardName(v) : "ROOT's";
+    }
+
+    /** What the form says of a manifest's standard: ROOT's own, named when known, or the least it asks. */
+    private static String standardShown(RootPipelineManifest m) {
+        return m.standard <= 0 ? rootStandardChoice() : m.standardText();
+    }
+
     /** The compiler row, showing what a manifest asks for. */
     private void showCompiler(RootPipelineManifest m) {
         level.setSelectedItem("-" + m.effectiveLevel());
-        standard.setSelectedItem("C++" + m.standard);
+        if (m.standard <= 0) {
+            standard.setSelectedIndex(0);
+        } else {
+            final String wanted = m.standardText();
+            boolean offered = false;
+            for (int i = 0; i < standard.getItemCount(); i++) {
+                offered |= wanted.equals(standard.getItemAt(i));
+            }
+            if (!offered) {     // C++11 or C++14 from a marker: offered as it is
+                standard.addItem(wanted);
+            }
+            standard.setSelectedItem(wanted);
+        }
         warnings.setSelected(m.warnings);
         debug.setSelected(m.debug);
         fastMath.setSelected(m.fastMath);
@@ -2312,8 +2340,8 @@ public final class RootPipelineWindow extends JFrame {
         final String chosen = String.valueOf(level.getSelectedItem()).replace("-", "");
         m.optimize = !chosen.equals("O0");
         m.level = m.optimize ? chosen : "O3";
-        final String std = String.valueOf(standard.getSelectedItem()).replace("C++", "");
-        m.standard = std.equals("17") ? 17 : std.equals("23") ? 23 : 20;
+        final Matcher least = Pattern.compile("^C\\+\\+(\\d\\d) at least$").matcher(String.valueOf(standard.getSelectedItem()));
+        m.standard = least.find() ? Integer.parseInt(least.group(1)) : 0;
         m.warnings = warnings.isSelected();
         m.debug = debug.isSelected();
         m.fastMath = fastMath.isSelected();
@@ -3141,7 +3169,7 @@ public final class RootPipelineWindow extends JFrame {
         final String text = read(entry.source);
         showSource(text);
         fitExtras(manifest, text);
-        commandLine.setText("added flags:  " + String.join(" ", manifest.flags()) + extrasLine(manifest));
+        commandLine.setText("standard " + standardShown(manifest) + "   added flags:  " + String.join(" ", manifest.flags()) + extrasLine(manifest));
         // The Inspect tab walks this pipeline's inputs, not the last form's.
         fillScanInputs(manifest);
         say(entry.stale
@@ -3170,7 +3198,7 @@ public final class RootPipelineWindow extends JFrame {
         showSource(preview);
         // What the form suggests is read in that same text, saved or not.
         fitExtras(manifest, preview);
-        commandLine.setText("added flags:  " + String.join(" ", manifest.flags()) + extrasLine(manifest));
+        commandLine.setText("standard " + standardShown(manifest) + "   added flags:  " + String.join(" ", manifest.flags()) + extrasLine(manifest));
         fillScanInputs(manifest);
         validateForm();
     }
@@ -3372,7 +3400,7 @@ public final class RootPipelineWindow extends JFrame {
             @Override
             protected RootUserCompiler.Build doInBackground() {
                 RootUserCompiler compiler = new RootUserCompiler(new SettingsManager(), engine);
-                final RootUserCompiler.Build built = compiler.build(entry.source, manifest.flags());
+                final RootUserCompiler.Build built = compiler.build(entry.source, manifest.flags(), manifest.need());
                 if (built != null && !built.succeeded() && compiler.rootFlags().isEmpty()) {
                     rootFrom = compiler.flagSource();
                 }

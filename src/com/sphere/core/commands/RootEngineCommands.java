@@ -1023,6 +1023,7 @@ public final class RootEngineCommands {
             AppLogger.raw("  about       " + manifest.description);
         }
         AppLogger.raw("  flags       " + String.join(" ", manifest.flags()));
+        AppLogger.raw("  standard    " + manifest.standardText());
         AppLogger.raw("  per entry   " + (manifest.threadSafe
             ? "keeps no state, so :root mt on may run it on several at once"
             : "keeps state, so it runs on one entry at a time"));

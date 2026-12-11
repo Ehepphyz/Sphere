@@ -366,7 +366,7 @@ public final class RootPipelineLab {
             if (extraFlags != null) {
                 flags.addAll(extraFlags);
             }
-            RootUserCompiler.Build built = compiler.buildProgram(program, binary, flags);
+            RootUserCompiler.Build built = compiler.buildProgram(program, binary, flags, manifest.need());
             if (!built.succeeded()) {
                 final List<String> said = built.lines();
                 return new Bench(workspace, binary, false,

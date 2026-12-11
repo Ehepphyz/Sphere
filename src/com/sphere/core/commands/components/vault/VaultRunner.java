@@ -2,6 +2,7 @@ package com.sphere.components.vault;
 
 import com.sphere.components.editor.LanguageSpec;
 import com.sphere.components.vault.VaultAnalysis.Style;
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.core.rootbackend.RootUserPipeline;
 import com.sphere.utils.AppLogger;
 
@@ -101,7 +102,12 @@ public final class VaultRunner {
         return switch (prefix) {
             case "::py" -> "python options: -u -O -X dev";
             case "::root" -> "root options: -b -l -n";
-            case "::cpp" -> "compiler flags: -O2 -g -std=c++20";
+            // The compiler's own standard, said; a newer one it takes is offered, never an older one.
+            case "::cpp" -> {
+                final Toolchain.Cxx c = Toolchain.current().cxx();
+                yield "compiler flags: -O2 -g" + (c.newestFlag().isEmpty() ? "" : " -std=" + c.newestFlag())
+                    + (c.known() ? "   (" + Toolchain.standardName(c.byDefault()) + " by default)" : "");
+            }
             case "::jul" -> "julia options: -t auto --project=.";
             case "::fort" -> "compiler flags: -O2 -fcheck=all";
             case "::js" -> "node options: --enable-source-maps";
@@ -116,7 +122,11 @@ public final class VaultRunner {
         return switch (prefix) {
             case "::py" -> List.of("-u", "-O", "-B");
             case "::root" -> List.of("-b", "-l", "-n");
-            case "::cpp" -> List.of("-O2", "-g", "-std=c++20", "-Wall");
+            // The newest standard the compiler takes, when it is newer than its own default: never an older one.
+            case "::cpp" -> {
+                final String newest = Toolchain.current().cxx().newestFlag();
+                yield newest.isEmpty() ? List.of("-O2", "-g", "-Wall") : List.of("-O2", "-g", "-std=" + newest, "-Wall");
+            }
             case "::jul" -> List.of("-t auto", "-O3", "--project=.");
             case "::fort" -> List.of("-O2", "-g", "-fcheck=all");
             default -> List.of();
@@ -244,8 +254,8 @@ public final class VaultRunner {
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
-    /** A token as the console's tokenizer reads it back: quoted only when it has to be. */
-    static String quote(String value) {
+    /** A token as the console's tokenizer reads it back: quoted only when it has to be (held to it by :selftest). */
+    public static String quote(String value) {
         if (value.isEmpty()) return "\"\"";
         if (value.matches("[^\\s\"\\[\\]]+")) return value;
         return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";

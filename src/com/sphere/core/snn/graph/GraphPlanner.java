@@ -22,8 +22,8 @@ import java.util.regex.Pattern;
 /**
  * The network's sense of a graph. Which output can feed which input, directly or over each element of a collection;
  * the cells to put between two that do not fit, the cheapest meaningful chain, as the network's synapses route data
- * from one module to another; a new cell wired where it belongs; and a whole graph built from a sentence, in English or
- * in plain English ("pythia8 at 13 TeV, anti-kt jets R=0.4, histogram of the leading jet pT, 1000 events"), every choice
+ * from one module to another; a new cell wired where it belongs; and a whole graph built from a sentence in plain
+ * English ("pythia8 at 13 TeV, anti-kt jets R=0.4, histogram of the leading jet pT, 1000 events"), every choice
  * it made said, with the physics it assumed.
  */
 final class GraphPlanner {
@@ -721,7 +721,7 @@ final class GraphPlanner {
                 process = "WeakSingleBoson:ffbar2W = on";
                 understood.add("W bosons");
             } else if (wantsJets || any(text, "qcd", "hardqcd", "dijet", "dijets", "hard")) {
-                final Double hat = number(text, "(?:pthat|pt hat|pthatmin|phat)\\s*(?:min)?\\s*(?:>|>=|=|of|de)?\\s*(\\d+(?:\\.\\d+)?)");
+                final Double hat = number(text, "(?:pthat|pt hat|pthatmin|phat)\\s*(?:min)?\\s*(?:>|>=|=|of)?\\s*(\\d+(?:\\.\\d+)?)");
                 if (hat != null) {
                     pthat = hat;
                 } else {

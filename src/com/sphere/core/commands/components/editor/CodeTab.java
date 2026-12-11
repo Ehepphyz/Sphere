@@ -277,13 +277,20 @@ public class CodeTab extends JPanel {
         /* --- 7. Preview --- */
         previewArea = new JEditorPane();
         previewArea.setEditable(false);
-        HTMLEditorKit htmlKit = new HTMLEditorKit();
-        StyleSheet customStyle = new StyleSheet();
+        final StyleSheet customStyle = new StyleSheet();
         customStyle.addRule("body { margin: 0px; padding: 8px; background-color: "
                             + hex(EditorTheme.background()) + "; color: "
                             + hex(EditorTheme.foreground()) + "; }");
         customStyle.addRule("p, div, h1, h2 { margin: 0px; padding: 0px; }");
-        htmlKit.setStyleSheet(customStyle);
+        // This preview's own style sheet. HTMLEditorKit.setStyleSheet is not the kit's: it replaces the default of
+        // every HTML text in Sphere -- the labels, buttons and tooltips of all its windows took this dark body with
+        // its 8 px of padding (black boxes, words pushed onto three lines) once a code tab had been opened.
+        final HTMLEditorKit htmlKit = new HTMLEditorKit() {
+            @Override
+            public StyleSheet getStyleSheet() {
+                return customStyle;
+            }
+        };
         previewArea.setEditorKit(htmlKit);
         previewArea.setContentType("text/html");
         previewArea.setFont(FontLoader.getGlobalFont(Font.PLAIN, 12));
@@ -1700,7 +1707,16 @@ public class CodeTab extends JPanel {
             }
             String text = editorArea.getText();
             String out = buffer.lineSeparator.equals("\n") ? text : text.replace("\n", buffer.lineSeparator);
-            EditorFileIO.write(file, out, buffer.charset, buffer.bom);
+            try {
+                EditorFileIO.write(file, out, buffer.charset, buffer.bom);
+            } catch (EditorFileIO.UnencodableException narrow) {
+                // A file read as ISO-8859-1 that now holds an α could not be saved at all ("Input length = 1"):
+                // it is written in UTF-8, which holds every character, and the encoding it now has is said.
+                EditorFileIO.write(file, out, java.nio.charset.StandardCharsets.UTF_8, false);
+                buffer.charset = java.nio.charset.StandardCharsets.UTF_8;
+                buffer.bom = false;
+                AppLogger.warn(file.getName() + " saved in UTF-8: " + narrow.getMessage() + ".");
+            }
             buffer.knownModified = file.lastModified();
             buffer.knownSize = file.length();
             buffer.diskConflictShown = false;

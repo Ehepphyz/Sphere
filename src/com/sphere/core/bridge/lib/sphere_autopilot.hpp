@@ -33,10 +33,18 @@
 //   auto r = sphere::autopilot::fit(h, f);        // a TH1 and a TF1; f gets the parameters and errors
 //   auto r = sphere::autopilot::fit(h, f, "L");   // Poisson likelihood (Baker-Cousins)
 //
-// Standard C++17 and ROOT's Minuit2 headers; nothing to link but Minuit2.
+// Standard C++17 or newer and ROOT's Minuit2 headers; nothing to link but Minuit2. Under ROOT the standard is ROOT's
+// own (its headers insist on the one it was built with), which is C++17 or newer.
 
 #ifndef SPHERE_AUTOPILOT_HPP
 #define SPHERE_AUTOPILOT_HPP
+
+// The standard this header needs (std::optional), said at once rather than through the errors of what it uses (MSVC
+// says its own in _MSVC_LANG). Sphere reads the number below to give a compiler older than that by default the -std
+// it lacks; a newer one keeps its own.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201703L) || (!defined(_MSVC_LANG) && __cplusplus < 201703L)
+#error "sphere_autopilot.hpp needs C++17 or newer: give this compiler -std=c++17 (or a later standard)"
+#endif
 
 #include "Minuit2/FCNBase.h"
 #include "Minuit2/FunctionMinimum.h"
@@ -56,6 +64,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <mutex>
 #include <optional>
@@ -63,6 +72,20 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+// std::stable_sort, unless it would warn inside the standard library: clang with a libstdc++ older than GCC 13's, in
+// C++14 or later, where the std::get_temporary_buffer its stable_sort calls is marked deprecated (C++17's deprecation,
+// and C++14's in the libstdc++ before GCC 12). There the same sort is made by merging, which keeps equal elements in
+// their order as stable_sort does: the same order, element for element. -DSPHERE_STABLE_SORT_MERGE=1 (or =0) chooses
+// the one or the other everywhere.
+#ifndef SPHERE_STABLE_SORT_MERGE
+#if defined(__clang__) && defined(__GLIBCXX__) && (!defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE < 13) \
+    && __cplusplus >= 201402L
+#define SPHERE_STABLE_SORT_MERGE 1
+#else
+#define SPHERE_STABLE_SORT_MERGE 0
+#endif
+#endif
 
 #if defined(__CLING__) || defined(SPHERE_AUTOPILOT_ROOT)
 #  define SPHERE_AUTOPILOT_HAS_ROOT 1
@@ -942,6 +965,30 @@ inline std::vector<Finding> findings(const M2::FunctionMinimum &min, const std::
 
 namespace detail {
 
+/** std::stable_sort, or the same sort by merging where SPHERE_STABLE_SORT_MERGE says so (see above). */
+template <class It, class Less>
+inline void stable_sort_(It first, It last, Less less)
+{
+#if SPHERE_STABLE_SORT_MERGE
+   typedef typename std::iterator_traits<It>::value_type T;
+   typedef typename std::vector<T>::difference_type D;
+   std::vector<T> a(first, last);
+   const D n = static_cast<D>(a.size());
+   if (n < 2) return;
+   std::vector<T> b(a);
+   for (D w = 1; w < n; w *= 2) {
+      for (D i = 0; i < n; i += 2 * w) {
+         const D m = std::min(i + w, n), e = std::min(i + 2 * w, n);
+         std::merge(a.begin() + i, a.begin() + m, a.begin() + m, a.begin() + e, b.begin() + i, less);
+      }
+      a.swap(b);
+   }
+   std::copy(a.begin(), a.end(), first);
+#else
+   std::stable_sort(first, last, less);
+#endif
+}
+
 class Run {
 public:
    Run(const SmartFCN &fcn, const M2::MnUserParameterState &start, const Options &opt)
@@ -1354,7 +1401,7 @@ public:
          if (!home)
             basins.push_back({*m, 1});
       }
-      std::stable_sort(basins.begin(), basins.end(), [](const Basin &a, const Basin &b) {
+      stable_sort_(basins.begin(), basins.end(), [](const Basin &a, const Basin &b) {
          if (a.min.IsValid() != b.min.IsValid())
             return a.min.IsValid();
          return fv(a.min) < fv(b.min);

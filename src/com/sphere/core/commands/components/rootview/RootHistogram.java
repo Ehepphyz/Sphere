@@ -34,6 +34,8 @@ public final class RootHistogram {
     public double tsumwx2;
     public double maximum = Double.NaN;
     public double minimum = Double.NaN;
+    /** The colors and styles it was saved with; not read for ROOT 2 files. */
+    public final RootAttributes attributes = new RootAttributes();
 
     // ---- access ------------------------------------------------------------
 
@@ -282,6 +284,38 @@ public final class RootHistogram {
         return h;
     }
 
+    /**
+     * Counts per category, as a histogram with one labeled bin each: what a
+     * branch of text values is drawn as, since there is nothing to bin.
+     */
+    public static RootHistogram categories(String name, String title, String[] labels, double[] counts) {
+        RootHistogram h = new RootHistogram();
+        h.name = name;
+        h.title = title;
+        h.className = "categories";
+        h.dimensions = 1;
+        final int n = Math.max(1, labels.length);
+        h.xAxis = new RootAxis();
+        h.xAxis.name = name;
+        h.xAxis.bins = n;
+        h.xAxis.min = 0;
+        h.xAxis.max = n;
+        h.xAxis.labels = new String[n + 1];
+        h.contents = new double[n + 2];
+        double total = 0;
+        for (int i = 0; i < labels.length; i++) {
+            h.xAxis.labels[i + 1] = labels[i];
+            h.contents[i + 1] = counts[i];
+            total += counts[i];
+        }
+        h.entries = total;
+        h.tsumw = total;
+        h.tsumw2 = total;
+        // Counts of values, not measurements: no error bars.
+        h.sumw2 = new double[n + 2];
+        return h;
+    }
+
     // ---- decoding ----------------------------------------------------------
 
     /**
@@ -492,6 +526,7 @@ public final class RootHistogram {
         // TAttLine, TAttFill, TAttMarker: three attribute blocks, each counted.
         for (int i = 0; i < 3; i++) {
             RootBuffer.Header attributes = b.beginObject();
+            h.attributes.read(b, attributes, i);
             b.endObject(attributes);
         }
 

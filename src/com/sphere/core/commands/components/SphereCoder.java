@@ -3391,6 +3391,83 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         }
     }
 
+    // ---- Feynman: the diagrams of Sphere Feynman Studio (:feynman) in a program, one with the studio both ways
+
+    /** The folder a new Feynman program goes to: the active file's, else Sphere's working directory. */
+    private Path feynmanFolder() {
+        CodeTab t = getActiveTab();
+        if (t != null && t.getFile() != null && t.getFile().getAbsoluteFile().getParentFile() != null) {
+            return t.getFile().getAbsoluteFile().getParentFile().toPath();
+        }
+        try {
+            return com.sphere.core.fs.WorkingDirectory.get();
+        } catch (RuntimeException | LinkageError e) {
+            return null;
+        }
+    }
+
+    /** A program drawing every diagram of the studio, in this language, written beside the active file and linked. */
+    private void feynmanProgram(com.sphere.core.snn.feynman.FeynCode.Language lang) {
+        com.sphere.core.snn.graph.FeynScode.program(new com.sphere.core.snn.graph.FeynScode.Request(null, null, false, null,
+            null, null, lang, feynmanFolder(), null, null, null));
+    }
+
+    /** The active program, when the studio can be one with it; else null, and what is missing said. */
+    private CodeTab feynmanTab() {
+        CodeTab t = getActiveTab();
+        if (t == null) {
+            toast("Open a program first: C++ (.cpp .h), a ROOT macro (.C), Python (.py) or Julia (.jl)");
+            return null;
+        }
+        File f = t.getFile();
+        if (f == null) {
+            toast("Save the program first: the diagrams' library goes beside it");
+            return null;
+        }
+        if (com.sphere.core.snn.feynman.FeynCodeInsert.languageOf(f.getName()) == null) {
+            toast(f.getName() + ": the studio writes C++ (.cpp .h), ROOT macros (.C), Python (.py) and Julia (.jl)");
+            return null;
+        }
+        return t;
+    }
+
+    /** The studio's diagrams put into the active program at the caret, one with the studio from then on. */
+    private void feynmanInsert() {
+        CodeTab t = feynmanTab();
+        if (t != null) {
+            com.sphere.core.snn.graph.FeynScode.insertHere(t.getFile(), t.getEditorArea().getCaretPosition());
+        }
+    }
+
+    /** The block of diagrams at the caret (else the program's) taken into the studio, one with it from then on. */
+    private void feynmanEdit() {
+        CodeTab t = feynmanTab();
+        if (t == null) {
+            return;
+        }
+        if (com.sphere.core.snn.feynman.FeynCode.blocks(t.getEditorArea().getText()).isEmpty()) {
+            toast("No block of Feynman diagrams in " + t.getFile().getName()
+                  + ": Feynman › Insert the Studio's Diagrams Here puts one in");
+            return;
+        }
+        com.sphere.core.snn.graph.FeynScode.editHere(t.getFile(), t.getEditorArea().getCaretPosition());
+    }
+
+    /** The Feynman menu as things stand: the link said at its head, what cannot be done now greyed. */
+    private void updateFeynmanMenu(Map<String, JMenuItem> items, JMenuItem state) {
+        Path linked = com.sphere.core.snn.graph.FeynScode.linked();
+        state.setText(linked == null ? "No program is one with Feynman Studio" : com.sphere.core.snn.graph.FeynScode.state());
+        CodeTab t = getActiveTab();
+        File f = t == null ? null : t.getFile();
+        boolean program = f != null && com.sphere.core.snn.feynman.FeynCodeInsert.languageOf(f.getName()) != null;
+        boolean block = program && !com.sphere.core.snn.feynman.FeynCode.blocks(t.getEditorArea().getText()).isEmpty();
+        items.get("feynman.insert").setEnabled(t != null);
+        items.get("feynman.edit").setEnabled(block);
+        for (String id : new String[] { "feynman.show", "feynman.rewrite", "feynman.unlink" }) {
+            items.get(id).setEnabled(linked != null);
+        }
+    }
+
     private void buildCommands() {
         final int ctrl = InputEvent.CTRL_DOWN_MASK;
         final int shift = InputEvent.SHIFT_DOWN_MASK;
@@ -3695,6 +3772,30 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
                 p.restart();
             }, false));
         cmd("debug.stop", "Debug", "Stop Debugging", key(KeyEvent.VK_F5, shift), () -> debug(DebugPanel::stop, false));
+
+        // ---- Feynman: Sphere Feynman Studio, and the programs one with it
+        chord(cmd("feynman.studio", "Feynman", "Open Feynman Studio", null,
+            com.sphere.core.snn.graph.FeynScode::studio), KeyEvent.VK_F, "f", "F");
+        cmd("feynman.new", "Feynman", "New Feynman Program... (C++, Python, Julia, ROOT)", null,
+            () -> com.sphere.core.snn.graph.FeynScode.newProgram(feynmanFolder()));
+        cmd("feynman.newCpp", "Feynman", "New Feynman Program in C++", null,
+            () -> feynmanProgram(com.sphere.core.snn.feynman.FeynCode.Language.CPP));
+        cmd("feynman.newPython", "Feynman", "New Feynman Program in Python", null,
+            () -> feynmanProgram(com.sphere.core.snn.feynman.FeynCode.Language.PYTHON));
+        cmd("feynman.newJulia", "Feynman", "New Feynman Program in Julia", null,
+            () -> feynmanProgram(com.sphere.core.snn.feynman.FeynCode.Language.JULIA));
+        cmd("feynman.newRoot", "Feynman", "New Feynman ROOT Macro (follows the studio)", null,
+            () -> feynmanProgram(com.sphere.core.snn.feynman.FeynCode.Language.ROOT));
+        chord(cmd("feynman.insert", "Feynman", "Insert the Studio's Diagrams Here", null,
+            this::feynmanInsert), KeyEvent.VK_I, "i", "I");
+        chord(cmd("feynman.edit", "Feynman", "Edit the Diagrams at the Caret in the Studio", null,
+            this::feynmanEdit), KeyEvent.VK_D, "d", "D");
+        cmd("feynman.show", "Feynman", "Show the Program One with the Studio", null,
+            com.sphere.core.snn.graph.FeynScode::showProgram);
+        cmd("feynman.rewrite", "Feynman", "Write the Block Again from the Studio", null,
+            com.sphere.core.snn.graph.FeynScode::rewrite);
+        cmd("feynman.unlink", "Feynman", "Unlink the Program from the Studio", null,
+            com.sphere.core.snn.graph.FeynScode::unlink);
         cmd("debug.addWatch", "Debug", "Add Selection to Watch", null, () -> withTab(t -> debug(p -> {
             p.addWatch(selectionOrWord(t));
             root().showBottom("debug");
@@ -4784,12 +4885,51 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
                               "pref.liveLint", "pref.editEcho", "pref.unitsLens", "pref.restoreSession", "-",
                               "lang.change", "lang.indent", "lang.encoding", "lang.eol");
 
+        // Feynman: Sphere Feynman Studio and the programs one with it, the link said at the menu's head
+        JMenu feynmanMenu = menu("Feynman");
+        JMenuItem feynmanState = new JMenuItem(" ");
+        feynmanState.setEnabled(false);
+        feynmanState.setFont(FontLoader.getGlobalFont(Font.ITALIC, 11));
+        feynmanMenu.add(feynmanState);
+        feynmanMenu.addSeparator();
+        Map<String, JMenuItem> feynmanItems = new HashMap<>();
+        String[][] feynman = { { "feynman.studio", "logo" }, { "-", "" }, { "feynman.new", "scode" },
+                               { "feynman.newCpp", "cpp" }, { "feynman.newPython", "python" }, { "feynman.newJulia", "julia" },
+                               { "feynman.newRoot", "root" }, { "-", "" }, { "feynman.insert", "vertex" },
+                               { "feynman.edit", "studio" }, { "-", "" }, { "feynman.show", "open" },
+                               { "feynman.rewrite", "redo" }, { "feynman.unlink", "close" } };
+        for (String[] f : feynman) {
+            if (f[0].equals("-")) {
+                feynmanMenu.addSeparator();
+                continue;
+            }
+            JMenuItem it = menuItem(f[0]);
+            it.setIcon(com.sphere.core.snn.graph.FeynScode.icon(f[1], 16));
+            feynmanItems.put(f[0], it);
+            feynmanMenu.add(it);
+        }
+        feynmanMenu.addMenuListener(new javax.swing.event.MenuListener() {
+            @Override
+            public void menuSelected(javax.swing.event.MenuEvent e) {
+                updateFeynmanMenu(feynmanItems, feynmanState);
+            }
+
+            @Override
+            public void menuDeselected(javax.swing.event.MenuEvent e) {
+            }
+
+            @Override
+            public void menuCanceled(javax.swing.event.MenuEvent e) {
+            }
+        });
+
         menuBar.add(fileMenu);
         menuBar.add(editMenu);
         menuBar.add(selectionMenu);
         menuBar.add(viewMenu);
         menuBar.add(goMenu);
         menuBar.add(runMenu);
+        menuBar.add(feynmanMenu);
         menuBar.add(prefMenu);
 
         frame.setJMenuBar(menuBar);

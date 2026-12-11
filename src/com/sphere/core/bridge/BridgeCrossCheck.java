@@ -242,9 +242,11 @@ public final class BridgeCrossCheck {
         return p.toAbsolutePath().toString().replace('\\', '/');
     }
 
-    /** The C++ checker, compiled once per version of the header. */
+    /** The C++ checker, compiled once per version of the header and standard it is built in. */
     private static Path cppChecker(String cxx, Path lib) throws IOException {
-        final String key = Bridge.digest(cxx, new String(Bridge.carried("sphere_spx.hpp"), StandardCharsets.UTF_8));
+        // sphere_spx.hpp is C++11: the compiler's own standard, unless that is older (then the oldest -std that does).
+        final List<String> std = Toolchain.flagsFor(cxx, Toolchain.CXX11);
+        final String key = Bridge.digest(cxx, String.join(" ", std), new String(Bridge.carried("sphere_spx.hpp"), StandardCharsets.UTF_8));
         final Path dir = Bridge.buildFolder().resolve("cpp-" + key.substring(0, 12));
         final Path exe = dir.resolve(windows() ? "spx_check.exe" : "spx_check");
         if (Files.isRegularFile(exe)) return exe;
@@ -260,8 +262,9 @@ public final class BridgeCrossCheck {
                 return 0;
             }
             """);
-        final List<String> command = new ArrayList<>(List.of(cxx, "-std=c++17", "-O2", "-I" + lib, main.toString(),
-            "-o", exe.toString()));
+        final List<String> command = new ArrayList<>(List.of(cxx));
+        command.addAll(std);
+        command.addAll(List.of("-O2", "-I" + lib, main.toString(), "-o", exe.toString()));
         if (windows()) command.add("-static");
         final Bridge.Outcome built = Bridge.run(command, dir, 300, Bridge.parentOf(cxx));
         if (!built.ok()) throw new IOException("the C++ checker did not compile: " + tail(built.output()));

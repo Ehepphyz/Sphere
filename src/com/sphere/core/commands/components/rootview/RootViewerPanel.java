@@ -26,6 +26,7 @@ import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -88,6 +89,20 @@ public final class RootViewerPanel extends ViewSurface {
     /** Names and titles the user has changed, and the objects dropped. */
     private final Map<RootNode, String[]> renamed = new HashMap<>();
     private final Set<RootNode> dropped = new HashSet<>();
+
+    /** Canvases being read in the background (past what the opening reads). */
+    private final Set<RootNode> padsReading = new HashSet<>();
+
+    /** A saved canvas is shown whole, rebuilt (RootCanvasScene), where single objects use the plot. */
+    private final RootCanvasView canvasView = new RootCanvasView();
+    private final JPanel stage = new JPanel(new CardLayout());
+    private static final String PLOT_CARD = "plot";
+    private static final String CANVAS_CARD = "canvas";
+    /** The canvas shown in canvasView and how it was rebuilt; null while the plot is shown. */
+    private RootNode shownPad;
+    private RootCanvasScene.Rebuilt shownCanvas;
+    /** True while the tree is rebuilt and its selection put back: nothing is redrawn for it. */
+    private boolean quiet;
 
     public RootViewerPanel() {
         super(new BorderLayout(), false);
@@ -154,9 +169,9 @@ public final class RootViewerPanel extends ViewSurface {
         bar.add(ImagingTheme.separator());
         bar.add(Box.createHorizontalStrut(10));
 
-        logX.addActionListener(e -> plot.setLogX(logX.isSelected()));
-        logY.addActionListener(e -> plot.setLogY(logY.isSelected()));
-        grid.addActionListener(e -> plot.setShowGrid(grid.isSelected()));
+        logX.addActionListener(e -> { plot.setLogX(logX.isSelected()); refreshCanvas(); });
+        logY.addActionListener(e -> { plot.setLogY(logY.isSelected()); refreshCanvas(); });
+        grid.addActionListener(e -> { plot.setShowGrid(grid.isSelected()); refreshCanvas(); });
         errors.addActionListener(e -> plot.setShowErrors(errors.isSelected()));
         for (JToggleButton b : new JToggleButton[] {logX, logY, grid, errors}) {
             bar.add(b);
@@ -192,8 +207,11 @@ public final class RootViewerPanel extends ViewSurface {
 
     private JComponent buildBody() {
         plot.setPreferredSize(new Dimension(760, 470));
+        stage.add(plot, PLOT_CARD);
+        stage.add(canvasView, CANVAS_CARD);
+        canvasView.setStatusListener(this::setStatus);
         JSplitPane right = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
-                                          plot, buildLowerRight());
+                                          stage, buildLowerRight());
         right.setResizeWeight(0.66);
         right.setDividerSize(4);
         right.setBorder(BorderFactory.createEmptyBorder());
@@ -287,6 +305,10 @@ public final class RootViewerPanel extends ViewSurface {
         try {
             file = new RootFile(target.toPath());
             root = file.tree();
+            // What saved canvases draw, read now and listed under each one;
+            // never throws, and a canvas it cannot read is shown as before.
+            RootCanvasContents.attachAll(file, root);
+            padsReading.clear();
             renamed.clear();
             dropped.clear();
             picked.clear();
@@ -295,6 +317,7 @@ public final class RootViewerPanel extends ViewSurface {
             expandTop();
             inspector.showFile(file, root);
             inspector.showNothing();
+            showPlot();
             plot.showMessage("Select an object on the left");
             setStatus(String.format(Locale.ROOT, "%s -- %,d bytes, %d objects, %s",
                       target.getName(), file.getSize(), root.countObjects(),
@@ -347,6 +370,9 @@ public final class RootViewerPanel extends ViewSurface {
         RootNode first = firstDrawable(root);
         if (first == null) {
             return;
+        }
+        if (first.isEmbedded() && first.container != null) {
+            first = first.container;    // drawn in a saved canvas: the canvas, whole, comes first
         }
         TreePath path = pathTo(first);
         if (path != null) {
@@ -424,10 +450,14 @@ public final class RootViewerPanel extends ViewSurface {
                 picked.add(node);
             }
         }
+        if (quiet) {
+            return;
+        }
         selected();
     }
 
     private void selected() {
+        showPlot();                     // a canvas, below, brings its own view back
         if (drawPair()) {
             return;
         }
@@ -440,7 +470,10 @@ public final class RootViewerPanel extends ViewSurface {
             return;
         }
         current = node;
-        inspector.showKey(node.key, node.pathFrom(root));
+        // An object read out of a canvas has no key: the canvas's record is where its bytes are.
+        inspector.showKey(node.key != null ? node.key
+                          : node.container != null ? node.container.key : null,
+                          node.pathFrom(root));
 
         if (node.directory) {
             plot.showMessage(node.name + " holds " + node.countObjects() + " objects");
@@ -458,15 +491,25 @@ public final class RootViewerPanel extends ViewSurface {
             openTree(node);
             return;
         }
+        if (node.isPad() && node.key != null && showPad(node)) {
+            return;
+        }
+        draw(node);
+    }
 
+    /**
+     * Decodes and draws one object: one under a key of the file, or one read
+     * out of a saved canvas. True when something was drawn.
+     */
+    private boolean draw(RootNode node) {
         try {
-            byte[] payload = file.payload(node.key);
+            byte[] payload = node.isEmbedded() ? node.embedded : file.payload(node.key);
             if (node.isHistogram()) {
                 RootHistogram h = RootHistogram.decode(payload, node.className);
                 if (!h.consistent) {
                     reportUndecoded(node, h.className + " did not read back the way "
                         + "its own class says it was written");
-                    return;
+                    return false;
                 }
                 plot.showHistogram(h);
                 inspector.showHistogram(h);
@@ -480,7 +523,7 @@ public final class RootViewerPanel extends ViewSurface {
                         node.pathFrom(root), node.className,
                         h.xAxis.bins, h.yAxis.bins,
                         h.dimensions > 2 ? ", first slice of the third axis" : ""));
-                    return;
+                    return true;
                 }
             } else if (node.isGraph2D()) {
                 RootGraph2D g = RootGraph2D.decode(payload, node.className);
@@ -489,7 +532,7 @@ public final class RootViewerPanel extends ViewSurface {
                         ? node.className + " came back with no points"
                         : node.className + " did not read back the way its own "
                           + "class says it was written");
-                    return;
+                    return false;
                 }
                 plot.showGraph2D(g);
                 inspector.showGraph2D(g);
@@ -502,7 +545,7 @@ public final class RootViewerPanel extends ViewSurface {
                         ? node.className + " came back with no points"
                         : node.className + " did not read back the way its own "
                           + "class says it was written");
-                    return;
+                    return false;
                 }
                 plot.showGraph(g);
                 inspector.showGraph(g);
@@ -512,15 +555,24 @@ public final class RootViewerPanel extends ViewSurface {
                 final String message =
                     node.className + " is not drawn by this viewer.";
                 plot.showMessage(message);
-                inspector.showMessage(message + "\n\n"
-                    + String.format(Locale.ROOT, "%,d bytes on disk, %,d once read.",
-                                    node.key.storedBytes(), node.key.objlen));
+                inspector.showMessage(message + "\n\n" + sizeText(node));
+                macro.setMacro(RootExport.macroFor(file.getPath(), node.pathFrom(root),
+                                                   node.className, currentStyle(),
+                                                   plot.isLogX(), plot.isLogY(),
+                                                   plot.getRebin()));
+                setStatus(node.pathFrom(root) + "  --  " + node.className);
+                return false;
             }
-            macro.setMacro(RootExport.macroFor(file.getPath(), node.pathFrom(root),
-                                               node.className, currentStyle(),
-                                               plot.isLogX(), plot.isLogY(),
-                                               plot.getRebin()));
+            macro.setMacro(node.isEmbedded() && node.container != null
+                ? RootExport.macroForPrimitive(file.getPath(), node.container.pathFrom(root),
+                                               node.name, node.className, currentStyle(),
+                                               plot.isLogX(), plot.isLogY(), plot.getRebin())
+                : RootExport.macroFor(file.getPath(), node.pathFrom(root),
+                                      node.className, currentStyle(),
+                                      plot.isLogX(), plot.isLogY(),
+                                      plot.getRebin()));
             setStatus(node.pathFrom(root) + "  --  " + node.className);
+            return true;
         } catch (RootFile.UnsupportedPayload unsupported) {
             final String message = node.name + " is compressed with "
                 + unsupported.algorithm + ", which this viewer does not unpack.";
@@ -536,6 +588,171 @@ public final class RootViewerPanel extends ViewSurface {
             plot.showMessage(message);
             inspector.showMessage(message);
             setStatus(message);
+        }
+        return false;
+    }
+
+    /** "n bytes on disk, m once read" for a key; where the bytes came from for an object of a canvas. */
+    private static String sizeText(RootNode node) {
+        if (node.key != null) {
+            return String.format(Locale.ROOT, "%,d bytes on disk, %,d once read.",
+                                 node.key.storedBytes(), node.key.objlen);
+        }
+        return String.format(Locale.ROOT, "%,d bytes, read out of the canvas %s.",
+                             node.embedded == null ? 0 : node.embedded.length,
+                             node.container == null ? "that holds it" : node.container.name);
+    }
+
+    // ---- saved canvases: what they draw ---------------------------------------
+
+    /**
+     * A saved TCanvas or TPad, shown whole: every object drawn in it, rebuilt
+     * by RootCanvasScene so that each curve is in the frame and the legend
+     * hides none, with the curves compared in the inspector. Its objects are
+     * listed under it, one click away from the single-object plot. The canvas
+     * stays the selection, so renaming or dropping it works as before.
+     * When it cannot be rebuilt, its first object is drawn alone; false when
+     * nothing could be read out of it: it is then shown as it always was.
+     */
+    private boolean showPad(RootNode pad) {
+        if (padsReading.contains(pad)) {
+            final String message = "Still reading the objects drawn in " + pad.name + " ...";
+            plot.showMessage(message);
+            setStatus(message);
+            return true;
+        }
+        if (!pad.padRead) {
+            readPadInBackground(pad);
+            return true;
+        }
+        RootNode first = null;
+        int count = 0;
+        for (RootNode child : pad.children) {
+            if (child.isEmbedded()) {
+                count++;
+                if (first == null) {
+                    first = child;
+                }
+            }
+        }
+        if (first == null) {
+            return false;
+        }
+        final TreePath path = pathTo(pad);
+        if (path != null) {
+            tree.expandPath(path);
+        }
+        if (showCanvas(pad)) {
+            return true;
+        }
+        if (!draw(first)) {
+            return true;                // draw said what went wrong
+        }
+        setStatus(String.format(Locale.ROOT, "%s  --  %s drawing %d object%s; %s is shown%s",
+            pad.pathFrom(root), pad.className, count, count == 1 ? "" : "s", first.name,
+            count > 1 ? ", the others are listed under it" : ""));
+        return true;
+    }
+
+    /** The canvas rebuilt and shown whole; false when it could not be, and nothing was changed. */
+    private boolean showCanvas(RootNode pad) {
+        if (pad.padContents == null || file == null) {
+            return false;
+        }
+        final RootCanvasScene.Rebuilt rebuilt = RootCanvasScene.build(pad.name, pad.title, pad.padContents,
+            new RootCanvasScene.Colors(file, pad.padContents), canvasOptions());
+        if (rebuilt.scene == null) {
+            return false;
+        }
+        canvasView.setScene(rebuilt.scene);
+        ((CardLayout) stage.getLayout()).show(stage, CANVAS_CARD);
+        shownPad = pad;
+        shownCanvas = rebuilt;
+        inspector.showMessage(rebuilt.report);
+        macro.setMacro(RootExport.macroForCanvas(file.getPath(), pad.pathFrom(root), rebuilt,
+                                                 logX.isSelected(), logY.isSelected(), grid.isSelected()));
+        setStatus(pad.pathFrom(root) + "  --  " + pad.className
+            + (rebuilt.notes.isEmpty() ? "" : ": " + String.join("; ", rebuilt.notes)));
+        return true;
+    }
+
+    /** Back to the plot of single objects. */
+    private void showPlot() {
+        ((CardLayout) stage.getLayout()).show(stage, PLOT_CARD);
+        shownPad = null;
+        shownCanvas = null;
+    }
+
+    private RootCanvasScene.Options canvasOptions() {
+        final RootCanvasScene.Options o = new RootCanvasScene.Options();
+        o.logX = logX.isSelected();
+        o.logY = logY.isSelected();
+        o.grid = grid.isSelected();
+        return o;
+    }
+
+    /** Log X, Log Y and Grid apply to a canvas shown whole too: it is framed again for them. */
+    private void refreshCanvas() {
+        if (shownPad != null && current == shownPad) {
+            showCanvas(shownPad);
+        }
+    }
+
+    /** A canvas the opening did not read (past its budget), read now off the Swing thread. */
+    private void readPadInBackground(RootNode pad) {
+        final RootFile from = file;
+        padsReading.add(pad);
+        final String message = "Reading the objects drawn in " + pad.name + " ...";
+        plot.showMessage(message);
+        setStatus(message);
+        new javax.swing.SwingWorker<RootCanvasContents.Contents, Void>() {
+            @Override
+            protected RootCanvasContents.Contents doInBackground() {
+                return RootCanvasContents.readContents(from, pad);
+            }
+
+            @Override
+            protected void done() {
+                padsReading.remove(pad);
+                if (file != from) {
+                    return;             // another file was opened in the meantime
+                }
+                RootCanvasContents.Contents found;
+                try {
+                    found = get();
+                } catch (Exception failed) {
+                    found = null;
+                }
+                if (RootCanvasContents.attach(pad, found) > 0) {
+                    refreshKeepingSelection();
+                }
+                if (current == pad) {
+                    selected();         // drawn now, or shown as before when nothing was found
+                }
+            }
+        }.execute();
+    }
+
+    /** Rebuilds the tree for nodes added under one, putting the selection back without redrawing it. */
+    private void refreshKeepingSelection() {
+        final TreePath[] before = tree.getSelectionPaths();
+        quiet = true;
+        try {
+            applyFilter();
+            if (before != null) {
+                final List<TreePath> again = new ArrayList<>();
+                for (TreePath p : before) {
+                    if (p.getLastPathComponent() instanceof RootNode n) {
+                        final TreePath q = pathTo(n);
+                        if (q != null) {
+                            again.add(q);
+                        }
+                    }
+                }
+                tree.setSelectionPaths(again.toArray(new TreePath[0]));
+            }
+        } finally {
+            quiet = false;
         }
     }
 
@@ -646,6 +863,73 @@ public final class RootViewerPanel extends ViewSurface {
         synchronized (treeLock) {
             return b.column();
         }
+    }
+
+    /** Distinct values a branch of text may show at most; the rest are counted together. */
+    private static final int TEXT_BINS = 60;
+
+    /**
+     * A branch of text (TString, std::string, char*) read entry by entry: how
+     * often each value comes, as one named bin per value, the most frequent
+     * first and the rarest together in a last bin. Null when the branch holds
+     * no text either.
+     */
+    private RootHistogram nativeTexts(com.sphere.core.rootio.RTree.RBranch b, String branch) throws IOException {
+        final java.util.Map<String, double[]> counts = new java.util.LinkedHashMap<>();
+        long read = 0;
+        synchronized (treeLock) {
+            final long entries = Math.min(b.entries(), 2_000_000L);
+            for (long i = 0; i < entries; i++) {
+                if (!collectTexts(b.value(i), counts)) {
+                    return null;
+                }
+                read++;
+                if (counts.size() > 100_000) {
+                    break;
+                }
+            }
+        }
+        if (counts.isEmpty()) {
+            return null;
+        }
+        final java.util.List<java.util.Map.Entry<String, double[]>> order = new java.util.ArrayList<>(counts.entrySet());
+        order.sort((x, y) -> Double.compare(y.getValue()[0], x.getValue()[0]));
+        final int shown = Math.min(order.size(), order.size() > TEXT_BINS ? TEXT_BINS - 1 : TEXT_BINS);
+        final int bins = order.size() > TEXT_BINS ? TEXT_BINS : order.size();
+        final String[] labels = new String[bins];
+        final double[] values = new double[bins];
+        for (int i = 0; i < shown; i++) {
+            final String text = order.get(i).getKey();
+            labels[i] = text.isEmpty() ? "(empty)" : text;
+            values[i] = order.get(i).getValue()[0];
+        }
+        if (bins > shown) {
+            double rest = 0;
+            for (int i = shown; i < order.size(); i++) {
+                rest += order.get(i).getValue()[0];
+            }
+            labels[bins - 1] = String.format(Locale.ROOT, "%,d others", order.size() - shown);
+            values[bins - 1] = rest;
+        }
+        return RootHistogram.categories(branch, String.format(Locale.ROOT, "%s  (%,d entries, %,d distinct values)",
+            branch, read, counts.size()), labels, values);
+    }
+
+    /** Counts the text a value holds; false when it holds anything else. */
+    private static boolean collectTexts(Object v, java.util.Map<String, double[]> counts) {
+        if (v instanceof String s) {
+            counts.computeIfAbsent(s, k -> new double[1])[0]++;
+            return true;
+        }
+        if (v instanceof java.util.List<?> list) {
+            for (Object item : list) {
+                if (!collectTexts(item, counts)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     // ---- what the ROOT backend reads when Sphere's reader cannot --------------
@@ -945,17 +1229,23 @@ public final class RootViewerPanel extends ViewSurface {
         final String branch = node.name;
         plot.showMessage("Reading " + branch + "...");
         setStatus("reading " + branch);
-        new javax.swing.SwingWorker<double[], Void>() {
+        new javax.swing.SwingWorker<Object, Void>() {
             @Override
-            protected double[] doInBackground() throws IOException {
-                return nativeColumn(b);
+            protected Object doInBackground() throws IOException {
+                final double[] values = nativeColumn(b);
+                if (values.length > 0) {
+                    return values;
+                }
+                // No numbers: a branch of text is drawn as how often each value comes.
+                final RootHistogram texts = nativeTexts(b, branch);
+                return texts != null ? texts : values;
             }
 
             @Override
             protected void done() {
-                double[] values;
+                final Object got;
                 try {
-                    values = get();
+                    got = get();
                 } catch (Exception failed) {
                     final String message = branch + ": " + failed.getMessage();
                     plot.showMessage(message);
@@ -963,6 +1253,15 @@ public final class RootViewerPanel extends ViewSurface {
                     setStatus(message);
                     return;
                 }
+                if (got instanceof RootHistogram texts) {
+                    plot.showHistogram(texts);
+                    plot.setStyle(currentStyle());
+                    inspector.showHistogram(texts);
+                    RootPlotsPanel.instance().showHistogram(texts, branch);
+                    setStatus(texts.title + "  --  text values, read by Sphere");
+                    return;
+                }
+                final double[] values = got instanceof double[] numbers ? numbers : new double[0];
                 if (values.length == 0) {
                     final String message = branch + " (" + node.className + ") holds no numbers to bin.";
                     plot.showMessage(message);
@@ -990,9 +1289,7 @@ public final class RootViewerPanel extends ViewSurface {
     private void reportUndecoded(RootNode node, String reason) {
         final String message = node.name + ": " + reason + ".";
         plot.showMessage(message);
-        inspector.showMessage(message + "\n\n"
-            + String.format(Locale.ROOT, "%,d bytes on disk, %,d once read.",
-                            node.key.storedBytes(), node.key.objlen));
+        inspector.showMessage(message + "\n\n" + sizeText(node));
         setStatus(message);
     }
 
@@ -1056,15 +1353,19 @@ public final class RootViewerPanel extends ViewSurface {
         Path target = chooser.getSelectedFile().toPath();
         try {
             switch (kind) {
-                case "png" -> RootExport.savePng(target, plot,
-                                                 Math.max(640, plot.getWidth()),
-                                                 Math.max(480, plot.getHeight()));
-                case "csv" -> RootExport.saveText(target, plot.toCsv());
-                case "py" -> RootExport.saveText(target, current == null
-                    ? plot.toPython()
-                    : RootExport.pythonFor(file.getPath(), current.pathFrom(root),
-                                           current.className, plot.isLogY(),
-                                           plot.getRebin()));
+                case "png" -> {
+                    if (shownCanvas != null) {
+                        javax.imageio.ImageIO.write(canvasView.snapshot(Math.max(800, canvasView.getWidth()),
+                            Math.max(560, canvasView.getHeight())), "png", target.toFile());
+                    } else {
+                        RootExport.savePng(target, plot,
+                                           Math.max(640, plot.getWidth()),
+                                           Math.max(480, plot.getHeight()));
+                    }
+                }
+                case "csv" -> RootExport.saveText(target, shownCanvas != null && !shownCanvas.csv.isEmpty()
+                    ? shownCanvas.csv : plot.toCsv());
+                case "py" -> RootExport.saveText(target, pythonScript());
                 case "C" -> RootExport.saveText(target, macro.getMacro());
                 default -> RootExport.saveText(target, RootExport.report(file, root));
             }
@@ -1072,6 +1373,38 @@ public final class RootViewerPanel extends ViewSurface {
         } catch (IOException failed) {
             setStatus("could not write " + target + ": " + failed.getMessage());
         }
+    }
+
+    /**
+     * The Python script for what is selected. A canvas whose objects were read
+     * gives the one drawn (its first), an object of a canvas the PyROOT form,
+     * which can open a canvas; anything else the uproot one, as before.
+     */
+    private String pythonScript() {
+        if (current == null) {
+            return plot.toPython();
+        }
+        if (shownCanvas != null && shownPad == current) {
+            return RootExport.pythonForCanvas(file.getPath(), current.pathFrom(root), shownCanvas,
+                                              logY.isSelected());
+        }
+        RootNode target = current;
+        if (target.isPad() && !target.isEmbedded()) {
+            for (RootNode child : target.children) {
+                if (child.isEmbedded()) {
+                    target = child;
+                    break;
+                }
+            }
+        }
+        if (target.isEmbedded() && target.container != null) {
+            return RootExport.pythonForPrimitive(file.getPath(), target.container.pathFrom(root),
+                                                 target.name, target.className, plot.isLogY(),
+                                                 plot.getRebin());
+        }
+        return RootExport.pythonFor(file.getPath(), current.pathFrom(root),
+                                    current.className, plot.isLogY(),
+                                    plot.getRebin());
     }
 
     // ---- editing the file --------------------------------------------------
@@ -1251,13 +1584,14 @@ public final class RootViewerPanel extends ViewSurface {
             final String name = edit == null ? node.name : edit[0];
             final boolean out = dropped.contains(node);
 
-            setText(node.directory || node.key == null
+            setText(node.directory || (node.key == null && !node.isEmbedded())
                     ? name
                     : name + "   " + node.className);
             setForeground(selected ? ImagingTheme.palette().getTextWhite()
                           : out ? GONE
                           : node.directory ? DIRECTORY
-                          : (node.isHistogram() || node.isGraph()) ? DRAWABLE : OTHER);
+                          : (node.isHistogram() || node.isGraph()
+                             || (node.isPad() && !node.children.isEmpty())) ? DRAWABLE : OTHER);
             setToolTipText(node.title.isEmpty() ? null : node.title);
             return this;
         }

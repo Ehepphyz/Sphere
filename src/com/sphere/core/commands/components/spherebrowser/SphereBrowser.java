@@ -837,8 +837,8 @@ public final class SphereBrowser extends JFrame {
                 case SCENE -> setIcon(glyph("cube", c));
                 case ROOTFILE -> setIcon(glyph("file", c));
                 case ROOTOBJECT -> {
-                    setIcon(glyph(e.node.isHistogram() ? "chart" : "dot", c));
-                    if (!e.node.isReadableHere()) setForeground(sel ? readableOn(ImagingTheme.accent()) : ImagingTheme.subduedText());
+                    setIcon(glyph(e.node.isHistogram() || e.node.isPad() ? "chart" : "dot", c));
+                    if (!e.node.isReadableHere() && !e.node.isPad()) setForeground(sel ? readableOn(ImagingTheme.accent()) : ImagingTheme.subduedText());
                 }
                 default -> setIcon(glyph("file", c));
             }
@@ -1061,6 +1061,10 @@ public final class SphereBrowser extends JFrame {
 
     private void openRootObject(Entry e) {
         final RootNode n = e.node;
+        if (n.isPad() && n.key != null) {
+            openRootCanvas(e);
+            return;
+        }
         if (!n.isReadableHere() || n.isTree()) {
             status(n.className + " " + n.name + ": " + (n.isTree()
                 ? "trees are drawn through the ROOT engine (:root draw) — the browser shows histograms and graphs"
@@ -1088,6 +1092,45 @@ public final class SphereBrowser extends JFrame {
                     status("cannot decode " + n.name + ": " + (ex.getCause() == null ? ex.getMessage()
                         : ex.getCause().getMessage()));
                 }
+            }
+        }.execute();
+    }
+
+    /**
+     * A saved TCanvas or TPad, as TBrowser draws one that is double-clicked:
+     * the objects it draws are read out of it by Sphere's reader and shown in
+     * the pads that held them. When none can be read, the browser says what it
+     * said before.
+     */
+    private void openRootCanvas(Entry e) {
+        final RootNode n = e.node;
+        final String title = n.name;
+        if (select(title)) return;
+        final RootFile file = e.file;
+        new SwingWorker<com.sphere.components.rootview.RootCanvasScene.Rebuilt, Void>() {
+            @Override
+            protected com.sphere.components.rootview.RootCanvasScene.Rebuilt doInBackground() {
+                final com.sphere.components.rootview.RootCanvasContents.Contents read =
+                    com.sphere.components.rootview.RootCanvasContents.readContents(file, n);
+                return com.sphere.components.rootview.RootCanvasScene.build(n.name, n.title, read,
+                    new com.sphere.components.rootview.RootCanvasScene.Colors(file, read),
+                    new com.sphere.components.rootview.RootCanvasScene.Options());
+            }
+
+            @Override
+            protected void done() {
+                com.sphere.components.rootview.RootCanvasScene.Rebuilt rebuilt = null;
+                try {
+                    rebuilt = get();
+                } catch (Exception unreadable) {
+                    // shown as before, below
+                }
+                if (rebuilt == null || rebuilt.scene == null) {
+                    status(n.className + " " + n.name + ": Sphere's reader does not decode this class");
+                    return;
+                }
+                addTab(title, new SceneDoc(rebuilt.scene, title, null), n.className + " " + n.name);
+                status(n.name + ": " + (rebuilt.notes.isEmpty() ? "rebuilt from the file" : String.join("; ", rebuilt.notes)));
             }
         }.execute();
     }

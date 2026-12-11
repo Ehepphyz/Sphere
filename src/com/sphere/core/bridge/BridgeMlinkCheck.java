@@ -134,7 +134,10 @@ public final class BridgeMlinkCheck {
                 final Path exe = build.resolve(windows() ? "check_cpp.exe" : "check_cpp");
                 final Path main = build.resolve("check_cpp.cpp");
                 Files.writeString(main, CPP);
-                final List<String> command = new ArrayList<>(List.of(cxx, "-std=c++17", "-O1", "-I" + lib, main.toString(), "-o", exe.toString()));
+                // sphere_mlink.hpp needs C++17: the compiler's own standard when it covers that, else the oldest -std that does.
+                final List<String> command = new ArrayList<>(List.of(cxx));
+                command.addAll(Toolchain.flagsFor(cxx, Toolchain.CXX17));
+                command.addAll(List.of("-O1", "-I" + lib, main.toString(), "-o", exe.toString()));
                 if (windows()) {
                     command.add("-static");
                 }
@@ -180,10 +183,17 @@ public final class BridgeMlinkCheck {
                 }
                 final Path main = build.resolve("check_cpp.cpp");
                 Files.writeString(main, CPP);
-                final String script = "command -v g++ >/dev/null || { echo no g++ in WSL; exit 3; }; dir=$(mktemp -d); "
-                    + "g++ -std=c++17 -O1 -pthread -I'" + MlLink.wslPath(lib) + "' '" + MlLink.wslPath(main) + "' -o $dir/check && "
-                    + "$dir/check '" + MlLink.wslPath(result) + "'; s=$?; rm -rf $dir; exit $s";
-                final Bridge.Outcome o = Bridge.run(List.of(MlLink.wslExe(), "-d", distros.get(0), "--exec", "sh", "-c", script), null, 600, null);
+                // WSL's g++ is asked there for its standard (sphere_mlink.hpp needs C++17; a newer default is kept). The
+                // script goes as a file: a command line from Windows would mangle its quotes.
+                final String script = Toolchain.SHELL_STD
+                    + "command -v g++ >/dev/null || { echo no g++ in WSL; exit 3; }\n"
+                    + "dir=$(mktemp -d)\n"
+                    + "g++ " + Toolchain.shellStd("g++", Toolchain.CXX17) + " -O1 -pthread -I'" + MlLink.wslPath(lib) + "' '"
+                    + MlLink.wslPath(main) + "' -o \"$dir/check\" && \"$dir/check\" '" + MlLink.wslPath(result) + "'\n"
+                    + "s=$?; rm -rf \"$dir\"; exit $s\n";
+                final Path sh = build.resolve("check_wsl.sh");
+                Files.writeString(sh, script, StandardCharsets.UTF_8);
+                final Bridge.Outcome o = Bridge.run(List.of(MlLink.wslExe(), "-d", distros.get(0), "--exec", "sh", MlLink.wslPath(sh)), null, 600, null);
                 if (o.status() == 3) {
                     return "no g++ in WSL " + distros.get(0);
                 }

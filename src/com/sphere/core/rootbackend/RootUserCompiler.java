@@ -1,5 +1,6 @@
 package com.sphere.core.rootbackend;
 
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 
@@ -311,13 +312,55 @@ public final class RootUserCompiler {
         }
     }
 
+    /* ------------------------------------------------------------------ */
+    /* The standard                                                        */
+    /* ------------------------------------------------------------------ */
+
+    /**
+     * ROOT's own standard, as a __cplusplus (202002 for C++20): its headers insist on it (RConfigure.h compares).
+     * Read from root-config's -std when the flags came from there, else from the running engine (Cling builds in
+     * ROOT's standard), else from ROOT_DIR's files. 0 when none says.
+     */
+    public long rootStandard(List<String> root) {
+        long v = Toolchain.splitStd(root).standard();
+        if (v == 0) {
+            final String said = askEngine("__cplusplus");
+            final java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{6})").matcher(said == null ? "" : said);
+            v = m.find() ? Long.parseLong(m.group(1)) : 0;
+        }
+        return v != 0 ? v : Toolchain.current().root().standard();
+    }
+
+    /**
+     * The -std of a build: ROOT's standard exactly, unless the code needs a newer one ({@code need}, a __cplusplus;
+     * 0 for none), which it then gets -- the compiler's own when that covers it, else the oldest -std that does (ROOT
+     * warns that the two differ). With no ROOT standard known, the compiler's own unless it is older than the need.
+     */
+    public List<String> standardFlags(String compiler, List<String> root, long need) {
+        final long ofRoot = rootStandard(root);
+        if (ofRoot > 0 && Toolchain.year(need) <= Toolchain.year(ofRoot)) {
+            return Toolchain.exactly(compiler, ofRoot);
+        }
+        return Toolchain.flagsFor(compiler, Toolchain.max(need, Toolchain.CXX11));
+    }
+
     /** Compiles one source into a shared library beside it. */
     public Build build(Path source, List<String> extraFlags) {
-        return build(source, outputFor(source), extraFlags);
+        return build(source, outputFor(source), extraFlags, 0);
+    }
+
+    /** The same, for code that needs at least the standard {@code need} (a __cplusplus; 0: ROOT's own). */
+    public Build build(Path source, List<String> extraFlags, long need) {
+        return build(source, outputFor(source), extraFlags, need);
     }
 
     /** Compiles one source into a named output. */
     public Build build(Path source, Path output, List<String> extraFlags) {
+        return build(source, output, extraFlags, 0);
+    }
+
+    /** Compiles one source into a named output, the code needing at least the standard {@code need} (0: ROOT's own). */
+    public Build build(Path source, Path output, List<String> extraFlags, long need) {
         if (source == null || !Files.isRegularFile(source)) {
             return new Build(source, output, false, -1, "No such source file.", "");
         }
@@ -336,7 +379,8 @@ public final class RootUserCompiler {
         command.add(compiler);
         command.add("-shared");
         if (!windows) command.add("-fPIC");
-        command.add("-std=c++20");
+        // ROOT's standard, or the newer one the code asks; root-config's own -std is taken out below, decided here.
+        command.addAll(standardFlags(compiler, root, need));
         // The source goes before the libraries. A linker that keeps only what
         // is needed (--as-needed, the default on Debian and Ubuntu) reads in
         // order and leaves out a -l met before anything uses it: the library
@@ -347,7 +391,7 @@ public final class RootUserCompiler {
         command.add("-o");
         command.add(output.toAbsolutePath().toString());
         command.add(source.toAbsolutePath().toString());
-        command.addAll(root);
+        command.addAll(Toolchain.splitStd(root).rest());
         if (extraFlags != null) command.addAll(usableLinks(extraFlags, root));
         return run(command, source, output);
     }
@@ -404,6 +448,11 @@ public final class RootUserCompiler {
      * a library it has already loaded.
      */
     public Build buildProgram(Path source, Path output, List<String> extraFlags) {
+        return buildProgram(source, output, extraFlags, 0);
+    }
+
+    /** The same, the code needing at least the standard {@code need} (a __cplusplus; 0: ROOT's own). */
+    public Build buildProgram(Path source, Path output, List<String> extraFlags, long need) {
         if (source == null || !Files.isRegularFile(source)) {
             return new Build(source, output, false, -1, "No such source file.", "");
         }
@@ -414,12 +463,12 @@ public final class RootUserCompiler {
         List<String> root = rootFlags();
         List<String> command = new ArrayList<>();
         command.add(compiler);
-        command.add("-std=c++20");
+        command.addAll(standardFlags(compiler, root, need));
         // Source first, libraries after, for the reason given in build().
         command.add("-o");
         command.add(output.toAbsolutePath().toString());
         command.add(source.toAbsolutePath().toString());
-        command.addAll(root);
+        command.addAll(Toolchain.splitStd(root).rest());
         if (extraFlags != null) command.addAll(usableLinks(extraFlags, root));
         return run(command, source, output);
     }

@@ -34,6 +34,13 @@
 #ifndef SPHERE_MLINK_HPP
 #define SPHERE_MLINK_HPP
 
+// The standard this header needs (std::filesystem), said at once rather than through the errors of what it uses
+// (MSVC says its own in _MSVC_LANG). Sphere reads the number below to give a compiler older than that by default the
+// -std it lacks; a newer one keeps its own.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201703L) || (!defined(_MSVC_LANG) && __cplusplus < 201703L)
+#error "sphere_mlink.hpp needs C++17 or newer: give this compiler -std=c++17 (or a later standard)"
+#endif
+
 #include "sphere_spx.hpp"
 
 #if !defined(SPHERE_MLINK_NO_NATIVE) && defined(__has_include)

@@ -11,7 +11,7 @@ HepMC3's, HepMC3 events become Geant4's primaries. This file is the cortex: it f
 side of WSL and the other, chooses installations that can live in one program together, says to every language how to
 reach each one, and runs every neuron and synapse for real to say which work.
 
-    C++, ROOT macros, Geant4 applications   g++ -std=c++20 app.cpp $(snn-config --cflags --libs hepmc3 fastjet root)
+    C++, ROOT macros, Geant4 applications   g++ app.cpp $(snn-config --cflags --libs hepmc3 fastjet root)
                                             #include "sphere_snn.hpp"               (the synapses, in C++)
                                             find_package(SphereNN COMPONENTS fastjet root geant4)   SNN::fastjet ...
                                             .x $SPHERE_SNN/<side>/snn_load.C("fastjet fjcontrib geant4")   (ROOT prompt)
@@ -28,11 +28,12 @@ Commands (python sphere_snn.py <command>):
     write                                   env.tsv (what every process Sphere starts is given), thissnn.sh (Sphere's
                                             terminals), bin/snn, bin/snn-config, CMake, pkg-config, snn_load.C, the Julia
                                             module, neurons.tsv and connectome.json, in $SPHERE_SNN/<side>: inside Sphere
-    declare [--dry]                         settings.conf [SNN] made true, the user's own lines kept
+    declare                                 the network's choices, shown as [SNN] lines: settings.conf is never written
     run [--why] <file> [args]               a program run with what it uses; a failed C++ build read, fixed, built again
     index | train | predict | suggest | memory | learn-data   the API of every neuron, the neural model trained on it,
                                             what it reads in code, what a program will want next, what was learned
-    config [--cflags] [--libs] [--env] <neurons>   a C++ build of those neurons together (bin/snn-config is this)
+    config [--cflags] [--libs] [--env] [--cxx=<compiler>] <neurons>   a C++ build of those neurons together, its
+                                            -std for that compiler ($CXX, else Sphere's) (bin/snn-config is this)
     cmake <neurons>                         their CMake targets (what find_package(SphereNN) includes)
     env [sh|cmd|powershell] [<neurons>]     what a shell needs
     check [--quick] [--only cpp,python,cling,julia,gateway]   every neuron and synapse run; the matrix written
@@ -43,12 +44,14 @@ One program holds one copy of a library. Two FastJets in one process (MadGraph's
 libfastjet.so) would each take the other's symbols, so for the neurons a program asks for, one installation of each is
 chosen: the newest, from the family (the installation tree) the others asked for come from when they are tied together
 -- fjcontrib to the FastJet it was built on, Rivet to its FastJet, HepMC3 and YODA. Geant4 carries its own CLHEP, which
-a program with Geant4 gets. The C++ standard is ROOT's when ROOT is in (its headers insist), else the highest asked.
+a program with Geant4 gets. The C++ standard is ROOT's when ROOT is in (its headers insist); else the compiler's own,
+raised to the highest the neurons need only when its default is older: a newer compiler is never taken back.
 In a Python process, what is already loaded wins: a second installation of a library is refused, with the way round it.
 
-Sphere is a sandbox. The network's whole configuration is the [SNN] section of Sphere's settings.conf (a key for each
-choice, the installation a neuron is taken from; empty switches it off), everything it writes is in Sphere's folder, and
-what it runs for itself runs with a home inside Sphere: nothing of the machine is written.
+Sphere is a sandbox. The network chooses its installations itself, and an [SNN] line the user writes in Sphere's
+settings.conf overrides a choice (a key for each choice, the installation a neuron is taken from; empty switches it
+off). settings.conf is read as bash reads a .bashrc, and the network writes nothing into it; everything it writes is in
+Sphere's folder, and what it runs for itself runs with a home inside Sphere: nothing of the machine is written.
 """
 
 import json
@@ -66,6 +69,10 @@ FORMAT = 1
 HERE = os.path.dirname(os.path.abspath(__file__))
 WINDOWS = os.name == "nt"
 LINUX = sys.platform.startswith("linux")
+MACOS = sys.platform == "darwin"
+EXE = ".exe" if WINDOWS else ""
+# Where a program finds its shared libraries when it runs: every platform has its own variable.
+LIBPATH = "PATH" if WINDOWS else "DYLD_LIBRARY_PATH" if MACOS else "LD_LIBRARY_PATH"
 
 
 # ===========================================================================
@@ -278,8 +285,31 @@ class SnnError(RuntimeError):
 # Small tools
 # ===========================================================================
 
+def _shell_for(path):
+    """On Windows, the shell that runs a script with a #! line (MSYS2's, Git's, Cygwin's), or None."""
+    if not WINDOWS or os.path.splitext(path)[1].lower() in (".exe", ".bat", ".cmd", ".com"):
+        return None
+    try:
+        with open(path, "rb") as fh:
+            if fh.read(2) != b"#!":
+                return None
+    except OSError:
+        return None
+    here = os.path.dirname(os.path.abspath(path))
+    for cand in (os.path.join(here, "sh.exe"), os.path.join(here, "bash.exe"),
+                 os.path.join(here, "..", "..", "usr", "bin", "sh.exe"), shutil.which("sh"), shutil.which("bash")):
+        if cand and os.path.isfile(cand):
+            return os.path.abspath(cand)
+    return None
+
+
 def _run(cmd, timeout=30, env=None, cwd=None, both=False):
-    """What a program printed (with what it said on stderr when both), or None when it could not run."""
+    """What a program printed (with what it said on stderr when both), or None when it could not run. A script
+    with a #! line is given its shell on Windows, so a *-config script works on every platform."""
+    if cmd and isinstance(cmd[0], str):
+        sh = _shell_for(cmd[0])
+        if sh:
+            cmd = [sh, cmd[0].replace("\\", "/")] + list(cmd[1:])
     try:
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT if both else subprocess.DEVNULL,
                            stdin=subprocess.DEVNULL, timeout=timeout, env=sandbox_env() if env is None else env, cwd=cwd)
@@ -315,20 +345,28 @@ def _uniq(seq):
 
 
 def _lib_file(libdir, name):
-    """The shared library of a name in a folder: libX.so (or a versioned one), or None."""
+    """The library of a name in a folder, as any platform makes it: libX.so (or a versioned one), libX.dylib (or
+    libX.N.dylib), X.dll / libX.dll (or the import library beside it, X.lib, libX.dll.a), else a static libX.a."""
     if not libdir:
         return None
-    for cand in ("lib%s.so" % name, "lib%s.dylib" % name):
+    for cand in ("lib%s.so" % name, "lib%s.dylib" % name, "%s.dll" % name, "lib%s.dll" % name, "%s.lib" % name,
+                 "lib%s.dll.a" % name, "lib%s.lib" % name):
         p = os.path.join(libdir, cand)
         if os.path.exists(p):
             return p
     try:
-        for f in sorted(os.listdir(libdir)):
-            if f.startswith("lib%s.so." % name):
-                return os.path.join(libdir, f)
+        files = sorted(os.listdir(libdir))
     except OSError:
-        pass
-    return None
+        return None
+    for f in files:
+        if f.startswith("lib%s.so." % name) or f.startswith("lib%s." % name) and f.endswith(".dylib"):
+            return os.path.join(libdir, f)
+    bindir = os.path.join(os.path.dirname(libdir.rstrip("/\\")), "bin")      # Windows keeps its DLLs in bin
+    for cand in ("%s.dll" % name, "lib%s.dll" % name):
+        if os.path.isfile(os.path.join(bindir, cand)):
+            return os.path.join(bindir, cand)
+    p = os.path.join(libdir, "lib%s.a" % name)
+    return p if os.path.isfile(p) else None
 
 
 def elf(path):
@@ -467,6 +505,12 @@ def _flags(text):
 _WSL = []
 
 
+def platform_name(sd=None):
+    """Windows, Linux or MacOS: what the user is told of a side (a WSL distribution is Linux)."""
+    sd = (sd or side()).lower()
+    return "Windows" if sd.startswith("win") else "MacOS" if sd.startswith(("mac", "darwin")) else "Linux"
+
+
 def _in_wsl():
     if not LINUX:
         return False
@@ -576,7 +620,7 @@ def settings_sections():
     if _SETTINGS.get("stamp") == stamp:
         return _SETTINGS["sections"]
     out, section = {}, "GLOBAL"
-    for line in _read(path, 4 << 20).splitlines():
+    for line in _read(path, 4 << 20).lstrip("\ufeff").splitlines():
         line = line.strip()
         if not line or line.startswith(("#", ";")):
             continue
@@ -584,10 +628,30 @@ def settings_sections():
             section = line[1:-1].strip().upper()
             out.setdefault(section, [])
         elif "=" in line:
+            if re.match(r"export\s", line):
+                line = line[6:].strip()             # export KEY=value, as a .bashrc writes it
             k, v = line.split("=", 1)
-            out.setdefault(section, []).append((k.strip().upper(), v.strip()))
+            out.setdefault(section, []).append((k.strip().upper(), _rc_value(v)))
     _SETTINGS.update(stamp=stamp, sections=out)
     return out
+
+
+def _rc_value(v):
+    """A value as a .bashrc line gives it: a word starting with # ends it, the quotes around a part are not part of it."""
+    out, quote = [], None
+    for i, ch in enumerate(v):
+        if quote:
+            if ch == quote:
+                quote = None
+            else:
+                out.append(ch)
+        elif ch in "\"'":
+            quote = ch
+        elif ch == "#" and (i == 0 or v[i - 1].isspace()):
+            break
+        else:
+            out.append(ch)
+    return "".join(out).strip()
 
 
 def settings():
@@ -624,17 +688,17 @@ def _expand(value, table, depth=0):
 # settings.conf [SNN]: the network as the user declares it
 # ===========================================================================
 #
-# The section is the network's only configuration, and nothing else is: no file of the machine is written, no
-# variable of the user's set. A neuron's key -- FASTJET for the Linux side (WSL's, seen from Windows), WIN_TORCH for
-# Windows -- holds the installation it is taken from: a path, a tree's name (madgraph, pylhc...), a version, or $KEY to
-# follow another key. Empty, the neuron is switched off. The section holds choices, each once: a neuron whose
-# installation something else already says has no key (_implied: Python's packages follow the side's Python, Julia's
-# its Julia, ROOT's parts ROOT, Sphere's own modules Sphere; SYSTEM_TOOLS: Windows' Python, Java and Julia are those of
-# [SYSTEM_PATH]), and reading takes it as if the key were there. Sphere writes the section from what it finds (declare)
-# and keeps it true as the machine changes; a line that says something else than Sphere's choice is the user's, and is
-# never rewritten (bridge/snn/declared.json remembers what Sphere wrote). The value is a preference, not a cage: a
-# program whose neurons are tied to another tree (Rivet to the FastJet it was built with) still gets one that can share
-# it, and says so.
+# The network chooses its installations itself; a line the user writes in settings.conf's [SNN] section overrides a
+# choice, and nothing else is configured: no file of the machine is written, no variable of the user's set.
+# settings.conf is read as bash reads a .bashrc, and the network writes nothing into it ('declare' only shows the lines
+# that would say the network's choices). A neuron's key -- FASTJET for the Linux side (WSL's, seen from Windows),
+# WIN_TORCH for Windows -- holds the installation it is taken from: a path, a tree's name (madgraph, pylhc...), a
+# version, or $KEY to follow another key. Empty, the neuron is switched off. A neuron whose installation something else
+# already says needs no key (_implied: Python's packages follow the side's Python, Julia's its Julia, ROOT's parts ROOT,
+# Sphere's own modules Sphere; SYSTEM_TOOLS: Windows' Python, Java and Julia are those of [SYSTEM_PATH], the starting
+# point), and reading takes it as if the key were there. The value is a preference, not a cage: a program whose
+# neurons are tied to another tree (Rivet to the FastJet it was built with) still gets one that can share it, and says
+# so.
 
 SNN_SETTINGS = ("SNN_WSL", "SNN_PREFER", "SNN_PATHS", "SNN_LEARN", "SNN_HEAL")
 # What follows what, when both are in one tree: the section writes these as $KEY.
@@ -883,7 +947,8 @@ def sandbox_env(base=None):
 CONFIG_SCRIPTS = {"root-config": "root", "geant4-config": "geant4", "fastjet-config": "fastjet", "HepMC3-config": "hepmc3",
                   "lhapdf-config": "lhapdf", "pythia8-config": "pythia8", "clhep-config": "clhep", "yoda-config": "yoda",
                   "rivet-config": "rivet", "Herwig": "herwig", "mg5_aMC": "madgraph"}
-SKIP_DIRS = {"src", "source", "sources", "build", "builds", "root-src", "tmp", "temp", "Temp", "Downloads", "Backup",
+SKIP_DIRS = {"Windows", "$Recycle.Bin", "System Volume Information", "Recovery", "PerfLogs", "WindowsApps", "WinSxS",
+             "Library", "System", "src", "source", "sources", "build", "builds", "root-src", "tmp", "temp", "Temp", "Downloads", "Backup",
              "node_modules", "__pycache__", "tests", "test", "doc", "docs", "examples", "Template", "models", "PLUGIN",
              "vendor", "Analyses", "site-packages", "dist-packages", "include", "share", "man", "etc", "pkgs",
              "conda-meta", "proc", "sys", "dev", "mnt", "snap", "Trash", "cache", "Cache", "WorkSpace", "sessions"}
@@ -1254,11 +1319,12 @@ def _probe_python(exe):
             if os.path.isdir(os.path.join(inc, "torch")) and _lib_file(lib, "torch"):
                 c10 = _lib_file(lib, "c10")
                 abi = _cxx11(c10) if c10 else None
-                # the C++ standard libtorch insists on (2.10 and later: C++20), as its own headers say it
+                # the least C++ standard libtorch needs (2.10 and later: C++20), as its own headers' guard says it: a
+                # minimum, which a compiler whose own standard is newer keeps
                 need = [int(m[2:4]) for h in (("torch", "csrc", "api", "include", "torch", "all.h"), ("c10", "macros", "Macros.h"))
                         for m in re.findall(r"__cplusplus\s*<\s*(\d{4})\d\dL", _read(os.path.join(inc, *h)))]
                 p.update(inc=[inc, os.path.join(inc, "torch", "csrc", "api", "include")], libdir=[lib],
-                         libs=["torch", "torch_cpu", "c10"], std=max(need + [17]), abi=abi,
+                         libs=["torch", "torch_cpu", "c10"], std=max(need) if need else 17, abi=abi,
                          defs=["_GLIBCXX_USE_CXX11_ABI=%d" % abi] if abi is not None and not WINDOWS else [],
                          cmake=[os.path.join(path, "share", "cmake", "Torch")], langs=["python", "cpp"])
         if n == "tensorflow":
@@ -1293,9 +1359,11 @@ def _python_candidates(cfg, venvs):
                 out.append(p)
                 break
     if not WINDOWS:
-        out += [p for p in ("/usr/bin/python3", "/usr/local/bin/python3") if os.path.isfile(p)]
-    elif shutil.which("python"):
-        out.append(shutil.which("python"))
+        out += [p for p in ("/usr/bin/python3", "/usr/local/bin/python3", "/opt/homebrew/bin/python3",
+                            "/opt/local/bin/python3") if os.path.isfile(p)]
+    for name in ("python3", "python", "py"):
+        if shutil.which(name):
+            out.append(shutil.which(name))
     seen, keep = set(), []
     for p in out:
         if not WINDOWS and (p.lower().endswith(".exe") or p.startswith("/mnt/")):
@@ -1675,7 +1743,8 @@ def _golem95_make(final, sources, digest, fc, cc, say):
             with open(os.path.join(src, os.path.basename(rel)), "wb") as fh:
                 fh.write(data)
     guard = os.path.join(obj, "sphere_golem95_guard.o")
-    run([cc, "-O2", "-std=c11", "-DSPHERE_GOLEM95_BUILDING"] + pic + ["-fvisibility=hidden", "-c",
+    # C11 (stdatomic.h): the C compiler's own standard when it is C11 or newer, never an older one
+    run([cc, "-O2"] + c_std_flags(cc, 2011) + ["-DSPHERE_GOLEM95_BUILDING"] + pic + ["-fvisibility=hidden", "-c",
          os.path.join(src, "sphere_golem95_guard.c"), "-o", guard], "C interface")
     objects.append(guard)
     f = _golem95_files(work)
@@ -1862,9 +1931,83 @@ def _golem95_selftest(path):
     return {"A0(4; mu2=2)": a0[2:5:2], "A00(4; mu2=2)": a00[2:5:2], "B0(-3; 0, 0)": b0[2:5:2], "STOP": "comes back as an error"}
 
 
+# A package's CMake configuration: <prefix>/<where>/<Name>Config.cmake. Found the same way on Windows, Linux, MacOS
+# and WSL, it is what a *-config script is not there for (ROOT and Geant4 on Windows, vcpkg, a build of one's own).
+CMAKE_PACKAGES = {"ROOT": "root", "Geant4": "geant4", "HepMC3": "hepmc3", "fastjet": "fastjet", "FastJet": "fastjet",
+                  "CLHEP": "clhep", "LHAPDF": "lhapdf", "Pythia8": "pythia8", "YODA": "yoda", "Rivet": "rivet",
+                  "VecGeom": "vecgeom", "Delphes": "delphes"}
+CMAKE_WHERE = ("cmake", os.path.join("lib", "cmake"), os.path.join("lib64", "cmake"), os.path.join("share", "cmake"), "share")
+# The libraries a program of a neuron links when only its CMake configuration says where it is.
+CMAKE_LIBS = {"root": ["Core", "RIO", "Hist", "Tree", "MathCore", "Graf", "Gpad", "Physics", "Net", "Thread"],
+              "hepmc3": ["HepMC3"], "fastjet": ["fastjet"], "clhep": ["CLHEP"], "lhapdf": ["LHAPDF"],
+              "pythia8": ["pythia8"], "yoda": ["YODA"], "rivet": ["Rivet"], "vecgeom": ["vecgeom"], "delphes": ["Delphes"]}
+
+
+def _cmake_packages(d, names):
+    """The CMake packages a prefix holds: (neuron, the folder of its <Name>Config.cmake)."""
+    out = []
+    if os.path.basename(d.rstrip("/\\")).lower() in ("lib", "lib64", "share"):
+        return out          # <prefix>/lib/cmake belongs to <prefix>, found from there
+    for where in CMAKE_WHERE:
+        base = os.path.join(d, where)
+        if where.split(os.sep)[0] not in names or not os.path.isdir(base):
+            continue
+        for pkg, neuron in CMAKE_PACKAGES.items():
+            for sub in (base, os.path.join(base, pkg), os.path.join(base, pkg.lower())) + tuple(
+                    os.path.join(base, x) for x in _listdir(base) if x.lower().startswith(pkg.lower() + "-")):
+                if os.path.isfile(os.path.join(sub, pkg + "Config.cmake")) or os.path.isfile(os.path.join(sub, pkg.lower() + "-config.cmake")):
+                    out.append((neuron, sub))
+                    break
+    return out
+
+
+def _listdir(d):
+    try:
+        return sorted(os.listdir(d))
+    except OSError:
+        return []
+
+
+def _probe_cmake(neuron, prefix, cfgdir):
+    """A neuron from its CMake configuration alone: version from <Name>ConfigVersion.cmake, headers and libraries
+    in the prefix, and the configuration itself for find_package. The same on every platform."""
+    version = ""
+    for f in _listdir(cfgdir):
+        if f.lower().endswith(("configversion.cmake", "-config-version.cmake")):
+            m = re.search(r'set\s*\(\s*PACKAGE_VERSION\s+"?([\w.]+)', _read(os.path.join(cfgdir, f)))
+            if m:
+                version = m.group(1)
+                break
+    if not version:
+        m = re.search(r'(?:VERSION|_VERSION)\s+"?(\d+(?:\.\d+)+)', " ".join(_read(os.path.join(cfgdir, f))
+                                                                       for f in _listdir(cfgdir) if f.endswith(".cmake")))
+        version = m.group(1) if m else "?"
+    inc = [x for x in (os.path.join(prefix, "include"), os.path.join(prefix, "include", "root"),
+                       os.path.join(prefix, "include", "Geant4")) if os.path.isdir(x)]
+    libdir = [x for x in (os.path.join(prefix, "lib"), os.path.join(prefix, "lib64"), os.path.join(prefix, "lib", "root"))
+              if os.path.isdir(x)]
+    libs = list(CMAKE_LIBS.get(neuron, []))
+    if neuron == "geant4":          # every G4 library the installation has, whatever the platform calls its files
+        for ld in libdir:
+            for f in _listdir(ld):
+                m = re.match(r"^(?:lib)?(G4\w+?)(?:-\w+)?\.(?:so|dylib|lib|dll\.a|a)$", f)
+                if m and m.group(1) not in libs:
+                    libs.append(m.group(1))
+    libs = [l for l in libs if any(_lib_file(ld, l) for ld in libdir)]
+    main = next((_lib_file(ld, libs[0]) for ld in libdir if libs and _lib_file(ld, libs[0])), None)
+    langs = ["cpp"] + (["cling"] if main and not main.endswith((".a", ".lib")) else [])
+    py = (_python_dirs(prefix, "ROOT") + [x for x in (os.path.join(prefix, "lib"), os.path.join(prefix, "bin"))
+                                          if os.path.isfile(os.path.join(x, "ROOT", "__init__.py"))]) if neuron == "root" else []
+    if py:
+        langs.append("python")
+    return [_provider(neuron, version, prefix, os.path.join(cfgdir), inc=inc, libdir=libdir, libs=libs,
+                      preload=[main] if main and not main.endswith((".a", ".lib", ".dll.a")) else [], py=py,
+                      module="ROOT" if py else None, bin=[os.path.join(prefix, "bin")], cmake=[cfgdir], langs=langs)]
+
+
 def _scan(roots):
     """Config scripts, Python environments, HepMC3, Delphes and VecGeom prefixes below the roots (path, depth)."""
-    found = {"configs": [], "venvs": [], "hepmc3": [], "delphes": [], "vecgeom": []}
+    found = {"configs": [], "venvs": [], "hepmc3": [], "delphes": [], "vecgeom": [], "cmake": []}
     seen = set()
     stack = [(r, d) for r, d in roots if r and os.path.isdir(r)]
     while stack:
@@ -1883,14 +2026,18 @@ def _scan(roots):
         names = {e.name for e in entries}
         if "pyvenv.cfg" in names or "conda-meta" in names:
             found["venvs"].append(d)
-        if "DelphesHepMC3" in names and "libDelphes.so" in names:
+        if "DelphesHepMC3" in names and ({"libDelphes.so", "libDelphes.dylib", "Delphes.dll", "libDelphes.dll"} & names):
             found["delphes"].append(d)
         if "bin" in names:
             b = os.path.join(d, "bin")
             for script, neuron in CONFIG_SCRIPTS.items():
-                p = os.path.join(b, script)
-                if os.path.isfile(p) and os.access(p, os.X_OK):
-                    found["configs"].append((neuron, p))
+                for spelled in (script, script + ".exe", script + ".bat", script + ".cmd", script + ".py") if WINDOWS else (script,):
+                    p = os.path.join(b, spelled)
+                    if os.path.isfile(p) and (WINDOWS or os.access(p, os.X_OK)):
+                        found["configs"].append((neuron, p))
+                        break
+        for neuron, cfgdir in _cmake_packages(d, names):
+            found["cmake"].append((neuron, d, cfgdir))
         if "include" in names and os.path.isfile(os.path.join(d, "include", "HepMC3", "Version.h")):
             found["hepmc3"].append(d)
         if ("lib" in names or "lib64" in names) and any(
@@ -1910,9 +2057,37 @@ def _scan(roots):
     return found
 
 
-def _roots(cfg):
+def _platform_roots():
+    """Where any machine of this platform keeps what it installs: no folder of one machine in particular."""
     home = os.path.expanduser("~")
+    if WINDOWS:
+        roots = [(home, 4)]
+        for env in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "LOCALAPPDATA", "ProgramData"):
+            v = os.environ.get(env)
+            if v:
+                roots.append((v, 2))
+        import string
+        for letter in string.ascii_uppercase:          # every drive: C:\root_v6, D:\HEP\geant4...
+            drive = letter + ":\\"
+            if os.path.isdir(drive):
+                roots.append((drive, 3))
+        for msys in ("msys64", "msys2", "cygwin64", "tools\\msys64"):
+            for sub in ("mingw64", "ucrt64", "clang64", "usr", ""):
+                for drive in ("C:\\", os.environ.get("SystemDrive", "C:") + "\\"):
+                    v = os.path.join(drive, msys, sub)
+                    if os.path.isdir(v):
+                        roots.append((v, 1))
+        if os.environ.get("VCPKG_ROOT"):
+            roots.append((os.path.join(os.environ["VCPKG_ROOT"], "installed"), 2))
+        return roots
     roots = [(home, 5), ("/opt", 4), ("/usr/local", 3), ("/usr", 0)]
+    if MACOS:
+        roots += [("/opt/homebrew", 3), ("/opt/local", 3), ("/Applications", 2), (os.path.join(home, "Applications"), 2)]
+    return roots
+
+
+def _roots(cfg):
+    roots = _platform_roots()
     for key in ("ROOT_DIR", "GEANT4_DIR", "MG5_DIR", "HERWIG_DIR"):
         v = native(cfg.get(key) or "")
         if v and os.path.isdir(v):
@@ -1929,7 +2104,7 @@ def _roots(cfg):
             roots.append((v, 5))
     for d in (os.environ.get("PATH") or "").split(os.pathsep):
         if d and os.path.isdir(d) and not d.startswith("/mnt/"):
-            roots.append((os.path.dirname(d.rstrip("/")) or "/", 0))
+            roots.append((os.path.dirname(d.rstrip("/\\")) or "/", 0))
     return roots
 
 
@@ -1970,6 +2145,14 @@ def _detect_unix(cfg):
         provs += _probe_delphes(d)
     for d in found["vecgeom"]:
         provs += _probe_vecgeom(d)
+    have = {(p["neuron"], os.path.normcase(os.path.realpath(p["prefix"] or ""))) for p in provs}
+    for neuron, prefix, cfgdir in found["cmake"]:      # what no config script told: its CMake configuration
+        if (neuron, os.path.normcase(os.path.realpath(prefix))) not in have and not any(p["neuron"] == neuron and
+                (p["prefix"] or "").startswith(prefix) for p in provs):
+            try:
+                provs += _probe_cmake(neuron, prefix, cfgdir)
+            except Exception as e:
+                sys.stderr.write("snn: %s: %s\n" % (cfgdir, e))
     pythons = []
     for exe in _python_candidates(cfg, found["venvs"]):
         info = _probe_python(exe)
@@ -1981,13 +2164,17 @@ def _detect_unix(cfg):
 
 
 def _detect_windows(cfg):
-    provs, pythons, stamps = [], [], {}
+    """Windows as every platform is: its C++ installations (config scripts, CMake packages), then its Pythons."""
+    provs, pythons, stamps = _detect_unix(cfg)
     venvs = []
     for key in ("ML_PYTHON", "PYTHON_EXEC"):
         v = cfg.get(key)
         if v and os.path.isfile(v):
             venvs.append(os.path.dirname(os.path.dirname(v)))
+    known = {os.path.normcase(p["python"]) for p in pythons}
     for exe in _python_candidates(cfg, venvs):
+        if os.path.normcase(exe) in known:
+            continue
         info = _probe_python(exe)
         if info:
             stamps[exe] = os.path.getmtime(exe)
@@ -2355,11 +2542,228 @@ def _missing(c, n, lang):
     return "%s cannot be reached from %s here (it can from %s)" % (NEURONS[n]["title"], lang, ", ".join(langs))
 
 
+# ---------------------------------------------------------------------------
+# The C++ standard: the compiler's own, raised only as far as a program needs
+# ---------------------------------------------------------------------------
+#
+# Sphere runs on machines with older compilers and newer ones alike, so it never names a standard a compiler's own
+# default already covers: g++ 16 keeps its C++20 for a program of C++17. A compiler whose default is older than a
+# program needs is given the oldest -std it takes that covers the need, in the dialect it uses by default (gnu++17 for
+# GCC's and Clang's own: what their extensions give the program, MinGW's M_PI among them, stays). Only a library that
+# insists on the standard it was built with -- ROOT, whose root-config names it -- fixes one exactly, older than the
+# compiler's default as well as newer. Each compiler is asked once (its predefined macros, -dM -E, a process a
+# standard) and the answer kept in this side's folder, keyed by its path, size and date.
+
+# A standard's year (17 for C++17) and its own __cplusplus; the -std suffixes of each, its own then its draft's.
+CXX_VALUE = {11: 201103, 14: 201402, 17: 201703, 20: 202002, 23: 202302, 26: 202400, 29: 202900}
+_STD_LEVELS = ((11, ("11", "0x")), (14, ("14", "1y")), (17, ("17", "1z")), (20, ("20", "2a")), (23, ("23", "2b")),
+               (26, ("26", "2c")), (29, ("29", "2d")))
+_STD_SEEN = {}
+
+
+def std_year(value):
+    """The standard a __cplusplus names, as its year: 2011, 2014, 2017, 2020, 2023, 2026... -- a draft counts as the
+    standard it leads to (201709, GCC 8's c++2a, is 2020); 1998 before C++11; 0 when not known."""
+    if not value or value <= 0:
+        return 0
+    if value < 201103:
+        return 1998
+    year = 2011
+    while year * 100 + 6 < value:
+        year += 3
+    return year
+
+
+def std_name(value):
+    """"C++20" for a __cplusplus, "C++" when it is not known."""
+    year = std_year(value)
+    return "C++%02d" % (year % 100) if year else "C++"
+
+
+def _std_macros(cxx, std=None):
+    """A compiler's predefined macros on an empty C++ file, by default or with a -std; None when it refused."""
+    env = dict(os.environ)
+    if os.path.dirname(cxx):    # MinGW's cc1plus finds its DLLs on PATH, beside g++
+        env["PATH"] = os.path.dirname(cxx) + os.pathsep + env.get("PATH", "")
+    try:
+        p = subprocess.run([cxx] + (["-std=" + std] if std else []) + ["-dM", "-E", "-x", "c++", "-"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if p.returncode != 0:
+        return None
+    out = {}
+    for line in p.stdout.decode("utf-8", "replace").splitlines():
+        if line.startswith("#define "):
+            name, _, value = line[8:].partition(" ")
+            out[name] = value.strip()
+    return out if "__cplusplus" in out else None
+
+
+def _cplusplus(macros):
+    """__cplusplus as a number: GCC before 4.7 said 1, which is C++98."""
+    digits = re.sub(r"\D", "", macros.get("__cplusplus", ""))
+    return max(int(digits), 199711) if digits else 0
+
+
+def cxx_standards(cxx):
+    """What a C++ compiler builds: {"default": its __cplusplus by default (0: not read), "gnu": whether that default is
+    GNU's dialect rather than strict ISO, "accepted": [[-std value, __cplusplus], ...] oldest first}. Asked once per
+    compiler, its own dialect first, oldest standard first, until it refuses one (no compiler takes C++29 and refuses
+    C++26); kept in this side's folder while the compiler's size and date do not change."""
+    none = {"default": 0, "gnu": True, "accepted": []}
+    if not cxx:
+        return none
+    try:
+        st = os.stat(cxx)
+        stamp = "%d:%d" % (st.st_size, int(st.st_mtime))
+    except OSError:
+        stamp = ""
+    key = "%s|%s" % (cxx, stamp)
+    if key in _STD_SEEN:
+        return _STD_SEEN[key]
+    try:
+        kept_file = os.path.join(folder(), "toolchain.json")
+    except Exception:
+        kept_file = None
+    kept = {}
+    if kept_file and stamp:
+        try:
+            with open(kept_file, encoding="utf-8") as fh:
+                kept = json.load(fh)
+        except (OSError, ValueError):
+            kept = {}
+        if isinstance(kept.get(key), dict) and kept[key].get("default"):
+            _STD_SEEN[key] = kept[key]
+            return kept[key]
+    macros = _std_macros(cxx)
+    if macros is None:
+        return none
+    got = {"default": _cplusplus(macros), "gnu": "__STRICT_ANSI__" not in macros, "accepted": []}
+    dialects = ("gnu++", "c++") if got["gnu"] else ("c++", "gnu++")
+    for year, suffixes in _STD_LEVELS:
+        taken = None
+        for d in dialects:
+            for s in suffixes:
+                m = _std_macros(cxx, d + s)
+                if m is not None:
+                    v = _cplusplus(m)
+                    taken = [d + s, v if v >= 201103 else CXX_VALUE[year]]
+                    break
+            if taken:
+                break
+        if taken:
+            got["accepted"].append(taken)
+        elif got["accepted"]:
+            break
+    _STD_SEEN[key] = got
+    if kept_file and stamp:
+        kept[key] = got
+        try:
+            _write_text(kept_file, json.dumps(kept, indent=1))
+        except OSError:
+            pass
+    return got
+
+
+def std_flags(cxx, need=None, exact=None):
+    """The -std of a C++ program built by this compiler. need: the standard the program needs at least (17 for
+    C++17): nothing when the compiler's own default covers it -- a newer compiler is never taken back to an older
+    standard --, else the oldest -std it takes that does. exact: the standard a library insists on (ROOT's): nothing
+    when it is the compiler's default, else the -std giving it, older or newer. Nothing when the compiler could not be
+    asked: its own default, whose errors then say what is missing."""
+    s = cxx_standards(cxx)
+    default = std_year(s["default"])
+    if not default:
+        return []
+    if exact and (not need or exact >= need):
+        if default == 2000 + exact:
+            return []
+        for flag, v in s["accepted"]:
+            if std_year(v) == 2000 + exact:
+                return ["-std=" + flag]
+        need = exact            # a standard it does not take: as near as it comes
+    if not need or default >= 2000 + need:
+        return []
+    for flag, v in s["accepted"]:
+        if std_year(v) >= 2000 + need:
+            return ["-std=" + flag]
+    newest = max(s["accepted"], key=lambda a: a[1]) if s["accepted"] else None
+    return ["-std=" + newest[0]] if newest and newest[1] > s["default"] else []
+
+
+def c_std_flags(cc, year):
+    """The -std of a C program needing the C standard of that year (2011 for C11) built by the C compiler cc, by the
+    same rule as std_flags: nothing when its default (__STDC_VERSION__) covers it, else the oldest -std it takes that
+    does, in its own dialect."""
+    key = "c|%s|%d" % (cc, year)
+    if key in _STD_SEEN:
+        return _STD_SEEN[key]
+
+    def stdc(std=None):
+        try:
+            p = subprocess.run([cc] + (["-std=" + std] if std else []) + ["-dM", "-E", "-x", "c", "-"],
+                               stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=60,
+                               env=dict(os.environ, PATH=os.path.dirname(cc) + os.pathsep + os.environ.get("PATH", "")))
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if p.returncode != 0:
+            return None
+        text = p.stdout.decode("utf-8", "replace")
+        m = re.search(r"^#define __STDC_VERSION__ (\d+)", text, re.M)
+        return (int(m.group(1)) if m else 199000), "__STRICT_ANSI__" not in text
+
+    out = []
+    got = stdc()
+    if got is not None and got[0] // 100 < year:
+        levels = [(y, s) for y, s in ((2011, ("11", "1x")), (2017, ("17", "18")), (2023, ("23", "2x"))) if y >= year]
+        dialects = ("gnu", "c") if got[1] else ("c", "gnu")
+        out = next((["-std=" + d + s] for _, spellings in levels for d in dialects for s in spellings
+                    if stdc(d + s) is not None), [])
+    _STD_SEEN[key] = out
+    return out
+
+
+def std_built(cxx, flags_):
+    """The standard (17, 20...) a program built by this compiler with these flags is in; None when not known."""
+    s = cxx_standards(cxx)
+    value = s["default"]
+    for f in flags_:
+        if f.startswith("-std="):
+            value = dict(s["accepted"]).get(f[5:], value)
+    year = std_year(value)
+    return year % 100 if year >= 2011 else None
+
+
+def header_need(name):
+    """The standard (11, 17...) one of Sphere's headers needs, as its own guard says it (__cplusplus < 201703L: 17)."""
+    m = re.search(r"__cplusplus\s*<\s*(\d{6})L", _read(os.path.join(lib_folder(), name), 64 << 10))
+    year = std_year(int(m.group(1))) if m else 0
+    return year % 100 if year >= 2011 else 11
+
+
+def source_need(paths):
+    """What a program's own code needs of Sphere's headers: the highest of those it includes (sphere_graph.hpp:
+    17), and C++17 for the gateway of sphere_snn.hpp (snn::cls, snn::hub), which is there from C++17 on."""
+    need = 11
+    for path in paths:
+        text = _read(path, 8 << 20)
+        for h in re.findall(r'^\s*#\s*include\s*[<"](sphere_\w+\.hpp)[>"]', text, re.M):
+            need = max(need, header_need(h))
+        if re.search(r"(?:^|[^\w:])(?:snn::(?:cls|hub)\s*\(|sphere::mlink::)", text):
+            need = max(need, 17)
+    return need
+
+
 def std_of(chosen):
-    stds = [p["std"] for p in chosen.values() if p.get("std")]
-    if "root" in chosen and chosen["root"].get("std"):
-        return chosen["root"]["std"]
-    return max(stds + [17])
+    """The C++ standard of a program holding these neurons: (need, exact), each a year (17 for C++17) or None. exact is
+    ROOT's when ROOT or one of its parts is in: its headers insist on the standard it was built with. need is the
+    highest of what the others say they need at least (their config scripts' -std, libtorch's own headers, Sphere's
+    headers) and of C++11: a minimum, which the compiler's own default may well exceed, and then keeps."""
+    need = max([p["std"] for p in chosen.values() if p.get("std")] + [11]
+               + [header_need(h) for p in chosen.values() if p.get("version") == "Sphere" for h in p.get("headers", [])])
+    exact = next((p["std"] for n, p in chosen.items() if (n == "root" or n in ROOT_PARTS) and p.get("std")), None)
+    return need, exact
 
 
 def _order(chosen):
@@ -2369,12 +2773,21 @@ def _order(chosen):
     return sorted(seq, key=lambda n: -rank.get(n, 0))
 
 
-def flags(c, names, with_rpath=True):
-    """cflags, libs, env and std of a C++ program holding these neurons."""
+def flags(c, names, with_rpath=True, cxx=None, need=None):
+    """cflags, libs, env and std of a C++ program holding these neurons, built by cxx (settings.conf's compiler by
+    default): a -std only when that compiler's own default does not cover what the neurons need (and need, what the
+    program's own code needs besides), or is not the standard ROOT insists on."""
     chosen, notes = resolve(c, names, "cpp")
-    std = std_of(chosen)
+    least, exact = std_of(chosen)
+    least = max(least, need or 0)
+    if exact and least > exact:
+        notes.append("ROOT is built as C++%d and %s need C++%d: built as C++%d, which ROOT's headers may refuse" % (
+            exact, ", ".join(n for n, p in chosen.items() if (p.get("std") or 0) > exact) or "the program", least, least))
+        exact = None
+    cxx = cxx or _compiler(settings())
+    std = std_flags(cxx, least, exact) if cxx else []
     lib = c.get("lib") or lib_folder()
-    cflags = ["-std=c++%d" % std]
+    cflags = list(std)
     defs, incs, other = ["SNN_CONFIGURED=1"], [lib], []
     for n in _order(chosen):
         p = chosen[n]
@@ -2398,18 +2811,28 @@ def flags(c, names, with_rpath=True):
         libs += names_
         ld += p["ldflags"]
     libflags = ["-L" + d for d in _uniq(libdirs)]
-    if with_rpath and _uniq(libdirs) and not WINDOWS:
+    if with_rpath and _uniq(libdirs) and MACOS:
+        libflags += ["-Wl,-rpath," + d for d in _uniq(libdirs)]
+    elif with_rpath and _uniq(libdirs) and not WINDOWS:
         libflags.append("-Wl,--disable-new-dtags,-rpath," + ":".join(_uniq(libdirs)))
     libflags += ["-l" + l for l in _uniq(libs)] + _uniq(ld)
     env = {}
     for p in chosen.values():
         env.update(p["env"])
-    if not WINDOWS and _uniq(libdirs):
+    if WINDOWS and chosen:
+        # Windows finds a program's DLLs on PATH: the installations' bin folders, chosen first.
+        dirs = _uniq([b for p in chosen.values() for b in p["bin"] if os.path.isdir(b)] + _uniq(libdirs))
+        if dirs:
+            env["PATH"] = os.pathsep.join(dirs + [os.environ.get("PATH", "")])
+    elif _uniq(libdirs):
         # A library built with RUNPATH (Rivet's) looks for what it needs in its own path only, not the program's:
-        # what a run needs on LD_LIBRARY_PATH, the installations chosen first.
-        env["LD_LIBRARY_PATH"] = ":".join(_uniq(libdirs + [os.path.join(p["family"], "lib") for p in chosen.values()
-                                                            if os.path.isdir(os.path.join(p["family"], "lib"))]))
-    return {"chosen": chosen, "notes": notes, "std": std, "cflags": cflags, "libs": libflags, "env": env}
+        # what a run needs on the platform's library path, the installations chosen first.
+        env[LIBPATH] = ":".join(_uniq(libdirs + [os.path.join(p["family"], "lib") for p in chosen.values()
+                                                 if os.path.isdir(os.path.join(p["family"], "lib"))]))
+    # std: the standard the program is built in with this compiler (its default, or the -std given), else what is asked
+    built = std_built(cxx, std) if cxx else None
+    return {"chosen": chosen, "notes": notes, "std": built or exact or least, "need": least, "exact": exact,
+            "std_flags": std, "cflags": cflags, "libs": libflags, "env": env}
 
 
 # ===========================================================================
@@ -2541,8 +2964,10 @@ def cmake_text(c, names):
     out = ["# Written by sphere_snn.py for: %s" % " ".join(names),
            "if(NOT TARGET SNN::bridge)",
            "  add_library(SNN::bridge INTERFACE IMPORTED)",
+           # what the neurons need at least (ROOT's own when ROOT is in): CMake adds a -std only when the compiler's
+           # default is older, so a newer compiler keeps its own
            '  set_target_properties(SNN::bridge PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "%s" INTERFACE_COMPILE_FEATURES "cxx_std_%d")'
-           % (_cm(lib), f["std"]),
+           % (_cm(lib), f["exact"] or f["need"]),
            "endif()"]
     for n in _order(chosen):
         p = chosen[n]
@@ -2577,7 +3002,9 @@ def cmake_text(c, names):
             out.append('set(SphereNN_ENV_%s "%s")' % (re.sub(r"\W", "_", k), _cm(v)))
     out += ["if(NOT TARGET SNN::all)", "  add_library(SNN::all INTERFACE IMPORTED)", "endif()",
             'set_property(TARGET SNN::all APPEND PROPERTY INTERFACE_LINK_LIBRARIES %s)' % " ".join("SNN::" + n for n in _order(chosen)),
-            "set(SphereNN_CXX_STANDARD %d)" % f["std"],
+            # the standard a library insists on (ROOT's), else empty: nothing to set, the compiler's own is kept
+            "set(SphereNN_CXX_STANDARD %s)" % (f["exact"] or '""'),
+            "set(SphereNN_CXX_MINIMUM %d)" % f["need"],
             'set(SphereNN_RUNTIME_ENV "%s")' % _cm(";".join("%s=%s" % kv for kv in sorted(f["env"].items())))]
     for note in f["notes"]:
         out.append('message(STATUS "SphereNN: %s")' % note.replace('"', "'"))
@@ -2592,7 +3019,12 @@ CMAKE_CONFIG = r'''# SphereNNConfig.cmake -- the Sphere Neural Network for CMake
 #
 #   find_package(SphereNN REQUIRED COMPONENTS hepmc3 fastjet fjcontrib root geant4 torch)
 #   target_link_libraries(app PRIVATE SNN::all)          # or SNN::fastjet SNN::root ...
-#   set_property(TARGET app PROPERTY CXX_STANDARD ${SphereNN_CXX_STANDARD})
+#   if(SphereNN_CXX_STANDARD)                            # ROOT's, when ROOT is in: its headers insist on it
+#     set_property(TARGET app PROPERTY CXX_STANDARD ${SphereNN_CXX_STANDARD})
+#   endif()
+#
+# The targets carry the standard the neurons need at least (cxx_std_17 ...: ${SphereNN_CXX_MINIMUM}), which CMake gives
+# only a compiler whose own default is older: a newer compiler keeps its own.
 #
 # The installations are chosen together, for the components asked, by the cortex (sphere_snn.py), as snn-config does:
 # the targets of one find_package can share one program. ${SphereNN_RUNTIME_ENV} lists what the program needs set when
@@ -4059,21 +4491,40 @@ def _together_source(chosen):
 
 
 def _compiler(cfg):
+    """This platform's C++ compiler of GCC's flags: settings.conf's when it is this platform's, $CXX, else g++,
+    clang++ or c++ on PATH (MinGW and LLVM on Windows, Apple's clang on MacOS). None when there is none."""
     for key in ("GPP_DIR", "CLANGPP_DIR"):
         v = native(cfg.get(key) or "")
-        if v and os.path.isfile(v) and not v.lower().endswith(".exe"):
+        if v and os.path.isfile(v) and (WINDOWS or not v.lower().endswith(".exe")):
             return v
-    return os.environ.get("CXX") or shutil.which("g++") or shutil.which("c++") or "g++"
+    for cand in (os.environ.get("CXX"), "g++", "clang++", "c++"):
+        p = cand and (cand if os.path.isfile(cand) else shutil.which(cand))
+        if p:
+            return p
+    return None
+
+
+def _local(c, lang):
+    """The neurons this platform holds itself in a language (what another platform holds is not run here)."""
+    return {n for n, info in c.get("neurons", {}).items() for p in info.get("providers", [])
+            if lang in p.get("langs", []) and not p.get("remote")}
+
+
+def can_build(c=None, neurons=()):
+    """True when this platform has a C++ compiler and holds every neuron asked in C++ (any, when none is asked)."""
+    c = c or detect(local=True)
+    held = _local(c, "cpp")
+    return bool(_compiler(settings())) and (all(canonical(n) in held for n in neurons) if neurons else bool(held))
 
 
 def _build(name, source, f, cxx, out_dir, cache, log):
     """Compiles a check program (once for the same source, flags and compiler) and answers its path, or None."""
     import hashlib
     key = hashlib.sha1("\0".join([source, cxx] + f["cflags"] + f["libs"]).encode("utf-8")).hexdigest()[:16]
-    exe = os.path.join(cache, "%s-%s" % (name, key))
+    exe = os.path.join(cache, "%s-%s%s" % (name, key, EXE))
     if os.path.isfile(exe):
         return exe, 0.0, ""
-    src = exe + ".cpp"
+    src = exe[:len(exe) - len(EXE)] + ".cpp"
     with open(src, "w", encoding="utf-8") as fh:
         fh.write(source)
     cmd = [cxx, "-O0", "-ffp-contract=off", src, "-o", exe] + f["cflags"] + f["libs"]
@@ -4145,21 +4596,27 @@ def check(only=None, quick=False, progress=print):
 
     cfg = settings()
     cxx = _compiler(cfg)
+    # What this platform holds decides what it checks -- Windows, Linux, MacOS and WSL alike.
+    has_cpp = bool(cxx) and bool(_local(c, "cpp"))
+    has_tools = bool(_local(c, "tool"))
+    if "cpp" in langs and not has_cpp:
+        add("neuron", "c++", "cpp", None, "no C++ compiler (g++, clang++) or no C++ module on %s: nothing of C++ to run here"
+            % platform_name())
     if langs & {"cpp", "python", "cling", "julia"} and golem95_ensure(progress):
         write(detect())             # Golem95 built for the check: the network is written again, and given it
         c = detect(local=True)
     tool_log = open(os.path.join(_cache_folder(), "check-tools.log"), "w", encoding="utf-8")
-    if "tool" in langs and not WINDOWS:
+    if "tool" in langs and has_tools:
         progress("Generators, as their users run them:")
         _tools_before(c, out_dir, _cache_folder(), add, progress, tool_log, madgraph="madgraph" in langs)
-    if "cpp" in langs and not WINDOWS:
+    if "cpp" in langs and has_cpp:
         progress("C++ (%s), one program at a time:" % cxx)
         log = open(os.path.join(_cache_folder(), "check-cpp.log"), "w", encoding="utf-8")
         env = dict(os.environ, SNN_OUT=out_dir, SPHERE_SNN=os.path.dirname(me), SPHERE_BRIDGE_LIB=c.get("lib") or lib_folder())
         tests = [t for t in CPP_TESTS if not (quick and t[0] in ("torch",))]
         for name, neurons, covers, source in tests:
             try:
-                f = flags(c, neurons)
+                f = flags(c, neurons, cxx=cxx)
             except SnnError as e:
                 for cv in covers:
                     add("synapse" if (">" in cv or "<>" in cv) else "neuron", cv, "cpp", None, "not here: %s" % e)
@@ -4196,7 +4653,7 @@ def check(only=None, quick=False, progress=print):
             together = _default_set(c, "cpp")
             names = [n for n in together if any(l == "cpp" for l in together[n]["langs"]) and n not in ("delphes", "vecgeom", "sphere-nn", "mlink")]
             try:
-                f = flags(c, names)
+                f = flags(c, names, cxx=cxx)
                 source, held = _together_source(f["chosen"])
                 exe, secs, err = _build("together", source, f, cxx, out_dir, cache, log)
                 if exe is None:
@@ -4212,7 +4669,7 @@ def check(only=None, quick=False, progress=print):
             except SnnError as e:
                 add("together", "together", "cpp", False, str(e))
         log.close()
-    if "tool" in langs and not WINDOWS:
+    if "tool" in langs and has_tools:
         _tool_delphes(c, out_dir, add, progress, tool_log)
     if ("python" in langs or "cling" in langs) and c.get("python"):
         progress("Python (%s), one process:" % c["python"])
@@ -4265,15 +4722,15 @@ def check(only=None, quick=False, progress=print):
         if p.returncode != 0 and not got["results"]:
             add("synapse", "sphere-nn <> torch", "python", False, "the graphs' process stopped (%d): %s" % (
                 p.returncode, _last_words(p.stdout.decode("utf-8", "replace"))))
-    if "cpp" in langs and not WINDOWS:
+    if "cpp" in langs and has_cpp:
         log = open(os.path.join(_cache_folder(), "check-cpp.log"), "a", encoding="utf-8")
         _check_graph_cpp(c, out_dir, os.path.join(_cache_folder(), "build"), report, add, cxx, log)
         log.close()
-    if "java" in langs and not WINDOWS:
+    if "java" in langs:
         _check_java(c, out_dir, _cache_folder(), report, add, progress, tool_log)
     tool_log.close()
-    if WINDOWS and ("julia" in langs or "gateway" in langs):
-        _check_windows(c, langs, add, report, progress)
+    if "julia" in langs or "gateway" in langs and c.get("remote"):
+        _check_windows(c, langs if c.get("remote") else langs - {"gateway"}, add, report, progress)
     report["seconds"] = round(time.time() - t0, 1)
     # A check of some languages keeps what the last one found for the others.
     try:
@@ -4447,7 +4904,7 @@ def _check_graph_cpp(c, out_dir, cache, report, add, cxx, log):
         add("synapse", "sphere-nn <> torch", "cpp", None, "no graph (the Python check exports it)")
         return
     try:
-        f = flags(c, ["sphere-nn"])
+        f = flags(c, ["sphere-nn"], cxx=cxx)
     except SnnError as e:
         add("synapse", "sphere-nn <> torch", "cpp", None, "not here: %s" % e)
         return
@@ -5039,25 +5496,26 @@ def _check_graphs(dest):
 
 
 def _check_windows(c, langs, add, report, progress):
-    """From Windows: Julia (its jets held to FastJet's, in WSL, through the gateway) and the gateway itself."""
+    """Julia wherever it is (its jets held to FastJet's, through the gateway when FastJet is on another platform), and
+    the gateway into the other platforms this one reaches."""
     jl = next((p for p in c["neurons"].get("julia", {}).get("providers", [])), None)
     os.environ.setdefault("SPHERE_BRIDGE", bridge_folder())
     os.environ.setdefault("SPHERE_MLINK", os.path.join(bridge_folder(), "mlink"))
     if "gateway" in langs:
-        progress("The gateway, from Windows to the neurons of WSL:")
+        progress("The gateway, from %s to the neurons of the other platforms:" % platform_name())
         t0 = time.time()
         try:
             sys.path.insert(0, lib_folder())
             import sphere_mlink
             link = sphere_mlink.link()
             v = link.eval("ROOT.gROOT.GetVersion()")
-            add("synapse", "mlink > root", "gateway", True, "Windows' Python asked, ROOT %s answered from WSL" % v, t0)
+            add("synapse", "mlink > root", "gateway", True, "%s's Python asked, ROOT %s answered through the gateway" % (platform_name(), v), t0)
             parts = [list(p[:4]) for p in reference_particles()[:-1]]
             import numpy as np
             pts = link.eval("[j.pt() for j in fastjet.sorted_by_pt(fastjet.ClusterSequence([fastjet.PseudoJet(*map(float, r)) for r in x], "
                             "fastjet.JetDefinition(fastjet.antikt_algorithm, 0.4)).inclusive_jets(5.0))]", x=np.asarray(parts))
             report["values"]["gateway.fastjet_pts"] = [float(x) for x in np.asarray(pts).ravel()]
-            add("synapse", "mlink > fastjet", "gateway", True, "FastJet in WSL clustered Windows' particles: %d jets" % len(report["values"]["gateway.fastjet_pts"]))
+            add("synapse", "mlink > fastjet", "gateway", True, "FastJet, through the gateway, clustered %s's particles: %d jets" % (platform_name(), len(report["values"]["gateway.fastjet_pts"])))
         except Exception as e:
             add("synapse", "mlink > root", "gateway", False, "%s: %s" % (type(e).__name__, e), t0)
         t0 = time.time()
@@ -5068,8 +5526,8 @@ def _check_windows(c, langs, add, report, progress):
                 h.Fill(x)
             mean, n = float(h.GetMean()), int(h.GetEntries())
             add("synapse", "mlink > root", "python", abs(mean - 0.375) < 1e-12 and n == 4,
-                "Windows' Python made and filled a TH1D that lives in WSL (a remote module): %d entries, mean %.4f, %.0f ms a call"
-                % (n, mean, 1000 * (time.time() - t0) / 8), t0)
+                "%s's Python made and filled a TH1D that lives in another platform's Python (a remote module): %d entries, mean %.4f, %.0f ms a call"
+                % (platform_name(), n, mean, 1000 * (time.time() - t0) / 8), t0)
         except Exception as e:
             add("synapse", "mlink > root", "python", False, "the remote module: %s: %s" % (type(e).__name__, e), t0)
     if "julia" in langs and jl:
@@ -5855,10 +6313,11 @@ def run_program(path, args=(), plan_only=False, build_only=False):
         code = subprocess.call(cmd, env=dict(os.environ, SPHERE_SNN=network_folder(), ROOT_HIST="0"))
         learn(needs, code == 0, "cling", [root["family"]], (), os.path.basename(path))
         return code
-    f = flags(c, needs)
     cxx = _compiler(settings())
     sources = [path] + [os.path.join(os.path.dirname(path), inc) for inc in
                         re.findall(r'^\s*#\s*include\s*"([^"]+)"', _read(path), re.M) if os.path.isfile(os.path.join(os.path.dirname(path), inc))]
+    own = source_need(sources)
+    f = flags(c, needs, cxx=cxx, need=own)
     key = hashlib.sha1("\0".join([_read(s, 8 << 20) for s in sources] + [cxx] + f["cflags"] + f["libs"]).encode("utf-8")).hexdigest()[:16]
     cache = os.path.join(_cache_folder(), "run")
     os.makedirs(cache, exist_ok=True)
@@ -5880,7 +6339,7 @@ def run_program(path, args=(), plan_only=False, build_only=False):
         try:
             with open(healed, encoding="utf-8") as fh:
                 kept = json.load(fh)
-            f = flags(c, kept["neurons"])
+            f = flags(c, kept["neurons"], cxx=cxx, need=own)
             for why in kept.get("heals", []):
                 say("           healed     %s (the build kept from before)\n" % why)
         except (OSError, ValueError, KeyError, SnnError):
@@ -6665,7 +7124,7 @@ def heal_build(c, path, needs, cxx, exe, say=None, attempts=8):
     env = dict(os.environ, LC_ALL="C", LANG="C")
     kind = None
     for attempt in range(attempts):
-        f = flags(c, _uniq(names))
+        f = flags(c, _uniq(names), cxx=cxx, need=source_need([path]))
         cmd = [cxx, "-O2", path, "-o", exe] + ["-I" + d for d in extra] + [x for h in injected for x in ("-include", h)] + f["cflags"] + f["libs"]
         p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         text = p.stdout.decode("utf-8", "replace")
@@ -6694,7 +7153,7 @@ def heal_build(c, path, needs, cxx, exe, say=None, attempts=8):
 
 
 # ===========================================================================
-# settings.conf [SNN] written: what Sphere found, the user's own lines kept
+# [SNN] lines shown: the network's choices, the user's own lines kept; settings.conf is never written
 # ===========================================================================
 
 SECTION_HEAD = (
@@ -6932,52 +7391,18 @@ def render_section(body, snapshot):
     return lines, mine, user
 
 
-def declare(write_file=True):
-    """settings.conf [SNN] made true: what Sphere found on every side, the user's own lines kept as they are; the file
-    replaced in one move (a whole version or the other on disk), its line endings kept."""
+def declare(write_file=False):
+    """The [SNN] lines that would say the network's choices on every side, the user's own lines of settings.conf kept as
+    they are. Shown only: the network writes nothing into settings.conf."""
     path = settings_path()
     if not path:
         raise SnnError("no settings.conf: this cortex is in no Sphere")
-    with open(path, "rb") as fh:
-        text = fh.read().decode("utf-8")
-    nl = "\r\n" if "\r\n" in text else "\n"
-    lines = text.splitlines()
+    lines = _read(path, 4 << 20).lstrip("\ufeff").splitlines()
     start, end = _section_block(lines)
     body = lines[start + 1:end] if start is not None else []
-    snap_path = os.path.join(network_folder(), "declared.json")
-    try:
-        with open(snap_path, encoding="utf-8") as fh:
-            snapshot = json.load(fh)
-    except (OSError, ValueError):
-        snapshot = {}
-    new_body, mine, user = render_section(body, snapshot)
-    block = ["[SNN]"] + new_body
-    if start is None:
-        out = lines + ([""] if lines and lines[-1].strip() else []) + block
-    else:
-        rest = lines[end:]
-        out = lines[:start] + block + ([""] if rest else []) + rest
-    new_text = nl.join(out) + nl
-    changed = new_text != text
-    if write_file:
-        if changed:
-            part = path + ".snn-%d.part" % os.getpid()
-            with open(part, "w", encoding="utf-8", newline="") as fh:
-                fh.write(new_text)
-            for attempt in range(50):
-                try:
-                    os.replace(part, path)
-                    break
-                except OSError:
-                    if attempt == 49:
-                        os.remove(part)
-                        raise
-                    time.sleep(0.05)
-        keep = {k: snapshot[k] for k in user if k in snapshot}
-        keep.update(mine)
-        _write_text(snap_path, json.dumps(keep, indent=1, sort_keys=True))
-        _SETTINGS.clear()
-    return {"changed": changed, "path": path, "keys": len(mine) + len(user), "yours": sorted(user), "section": block}
+    new_body, mine, user = render_section(body, {})
+    return {"changed": False, "path": path, "keys": len(mine) + len(user), "yours": sorted(user),
+            "section": ["[SNN]"] + new_body}
 
 
 # ===========================================================================
@@ -7019,13 +7444,9 @@ def main(argv):
         if cmd == "status":
             print(describe(detect(local=not WINDOWS)))
             return 0
-        if cmd == "declare":                # settings.conf [SNN] made true, the user's lines kept
-            got = declare(write_file="--dry" not in opts)
-            if "--json" in opts:
-                print(json.dumps(got))
-            else:
-                print("\n".join(got["section"]) if "--dry" in opts else "%s [SNN]: %d keys, %d of them yours%s" % (
-                    got["path"], got["keys"], len(got["yours"]), "" if got["changed"] else " (unchanged)"))
+        if cmd == "declare":                # the network's choices as [SNN] lines, shown: settings.conf is never written
+            got = declare()
+            print(json.dumps(got) if "--json" in opts else "\n".join(got["section"]))
             return 0
         if cmd == "index":                  # the API of every neuron of this side
             idx = api_index(detect(local=True), force="--force" in opts)
@@ -7098,7 +7519,10 @@ def main(argv):
             if "--version" in opts and not words:
                 print("1.0")
                 return 0
-            f = flags(c, words)
+            # The -std given is for the compiler that builds: --cxx=<compiler>, else $CXX, else Sphere's own.
+            given = next((o.split("=", 1)[1] for o in opts if o.startswith("--cxx=")), None) or os.environ.get("CXX")
+            cxx = (given if os.path.isfile(given) else shutil.which(given)) if given else None
+            f = flags(c, words, cxx=cxx)
             out = []
             if "--cflags" in opts or "--cxxflags" in opts:
                 out += f["cflags"]

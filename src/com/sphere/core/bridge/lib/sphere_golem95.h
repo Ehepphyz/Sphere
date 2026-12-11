@@ -59,6 +59,11 @@ SPHERE_GOLEM95_API int sphere_golem95_check_guard(void);
 #ifdef __cplusplus
 }
 
+// The C++ part below needs C++11 (the C part above needs nothing); MSVC says its own standard in _MSVC_LANG.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201103L) || (!defined(_MSVC_LANG) && __cplusplus < 201103L)
+#error "sphere_golem95.h needs C++11 or newer from C++: give this compiler -std=c++11 (or a later standard)"
+#endif
+
 #include <complex>
 #include <stdexcept>
 #include <string>

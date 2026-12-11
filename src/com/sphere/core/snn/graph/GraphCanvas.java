@@ -15,7 +15,9 @@ import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.ToolTipManager;
+import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
+import java.awt.Composite;
 import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Font;
@@ -38,11 +40,15 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -65,6 +71,10 @@ final class GraphCanvas extends JComponent {
 
         /** Asks the network what to put here: a cell, a route, a module, a command, a sentence (from an output, or not). */
         void quickAdd(Point screen, Point2D world, Cell from, String port, String initial);
+
+        /** The diagrams of a Feynman cell opened in the Feynman studio, to be edited and given back. */
+        default void editFeynman(Cell c) {
+        }
     }
 
     /** The cells the doctor marks: "error" or "warning", by id. */
@@ -106,11 +116,52 @@ final class GraphCanvas extends JComponent {
     private final Timer pulse;
     private final List<Tool> tools = new ArrayList<>();
 
-    private record Tool(String icon, String tip, Runnable action) {
+    private record Tool(String icon, String tip, Runnable action, BooleanSupplier on) {
+        Tool(String icon, String tip, Runnable action) {
+            this(icon, tip, action, null);
+        }
+    }
+
+    // ---- What comes next (GraphSense): ghosts of the cells and arrows the network proposes ----------------------------
+    /** Ghosts shown: the network's proposals for the cell selected (or to start an empty graph). */
+    boolean suggest = true;
+    /** The impact of the cell selected: what feeds it (blue) and what depends on it (orange), the rest dimmed. */
+    boolean impact = true;
+    private List<GraphSense.Ghost> ghosts = List.of();
+    private final List<Cell> ghostCells = new ArrayList<>();         // the cell each ghost would add (null: an arrow)
+    private final List<Rectangle2D> ghostBoxes = new ArrayList<>();  // where each ghost is drawn and clicked
+    private int ghostFocus;
+    private int hoverGhost = -1;
+    private Set<Cell> upstream = Set.of();
+    private Set<Cell> downstream = Set.of();
+    /** The cells a change read from the code (:scode) touched, lit until the time given. */
+    private final Map<String, Long> flashUntil = new LinkedHashMap<>();
+    private Timer flashTimer;
+    private static final Color FROM_CODE = new Color(0x7A4BA6);
+    private static final long FLASH = 2800;
+
+    /** Lights the cells a change from the code touched, for a few seconds, fading. */
+    void flash(java.util.Collection<String> ids) {
+        final long until = System.currentTimeMillis() + FLASH;
+        for (String id : ids) {
+            flashUntil.put(id, until);
+        }
+        if (flashTimer == null) {
+            flashTimer = new Timer(40, e -> {
+                flashUntil.values().removeIf(t -> t < System.currentTimeMillis());
+                if (flashUntil.isEmpty()) {
+                    flashTimer.stop();
+                }
+                repaint();
+            });
+        }
+        flashTimer.start();
+        repaint();
     }
 
     GraphCanvas(Listener listener) {
         this.listener = listener;
+        GraphSense.learned = this::sense;      // what the network learned in the background shows at once
         setOpaque(true);
         setFocusable(true);
         ToolTipManager.sharedInstance().registerComponent(this);
@@ -120,11 +171,22 @@ final class GraphCanvas extends JComponent {
         tools.add(new Tool("grid", "Grid", () -> {
             grid = !grid;
             repaint();
-        }));
+        }, () -> grid));
         tools.add(new Tool("labels", "Conditions written on the arrows", () -> {
             labels = !labels;
             repaint();
-        }));
+        }, () -> labels));
+        tools.add(new Tool("ghost", "What comes next: the network proposes the cells and arrows to add (Tab adds the first, a click any)",
+            () -> {
+                suggest = !suggest;
+                sense();
+                listener.say(suggest ? "The network proposes what comes next: select a cell, Tab adds the first ghost"
+                    : "No more proposals (the same button brings them back)", false);
+            }, () -> suggest));
+        tools.add(new Tool("impact", "Impact: what feeds the cell selected (blue) and what depends on it (orange)", () -> {
+            impact = !impact;
+            sense();
+        }, () -> impact));
         pulse = new Timer(60, e -> {
             phase = (phase + 1.5f) % 1000;
             repaint();
@@ -144,6 +206,14 @@ final class GraphCanvas extends JComponent {
             repaint();
         });
         key("HOME", "fit", this::fit);
+        setFocusTraversalKeysEnabled(false);          // Tab is the network's: it takes the ghost proposed
+        key("TAB", "takeGhost", () -> takeGhost(ghostFocus));
+        key("shift TAB", "nextGhost", () -> {
+            if (!ghosts.isEmpty()) {
+                ghostFocus = (ghostFocus + 1) % ghosts.size();
+                repaint();
+            }
+        });
         key("control SPACE", "ask", () -> ask(""));
         addKeyListener(new java.awt.event.KeyAdapter() {
             @Override
@@ -262,6 +332,11 @@ final class GraphCanvas extends JComponent {
         } else {
             final FontMetrics fm = getFontMetrics(CreoLook.ui(12.5f, true));
             w = Math.max(176, Math.min(280, fm.stringWidth(c.title == null ? "" : c.title) + 56));
+        }
+        if (FeynCell.is(c)) {
+            // a cell of Feynman diagrams: its picture above its title
+            w = FeynCell.width(w);
+            h = FeynCell.height(h);
         }
         return new Rectangle2D.Double(c.x, c.y, w, h);
     }
@@ -822,6 +897,272 @@ final class GraphCanvas extends JComponent {
     }
 
     // ------------------------------------------------------------------------------------------------------------------
+    // What comes next: the network's proposals, drawn as ghosts, taken with Tab or a click
+    // ------------------------------------------------------------------------------------------------------------------
+
+    private static final Color IMPACT_DOWN = new Color(0xE08A00);
+
+    /** The proposals and the impact worked out again for the selection (cheap: a few dozen kinds scored). */
+    void sense() {
+        ghosts = List.of();
+        ghostCells.clear();
+        ghostBoxes.clear();
+        hoverGhost = -1;
+        ghostFocus = 0;
+        upstream = Set.of();
+        downstream = Set.of();
+        final Cell sel = selection.size() == 1 && selectedWire == null ? selection.iterator().next() : null;
+        if (sel != null && impact) {
+            upstream = walk(sel, true);
+            downstream = walk(sel, false);
+        }
+        if (suggest && linkFrom == null && catalog != null) {
+            try {
+                if (model.cells.isEmpty()) {
+                    ghosts = GraphSense.starters(model, catalog, language, 3);
+                } else if (sel != null) {
+                    ghosts = GraphSense.suggest(model, catalog, sel, language, 3);
+                }
+            } catch (RuntimeException e) {
+                ghosts = List.of();      // a proposal that cannot be made is not shown
+            }
+            layoutGhosts(sel);
+        }
+        repaint();
+    }
+
+    private Set<Cell> walk(Cell start, boolean up) {
+        final Set<Cell> out = new LinkedHashSet<>();
+        final ArrayDeque<Cell> todo = new ArrayDeque<>(List.of(start));
+        while (!todo.isEmpty()) {
+            final Cell c = todo.pop();
+            for (Wire w : model.wires) {
+                final String next = up ? (c.id.equals(w.toCell()) ? w.fromCell() : null) : (c.id.equals(w.fromCell()) ? w.toCell() : null);
+                final Cell n = next == null ? null : model.cell(next);
+                if (n != null && n != start && out.add(n)) {
+                    todo.push(n);
+                }
+            }
+        }
+        return out;
+    }
+
+    private boolean inChain(Cell c, Cell focus) {
+        return c != null && (c == focus || upstream.contains(c) || downstream.contains(c));
+    }
+
+    /** Where each ghost goes: after the cell to its right, before it to its left, an arrow where it is; never on a cell. */
+    private void layoutGhosts(Cell sel) {
+        final List<Rectangle2D> taken = new ArrayList<>();
+        for (Cell c : model.cells) {
+            taken.add(bounds(c));
+        }
+        int right = 0;
+        int left = 0;
+        for (int i = 0; i < ghosts.size(); i++) {
+            final GraphSense.Ghost x = ghosts.get(i);
+            if (x.existing() != null) {
+                ghostCells.add(null);
+                final Point2D a = port(x.existing(), x.port(), true);
+                final Point2D b = port(x.anchor(), x.anchorPort(), false);
+                final Point2D mid = midpoint(curve(a, b, new Point2D.Double(1, 0)));
+                ghostBoxes.add(new Rectangle2D.Double(mid.getX() - 52, mid.getY() - 10, 104, 20));
+                continue;
+            }
+            final Cell t = make(x.kind(), 0, 0);
+            final Rectangle2D size = bounds(t);
+            double gx;
+            double gy;
+            if (sel == null) {                   // an empty graph: in the middle of the view, side by side
+                final Point2D center = toWorld(getWidth() / 2.0, getHeight() / 2.0);
+                gx = center.getX() - (ghosts.size() * (size.getWidth() + 40)) / 2 + i * (size.getWidth() + 40);
+                gy = center.getY() - size.getHeight() / 2;
+            } else {
+                final Rectangle2D b = bounds(sel);
+                final Point2D at = port(sel, x.anchorPort(), x.after());
+                final int k = x.after() ? right++ : left++;
+                gx = x.after() ? b.getMaxX() + 90 : b.getMinX() - 90 - size.getWidth();
+                final double step = size.getHeight() + 26;
+                gy = at.getY() - size.getHeight() / 2 + (k == 0 ? 0 : k % 2 == 1 ? step * ((k + 1) / 2) : -step * (k / 2));
+            }
+            Rectangle2D box = new Rectangle2D.Double(gx, gy, size.getWidth(), size.getHeight());
+            search:
+            for (int column = 0; column < 4; column++) {
+                final double cx = gx + (x.after() || sel == null ? 1 : -1) * column * (size.getWidth() + 50);
+                for (int k = 0; k < 30; k++) {
+                    final double dy = (k % 2 == 1 ? 1 : -1) * ((k + 1) / 2) * 22.0;
+                    final Rectangle2D tryBox = new Rectangle2D.Double(cx, gy + dy, size.getWidth(), size.getHeight());
+                    if (!overlaps(tryBox, taken)) {
+                        box = tryBox;
+                        break search;
+                    }
+                }
+            }
+            t.x = box.getX();
+            t.y = box.getY();
+            taken.add(box);
+            ghostCells.add(t);
+            ghostBoxes.add(box);
+        }
+    }
+
+    private static boolean overlaps(Rectangle2D box, List<Rectangle2D> taken) {
+        final Rectangle2D grown = new Rectangle2D.Double(box.getX() - 12, box.getY() - 12, box.getWidth() + 24, box.getHeight() + 24);
+        for (Rectangle2D r : taken) {
+            if (r.intersects(grown)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int ghostAt(Point2D w) {
+        if (linkFrom != null) {
+            return -1;
+        }
+        for (int i = ghostBoxes.size() - 1; i >= 0; i--) {
+            if (ghostBoxes.get(i).contains(w)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private String ghostTitle(int i) {
+        final GraphSense.Ghost x = ghosts.get(i);
+        if (x.existing() != null) {
+            return "Arrow " + x.existing().title + " · " + x.port() + " → " + x.anchor().title + " · " + x.anchorPort();
+        }
+        final Kind k = catalog.kind(x.kind());
+        return (k == null ? x.kind() : k.title()) + (x.anchor() == null ? "" : x.after() ? " after " + x.anchor().title
+            : " before " + x.anchor().title);
+    }
+
+    /** A ghost made real: the cell added and wired (or the arrow drawn), one step of the history; the next proposals follow. */
+    void takeGhost(int i) {
+        if (i < 0 || i >= ghosts.size()) {
+            return;
+        }
+        final GraphSense.Ghost x = ghosts.get(i);
+        final String said = ghostTitle(i);
+        if (x.existing() != null) {
+            model.remember();
+            model.wires.add(GraphPlanner.wire(x.existing().id + "." + x.port(), x.anchor().id + "." + x.anchorPort(), x.function()));
+            listener.modelChanged();
+            listener.say("✓ " + said + " (" + Math.round(100 * x.p()) + " % likely)", false);
+            select(x.anchor());
+            return;
+        }
+        final Rectangle2D box = ghostBoxes.get(i);
+        model.remember();
+        final Cell c = make(x.kind(), box.getX(), box.getY());
+        model.cells.add(c);
+        if (x.anchor() != null) {
+            model.wires.add(x.after() ? GraphPlanner.wire(x.anchor().id + "." + x.anchorPort(), c.id + "." + x.port(), x.function())
+                : GraphPlanner.wire(c.id + "." + x.port(), x.anchor().id + "." + x.anchorPort(), x.function()));
+        }
+        final GraphPlanner.Wiring more = planner().wire(model, null, c);     // what one output of the graph alone feeds
+        if (more != null) {
+            model.wires.addAll(more.wires());
+        }
+        select(c);
+        listener.modelChanged();
+        listener.say("✓ " + said + " (" + Math.round(100 * x.p()) + " % likely): " + String.join("; ", x.why()), false);
+    }
+
+    private void paintGhosts(Graphics2D g) {
+        if (linkFrom != null) {
+            return;                              // an arrow being pulled: the ghosts step aside
+        }
+        final Composite plain = g.getComposite();
+        for (int i = 0; i < ghosts.size(); i++) {
+            final GraphSense.Ghost x = ghosts.get(i);
+            final boolean lit = i == ghostFocus || i == hoverGhost;
+            g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, lit ? 0.92f : 0.58f));
+            final Color fc = catalog.functionColor(x.function());
+            final float[] dash = {6, 5};
+            final Cell t = ghostCells.get(i);
+            final Rectangle2D box = ghostBoxes.get(i);
+            // the arrow it would draw
+            final Point2D a;
+            final Point2D b;
+            if (x.existing() != null) {
+                a = port(x.existing(), x.port(), true);
+                b = port(x.anchor(), x.anchorPort(), false);
+            } else if (x.anchor() == null) {
+                a = null;
+                b = null;
+            } else if (x.after()) {
+                a = port(x.anchor(), x.anchorPort(), true);
+                b = port(t, x.port(), false);
+            } else {
+                a = port(t, x.port(), true);
+                b = port(x.anchor(), x.anchorPort(), false);
+            }
+            if (a != null) {
+                final Path2D p = curve(a, b, new Point2D.Double(1, 0));
+                g.setColor(fc);
+                g.setStroke(new BasicStroke(lit ? 2.2f : 1.7f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, dash, phase));
+                g.draw(p);
+                arrowHead(g, b, new Point2D.Double(b.getX() - 10, b.getY()), fc);
+            }
+            final String pct = Math.round(100 * x.p()) + " %";
+            if (t == null) {                     // an arrow alone: a chip in its middle
+                final String label = "+ connect  " + pct;
+                g.setFont(CreoLook.ui(10f, true));
+                final double w = CreoLook.width(g, label) + 14;
+                final RoundRectangle2D chip = new RoundRectangle2D.Double(box.getCenterX() - w / 2, box.getY(), w, box.getHeight(), 10, 10);
+                ghostBoxes.set(i, chip.getBounds2D());
+                g.setColor(CreoLook.chip());
+                g.fill(chip);
+                g.setColor(fc);
+                g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, dash, 0));
+                g.draw(chip);
+                g.setColor(CreoLook.text());
+                CreoLook.drawString(g, label, (float) (chip.getX() + 7), (float) (chip.getCenterY() + 4));
+            } else {                             // a cell: its shape, dashed, half there
+                final String shapeName = shapeOf(t);
+                final Shape s = CreoLook.shape(shapeName, box.getX(), box.getY(), box.getWidth(), box.getHeight());
+                final Color fam = CreoLook.family(familyOf(t));
+                g.setColor(CreoLook.tint(fam, CreoLook.dark ? 0.22f : 0.12f));
+                g.fill(s);
+                g.setColor(lit ? CreoLook.preselected() : fam);
+                g.setStroke(new BasicStroke(lit ? 2.4f : 1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, dash, 0));
+                g.draw(s);
+                g.setFont(CreoLook.ui(12.5f, true));
+                g.setColor(CreoLook.text());
+                final String title = clip(g, t.title, box.getWidth() - 40);
+                CreoLook.drawString(g, title, (float) (box.getCenterX() - CreoLook.width(g, title) / 2), (float) (box.getCenterY() - 3));
+                g.setFont(CreoLook.ui(10f, false));
+                g.setColor(CreoLook.dim());
+                final String sub = x.anchor() == null ? "to start the graph" : x.after() ? "takes " + x.anchorPort() : "gives " + x.anchorPort();
+                g.drawString(sub, (float) (box.getCenterX() - g.getFontMetrics().stringWidth(sub) / 2.0), (float) (box.getCenterY() + 13));
+                chip(g, (i == ghostFocus ? "Tab  ·  " : "") + pct, box.getX() + 8, box.getY() - 2, lit ? CreoLook.preselected() : CreoLook.dim());
+            }
+        }
+        g.setComposite(plain);
+    }
+
+    /** In words, at the bottom of the view: what Tab does now. */
+    private void paintGhostHint(Graphics2D g) {
+        if (ghosts.isEmpty() || linkFrom != null) {
+            return;
+        }
+        final String text = "Tab adds " + ghostTitle(Math.min(ghostFocus, ghosts.size() - 1)) + "   ·   Shift+Tab: the next proposal   ·   "
+            + "a click adds any   ·   hover one: why";
+        g.setFont(CreoLook.ui(11.5f, false));
+        final double w = CreoLook.width(g, text) + 24;
+        final RoundRectangle2D bar = new RoundRectangle2D.Double(12, getHeight() - 36, w, 24, 12, 12);
+        g.setColor(CreoLook.chip());
+        g.fill(bar);
+        g.setColor(CreoLook.line());
+        g.setStroke(new BasicStroke(1f));
+        g.draw(bar);
+        g.setColor(CreoLook.text());
+        CreoLook.drawString(g, text, 24f, getHeight() - 19.5f);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------
     // Painting
     // ------------------------------------------------------------------------------------------------------------------
 
@@ -836,8 +1177,15 @@ final class GraphCanvas extends JComponent {
         if (grid) {
             paintGrid(g);
         }
+        final Cell focus = impact && selection.size() == 1 && selectedWire == null ? selection.iterator().next() : null;
+        final boolean dimming = focus != null && (!upstream.isEmpty() || !downstream.isEmpty());
+        final Composite plain = g.getComposite();
         for (Wire w : model.wires) {
+            if (dimming && !inChain(model.cell(w.fromCell()), focus) | !inChain(model.cell(w.toCell()), focus)) {
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.22f));
+            }
             paintWire(g, w);
+            g.setComposite(plain);
         }
         if (linkFrom != null && linkTo != null) {
             final Point2D a = linkPort != null ? port(linkFrom, linkPort, true) : handle(linkFrom);
@@ -846,8 +1194,23 @@ final class GraphCanvas extends JComponent {
             g.draw(curve(a, linkTo, new Point2D.Double(linkTo.getX() >= a.getX() ? 1 : -1, 0)));
         }
         for (Cell c : model.cells) {
+            if (dimming && c != focus && (upstream.contains(c) || downstream.contains(c))) {
+                final Rectangle2D b = bounds(c);
+                g.setColor(CreoLook.tint(upstream.contains(c) ? CreoLook.preselected() : IMPACT_DOWN, 0.55f));
+                g.setStroke(new BasicStroke((float) Math.max(10, 7 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(CreoLook.shape(shapeOf(c), b.getX(), b.getY(), b.getWidth(), b.getHeight()));
+            }
+            if (dimming && !inChain(c, focus)) {
+                g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.32f));
+            }
             paintCell(g, c);
+            g.setComposite(plain);
         }
+        if (dimming) {
+            final Rectangle2D b = bounds(focus);
+            chip(g, "▲ " + upstream.size() + " before  ·  ▼ " + downstream.size() + " after", b.getX() + 6, b.getMaxY() + 14, CreoLook.preselected());
+        }
+        paintGhosts(g);
         if (rubber != null) {
             g.setColor(CreoLook.tint(CreoLook.preselected(), 0.12f));
             g.fill(rubber);
@@ -858,7 +1221,8 @@ final class GraphCanvas extends JComponent {
         g.setTransform(screen);
         paintProbes(g);
         paintTools(g);
-        if (model.cells.isEmpty()) {
+        paintGhostHint(g);
+        if (model.cells.isEmpty() && ghosts.isEmpty()) {
             g.setFont(CreoLook.ui(15f, false));
             g.setColor(CreoLook.dim());
             final String a = "The graph is empty: the Cells and Modules tabs of the ribbon add ROOT, Geant4, LHAPDF, HepMC3, Pythia8, FastJet...";
@@ -1236,6 +1600,13 @@ final class GraphCanvas extends JComponent {
         final Rectangle2D b = bounds(c);
         final String shapeName = shapeOf(c);
         final Shape s = CreoLook.shape(shapeName, b.getX(), b.getY(), b.getWidth(), b.getHeight());
+        final Long lit = flashUntil.get(c.id);
+        if (lit != null) {            // changed from the code: a glow that fades
+            final float a = (float) Math.max(0, Math.min(1, (lit - System.currentTimeMillis()) / (double) FLASH));
+            g.setColor(CreoLook.tint(FROM_CODE, 0.65f * a));
+            g.setStroke(new BasicStroke((float) Math.max(12, 9 / zoom), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.draw(s);
+        }
         final Color fam = CreoLook.family(familyOf(c));
         final boolean sel = selection.contains(c);
         final boolean hov = c == hover;
@@ -1258,6 +1629,10 @@ final class GraphCanvas extends JComponent {
         g.draw(s);
         g.setStroke(new BasicStroke(1.4f));
         CreoLook.decorate(g, shapeName, b.getX(), b.getY(), b.getWidth(), b.getHeight());
+        final boolean feynman = FeynCell.is(c);
+        if (feynman) {
+            FeynCell.paint(g, c, b);
+        }
         // its words
         final boolean narrow = "diamond".equals(shapeName) || "octagon".equals(shapeName);
         double room = 0;
@@ -1276,7 +1651,7 @@ final class GraphCanvas extends JComponent {
         g.setFont(CreoLook.ui(12.5f, true));
         g.setColor(CreoLook.text());
         final String title = clip(g, c.title == null ? c.id : c.title, b.getWidth() - 2 * inset);
-        final double ty = b.getCenterY() - (narrow ? 2 : 4);
+        final double ty = feynman ? b.getMaxY() - 33 : b.getCenterY() - (narrow ? 2 : 4);
         CreoLook.drawString(g, title, (float) (b.getCenterX() - CreoLook.width(g, title) / 2.0), (float) ty);
         g.setFont(CreoLook.ui(10.5f, false));
         g.setColor(CreoLook.dim());
@@ -1351,6 +1726,9 @@ final class GraphCanvas extends JComponent {
         } else if (c.summary != null && !c.summary.isEmpty()) {
             chip(g, c.summary, b.getX() + 6, b.getY() - 10, CreoLook.good());
         }
+        if (lit != null) {
+            chip(g, "✎ from :scode", b.getMaxX() - 86, b.getMaxY() + 10, FROM_CODE);
+        }
     }
 
     private void chip(Graphics2D g, String text, double x, double y, Color color) {
@@ -1419,6 +1797,11 @@ final class GraphCanvas extends JComponent {
         g.setStroke(new BasicStroke(1f));
         g.draw(bar);
         for (int i = 0; i < n; i++) {
+            final BooleanSupplier on = tools.get(i).on();
+            if (on != null && on.getAsBoolean()) {
+                g.setColor(CreoLook.tint(CreoLook.accent(), 0.16f));
+                g.fill(new RoundRectangle2D.Double(x0 + 30 * i + 1, 11, 28, 26, 7, 7));
+            }
             if (i == hoverTool) {
                 g.setColor(CreoLook.tint(CreoLook.preselected(), 0.22f));
                 g.fill(new RoundRectangle2D.Double(x0 + 30 * i + 1, 11, 28, 26, 7, 7));
@@ -1435,6 +1818,16 @@ final class GraphCanvas extends JComponent {
             return tools.get(t).tip();
         }
         final Point2D w = toWorld(e.getX(), e.getY());
+        final int gi = ghostAt(w);
+        if (gi >= 0) {
+            final GraphSense.Ghost x = ghosts.get(gi);
+            final StringBuilder s = new StringBuilder("<html><b>").append(esc(ghostTitle(gi))).append("</b> &nbsp; <i>")
+                .append(Math.round(100 * x.p())).append(" % likely</i><br>");
+            for (String why : x.why()) {
+                s.append("· ").append(esc(why)).append("<br>");
+            }
+            return s.append("<i>a click adds it").append(gi == ghostFocus ? ", or Tab" : "").append("</i></html>").toString();
+        }
         final Object[] p = portAt(w);
         if (p != null) {
             final Cell c = (Cell) p[0];
@@ -1506,6 +1899,11 @@ final class GraphCanvas extends JComponent {
                 tools.get(t).action().run();
                 return;
             }
+            final int gi = ghostAt(w);
+            if (gi >= 0 && SwingUtilities.isLeftMouseButton(e)) {
+                takeGhost(gi);
+                return;
+            }
             final Cell h = handleAt(w);
             if (h != null) {
                 linkFrom = h;
@@ -1540,7 +1938,12 @@ final class GraphCanvas extends JComponent {
                 moved = false;
                 listener.selectionChanged();
                 if (e.getClickCount() == 2) {
-                    listener.openProperties();
+                    if (FeynCell.is(c)) {
+                        moving = null;              // a cell of diagrams opens in the Feynman studio
+                        listener.editFeynman(c);
+                    } else {
+                        listener.openProperties();
+                    }
                 }
                 repaint();
                 return;
@@ -1682,8 +2085,19 @@ final class GraphCanvas extends JComponent {
             hoverHandle = h != null;
             hover = p != null ? (Cell) p[0] : h != null ? h : cellAt(w);
             hoverWire = hover == null ? wireAt(w) : null;
-            setCursor(Cursor.getPredefinedCursor(p != null || hoverHandle ? Cursor.CROSSHAIR_CURSOR
-                : hover != null ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+            final int was = hoverGhost;
+            hoverGhost = hover == null ? ghostAt(w) : -1;
+            if (hoverGhost >= 0) {
+                ghostFocus = hoverGhost;
+            }
+            final int cursor = p != null || hoverHandle ? Cursor.CROSSHAIR_CURSOR
+                : hover != null || hoverGhost >= 0 ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR;
+            if (getCursor().getType() != cursor) {          // set only when it changes: no flicker
+                setCursor(Cursor.getPredefinedCursor(cursor));
+            }
+            if (was != hoverGhost) {
+                repaint();
+            }
             repaint();
         }
     }
@@ -1703,6 +2117,9 @@ final class GraphCanvas extends JComponent {
                 select(c);
             }
             item(menu, "Properties", listener::openProperties);
+            if (FeynCell.is(c)) {
+                item(menu, "Feynman diagrams... (the studio)", () -> listener.editFeynman(c));
+            }
             item(menu, "Duplicate", this::duplicateSelection);
             item(menu, "Delete", this::deleteSelection);
         } else if (x != null) {

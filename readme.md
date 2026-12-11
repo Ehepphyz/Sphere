@@ -604,6 +604,6 @@ sudo dnf install numactl-devel
 # Arch Linux
 sudo pacman -S liburing numactl
 ```
-## 11. Citing the Software Sphere Uses
+## 10. Citing the Software Sphere Uses
 
 The console's **Citations** menu shows the references each library asks its users to cite, and every family writes them as BibTeX: `:g4 bib`, `:fjco bib`, `:hepmc bib`, `:clhep bib`, `:minuit2 bib` (`:fjet version` and `:lpdf version` point to the same menu). Please cite Geant4, ROOT, FastJet, fjcontrib, HepMC3, CLHEP, Minuit and LHAPDF when results obtained with Sphere rely on them.

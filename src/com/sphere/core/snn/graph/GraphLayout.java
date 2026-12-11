@@ -19,7 +19,7 @@ import java.util.function.Function;
 
 /**
  * Cells placed by their arrows, the way a reader follows them: in columns by how far each is from the sources (the
- * longest way to it), ordered in its column by where its neighbors are (a few sweeps of barycentres, which uncross
+ * longest way to it), ordered in its column by where its neighbors are (a few sweeps of barycenters, which uncross
  * the arrows), then each set at the height of what feeds it, so that a chain reads as a straight line.
  */
 final class GraphLayout {
@@ -103,7 +103,7 @@ final class GraphLayout {
         for (String id : ids) {
             col.get(layer.get(id)).add(id);
         }
-        // order in each column: barycentres of the neighbors, down then up, a few times
+        // order in each column: barycenters of the neighbors, down then up, a few times
         final Map<String, Double> rank = new HashMap<>();
         final Runnable ranks = () -> {
             for (List<String> c : col) {
@@ -173,11 +173,11 @@ final class GraphLayout {
      * The tops of a column's cells, in their order and never closer than the gap, as near as can be (least squares) to
      * the centers they want: blocks of cells that would overlap are merged and set at their mean wish.
      */
-    static double[] settle(double[] wantCentre, double[] h) {
-        final int n = wantCentre.length;
+    static double[] settle(double[] wantCenter, double[] h) {
+        final int n = wantCenter.length;
         final double[] wish = new double[n];
         for (int i = 0; i < n; i++) {
-            wish[i] = wantCentre[i] - h[i] / 2;
+            wish[i] = wantCenter[i] - h[i] / 2;
         }
         final List<int[]> blocks = new ArrayList<>();       // [first, last]
         final List<Double> tops = new ArrayList<>();

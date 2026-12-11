@@ -47,7 +47,7 @@ public class Sphere extends JFrame {
      */
 
     /** Sphere itself (:version). */
-    public static final String VERSION = "v2026.3.0.0";
+    public static final String VERSION = "v2026.3.1";
 
     // ---- FastJet, SISCone and fjcontrib, ported to Java ----------------------------
     /** The FastJet release the Java port follows. */
@@ -439,7 +439,7 @@ public class Sphere extends JFrame {
     }
 
     /**
-     * Writes one layout setting back into [LAYOUT_SIZE].
+     * Writes one layout setting into settings.conf, under [LAYOUT_SIZE].
      *
      * What is adjusted by hand has to survive the next launch, otherwise the
      * adjustment is to be made again every morning.
@@ -448,10 +448,8 @@ public class Sphere extends JFrame {
         try {
             com.sphere.utils.SettingsManager settings = new com.sphere.utils.SettingsManager();
             settings.setProperty("LAYOUT_SIZE", key, value);
-            settings.save();
         } catch (RuntimeException unwritable) {
-            AppLogger.error("Could not write " + key + " to settings.conf: "
-                            + unwritable.getMessage());
+            AppLogger.error("Could not write " + key + " to settings.conf: " + unwritable.getMessage());
         }
     }
 
@@ -1209,9 +1207,10 @@ public class Sphere extends JFrame {
         java.util.Locale.setDefault(java.util.Locale.US);
         javax.swing.JComponent.setDefaultLocale(java.util.Locale.US);
 
-        // settings.conf in order before anything reads it: each key in its group and declared once, the values kept
-        for (String change : com.sphere.utils.SettingsTidy.apply()) {
-            com.sphere.utils.AppLogger.info("settings.conf: " + change + ".");
+        // settings.conf laid out before anything reads it: each key in the group of its data, set once, no comment
+        // but the header. A file that already is, or that would read differently once laid out, is left as it is.
+        if (com.sphere.utils.SettingsManager.tidy()) {
+            com.sphere.utils.AppLogger.info("settings.conf: each key put in the group of its data, and set once.");
         }
 
         String os = System.getProperty("os.name").toLowerCase();

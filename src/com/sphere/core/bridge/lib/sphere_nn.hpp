@@ -1,7 +1,8 @@
 // sphere_nn.hpp
 //
 // A network trained in Sphere (sphere_ml: PyTorch or Keras) run from C++: a ROOT macro, a Geant4 program (a
-// tagger in an analysis, a fast simulation), any C++17 program, with nothing but this header and
+// tagger in an analysis, a fast simulation), any program of C++11 or newer (every standard from C++11 to C++26
+// builds it as it is), with nothing but this header and
 // sphere_spx.hpp -- no LibTorch, no TensorFlow, no ONNX Runtime. The seven networks of sphere_ml's zoo (an
 // MLP, Deep Sets, an Energy Flow Network, ParticleNet, a Particle Transformer, and the Lorentz invariant LorentzNet and
 // PELICAN, which see a jet through its particles' Minkowski products only) are evaluated in double precision with the
@@ -21,18 +22,62 @@
 #ifndef SPHERE_NN_HPP
 #define SPHERE_NN_HPP
 
+// The standard this header needs (MSVC says its own in _MSVC_LANG); Sphere reads the number to give a compiler older
+// than that by default the -std it lacks.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201103L) || (!defined(_MSVC_LANG) && __cplusplus < 201103L)
+#error "sphere_nn.hpp needs C++11 or newer: give this compiler -std=c++11 (or a later standard)"
+#endif
+
 #include "sphere_spx.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <numeric>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
+// std::stable_sort, unless it would warn inside the standard library: clang with a libstdc++ older than GCC 13's, in
+// C++14 or later, where the std::get_temporary_buffer its stable_sort calls is marked deprecated (C++17's deprecation,
+// and C++14's in the libstdc++ before GCC 12). There the same sort is made by merging, which keeps equal elements in
+// their order as stable_sort does: the same order, element for element. -DSPHERE_STABLE_SORT_MERGE=1 (or =0) chooses
+// the one or the other everywhere.
+#ifndef SPHERE_STABLE_SORT_MERGE
+#if defined(__clang__) && defined(__GLIBCXX__) && (!defined(_GLIBCXX_RELEASE) || _GLIBCXX_RELEASE < 13) \
+    && __cplusplus >= 201402L
+#define SPHERE_STABLE_SORT_MERGE 1
+#else
+#define SPHERE_STABLE_SORT_MERGE 0
+#endif
+#endif
+
 namespace sphere {
 namespace nn {
+
+/** std::stable_sort, or the same sort by merging where SPHERE_STABLE_SORT_MERGE says so (see above). */
+template <class It, class Less>
+inline void stable_sort_(It first, It last, Less less) {
+#if SPHERE_STABLE_SORT_MERGE
+    typedef typename std::iterator_traits<It>::value_type T;
+    typedef typename std::vector<T>::difference_type D;
+    std::vector<T> a(first, last);
+    const D n = static_cast<D>(a.size());
+    if (n < 2) return;
+    std::vector<T> b(a);
+    for (D w = 1; w < n; w *= 2) {
+        for (D i = 0; i < n; i += 2 * w) {
+            const D m = std::min(i + w, n), e = std::min(i + 2 * w, n);
+            std::merge(a.begin() + i, a.begin() + m, a.begin() + m, a.begin() + e, b.begin() + i, less);
+        }
+        a.swap(b);
+    }
+    std::copy(a.begin(), a.end(), first);
+#else
+    std::stable_sort(first, last, less);
+#endif
+}
 
 using Vec = std::vector<double>;
 
@@ -273,7 +318,7 @@ private:
                 d[j] = s + (1.0 - m[j]) * BIG + (i == j ? BIG : 0.0);
                 order[j] = j;
             }
-            std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return d[a] < d[b]; });
+            stable_sort_(order.begin(), order.end(), [&](int a, int b) { return d[a] < d[b]; });
             out[i].assign(order.begin(), order.begin() + k);
         }
         return out;

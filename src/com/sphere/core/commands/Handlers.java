@@ -2420,7 +2420,7 @@ public class Handlers {
                     final com.sphere.core.rootbackend.RootPipelineManifest manifest =
                         com.sphere.core.rootbackend.RootPipelineManifest.fromSource(source);
                     com.sphere.core.rootbackend.RootUserCompiler.Build built =
-                        compiler.build(source, manifest == null ? null : manifest.flags());
+                        compiler.build(source, manifest == null ? null : manifest.flags(), manifest == null ? 0 : manifest.need());
                     done.add(built);
                     publish((built.succeeded() ? "[+] " : "[!] ") + source.getFileName()
                             + (built.succeeded()

@@ -34,9 +34,12 @@ public class CommandDefinitions {
         // --- Core Platform Commands ---
         register(":help", "Show help and list available platform commands", Handlers::help);
         register(":version", "Display active Sphere platform version details", Handlers::version);
+        register(":selftest", "Hold Sphere to itself where no library can: the console's tokenizer, the editor's encodings, the reading of settings.conf as a .bashrc, the telemetry file, the workspace JSON, the Geant4 expressions", com.sphere.core.selftest.SelfTest::command);
         register(":quit", "Safely terminate and exit the Sphere session", Handlers::quit);
         register(":edit", "Open a file for editing in the default editor", Handlers::editNfile);
-        register(":scode", "Open SphereCoder, Sphere's code editor, on a file when one is given. Usage: :scode [file]", Handlers::sphereCoder);
+        register(":scode", "Open SphereCoder, Sphere's code editor, on a file when one is given. Usage: :scode [file]  ·  :scode"
+            + " feynman [process | file.feyn] [--cpp|--python|--julia|--root]: Feynman diagrams in a program one with Feynman Studio,"
+            + " both ways (':scode feynman help')", Handlers::sphereCoder);
         register(":echo", "Evaluate and print runtime variables or raw terminal text output", Handlers::echoCommand);
         register(":set", "Assign or update an application runtime context variable", Handlers::setCommand);
         register(":create new", "Create a new file within the active directory", Handlers::createNew);
@@ -239,6 +242,12 @@ public class CommandDefinitions {
         register(":root tree filter", "Apply a selection in the engine (CMD_TTREE_APPLY_FILTER). Usage: :root tree filter <tree_id> <expr>", RootTreeCommands::rootTreeFilter);
         register(":root tree open", "Entry count for a named TTree. Usage: :root tree open <name>", RootTreeCommands::rootGetTree);
         register(":root tree branch", "Print one branch. Usage: :root tree branch <tree> <branch>", RootTreeCommands::rootGetBranch);
+        register(":root coord", "Coordinate store of a TTree (not RNTuple): one event read with one request, in any order, by Sphere's own reader (what it is, and its commands)", RootCoordCommands::overview);
+        register(":root coord build", "Write the projection store (numbers, 8 bytes each per event) and the whole-event store (every branch's bytes) beside a ROOT file. Usage: :root coord build <file> [tree] [--proj|--event] [--fields a,b] [--zip] [--dir <folder>]", RootCoordCommands::build);
+        register(":root coord info", "What a store holds, or the stores of a file's trees and whether they are up to date. Usage: :root coord info <file|store> [tree] [--dir <folder>]", RootCoordCommands::info);
+        register(":root coord get", "One entry from a store, decoded by the tree reader. Usage: :root coord get <file> <entry> [branch ...] [--tree <tree>] [--proj] [--dir <folder>]", RootCoordCommands::get);
+        register(":root coord check", "Compare every value of the stores with the baskets, bit for bit. Usage: :root coord check <file> [tree] [--proj|--event] [--dir <folder>]", RootCoordCommands::check);
+        register(":root coord bench", "Time Sphere's reader against the stores (two passes each, a list also in file order and from the disk): every event, a list in no order, sorted, consecutive, two columns. Usage: :root coord bench <file> [tree] [--events N] [--seed S] [--columns a,b] [--media nvme|ssd|hdd] [--no-disk] [--zip] [--rebuild] [--check] [--dir <folder>] [--json <file>]", RootCoordCommands::bench);
         register(":root chain add", "Add a file to a bound chain. Usage: :root chain add <chain> <file>", RootTreeCommands::rootChainAdd);
         register(":root chain new", "Bind a TChain to a name. Usage: :root chain new <name> <tree>", RootTreeCommands::rootChainNew);
         register(":root chain entries", "Entries in a bound chain. Usage: :root chain entries <chain>", RootTreeCommands::rootChainEntries);
@@ -1200,13 +1209,15 @@ public class CommandDefinitions {
      * domain, listed by :help inside "system" instead of as categories of their
      * own, in this order, each one kept together: among them :project and
      * :plots, the workbench's projects and its Plots tab, :spdf, the PDF
-     * reader and editor, and :jlab, the notebook -- tools of the workbench, not
-     * domains of physics. ":help vault" (or ":help spdf", ":help jlab") still
-     * lists one of them alone, through the start of the command names.
+     * reader and editor, :jlab, the notebook, and :feynman, Feynman Studio on
+     * its own (open, save, save-as, program, run, events...) -- tools of the
+     * workbench, not domains of physics. ":help vault" (or ":help spdf",
+     * ":help feynman") still lists one of them alone, through the start of the
+     * command names.
      */
     private static final List<String> SYSTEM_FAMILIES =
         List.of("vault", "tools", "vars", "log", "snippet", "env", "config", "bridge", "backend", "workspace", "project",
-                "plots", "spdf", "jlab");
+                "plots", "spdf", "jlab", "feynman");
 
     /**
      * Families listed by :help inside another category than system, after that

@@ -34,6 +34,9 @@ programs can be held to each other bin for bin.
     python sphere_snn.py graph compare F                    the runs of every language, held to each other
 """
 
+import ast
+import copy
+import difflib
 import hashlib
 import json
 import math
@@ -537,7 +540,7 @@ struct SphereRandom { // SplitMix64: the same numbers in C++, Python and Julia
       uint64_t z = (state += 0x9E3779B97F4A7C15ULL);
       z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
       z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-      return double((z ^ (z >> 31)) >> 11) * 0x1.0p-53;
+      return double((z ^ (z >> 31)) >> 11) * (1.0 / 9007199254740992.0);   // 2^-53, exact (C++11: no hex float)
    }
 };
 inline double sphere_mass(int pid) {
@@ -1529,9 +1532,24 @@ class Plan:
 # Libraries: each cell's, found (auto), named (manual) or both (mixed)
 # ======================================================================================================================
 
+_CACHE = {}
+
+
+def _cached(key, make, seconds=60.0):
+    """A value made at most once a minute in a cortex kept running (the window's, 'serve'): the network read again from
+    WSL's /mnt took half a second each time, and a program read back writes the program several times."""
+    now = time.time()
+    hit = _CACHE.get(key)
+    if hit is not None and now - hit[0] < seconds:
+        return hit[1]
+    value = make()
+    _CACHE[key] = (now, value)
+    return value
+
+
 def _api():
     try:
-        return snn.api_index(snn.detect(local=True))
+        return _cached("api", lambda: snn.api_index(_cached("detect", lambda: snn.detect(local=True))))
     except Exception:
         return {}
 
@@ -2417,16 +2435,20 @@ class Writer:
         banner = {"cpp": "// ", "python": "# ", "julia": "# "}[lang]
         top = (banner + "The Sphere Neural Network graph \"%s\", written in %s by Sphere from %s.\n" % (
             self.g["name"], {"cpp": "C++", "python": "Python", "julia": "Julia"}[lang], os.path.basename(self.g["_path"])) +
-               banner + "Its cells and arrows are the program: change the graph, and it is written again.\n")
+               banner + "Its cells and arrows are the program: change the graph, and it is written again.\n" +
+               banner + "Opened from the graph window in SphereCoder (:scode), it is one with the graph: a value, a condition or\n" +
+               banner + "a code cell's code changed here changes the graph, and the graph changed rewrites it.\n")
         head = top + head
         offset = head.count("\n")
         text = head + "\n".join(body.lines) + "\n"
         return {"language": lang, "text": text, "map": body.ranges(offset), "libraries": libs, "neurons": neurons,
-                "hub": sorted(self.hub), "island": self.island_source() if self.island else None, "warnings": self.warnings}
+                "hub": sorted(self.hub), "island": self.island_source() if self.island else None, "warnings": self.warnings,
+                # the cell each line of the program comes from (None: the graph's own lines, its head), line by line
+                "owners": [None] * offset + list(body.owners)}
 
     def provenance(self, neurons):
         try:
-            c = snn.detect(local=True)
+            c = _cached("detect", lambda: snn.detect(local=True))
             versions = {n: (c["neurons"].get(n, {}).get("providers") or [{}])[0].get("version", "?") for n in neurons}
         except Exception:
             versions = {}
@@ -2474,6 +2496,465 @@ def generate(g, lang, island_path=None):
 
 
 # ======================================================================================================================
+# Taken back: the program as a hand changed it, read into the graph
+# ======================================================================================================================
+#
+# The program is written from the graph; a hand may change it (in SphereCoder, :scode). What changed is read back into
+# the graph -- a parameter, a condition, an expression, the code of a code cell, the events and the seed -- and every
+# change is proved before it is kept: the graph changed so is written again, and must give the very lines the hand
+# wrote. How a change is found, whatever the cell: the program is written once more with a sentinel in place of each
+# value that could have changed (918273001.0 for a number, 'Snnq001q' for a text...); the lines it gives, the sentinels
+# made holes, are a pattern the hand's lines must fit, and each hole then holds the value written there. What fits no
+# pattern -- a library cell's own code rewritten, the head of the program -- is said, line by line, and left alone.
+
+_S_NUM, _S_INT, _S_EXP = 918273000, 918274000, 918275000
+_STRING = {"python": r"""(?:'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")""", "cpp": r'"(?:[^"\\\n]|\\.)*"', "julia": r'"(?:[^"\\\n]|\\.)*"'}
+_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?|SPHERE_NAN|NaN|nan"
+_SENTINEL = re.compile(r"'Snnq(\d{3})q'|\"Snnq(\d{3})q\"|Snnb(\d{3})b|918273(\d{3})\.0|918274(\d{3})|918275(\d{3})(?:\.0)?")
+_NUM_IN_CODE = re.compile(r"(?<![\w.])(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?(?![\w.])")
+
+
+_VOLATILE = re.compile(r"\b[0-9a-f]{40}\b|\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d")
+
+
+def _squeezed(lines):
+    """The lines that are not blank, each with its spaces squeezed, and where each was. What changes at every writing
+    (the graph's SHA-1 and the time in the provenance) is masked: no hand wrote it."""
+    flat, where = [], []
+    for i, line in enumerate(lines):
+        n = _VOLATILE.sub("#", " ".join(line.split()))
+        if n:
+            flat.append(n)
+            where.append(i)
+    return flat, where
+
+
+def _program(g, lang):
+    """The program of a graph: its lines squeezed, the cell each comes from, and its writer."""
+    w = Writer(Plan(g), lang)
+    gen = w.write()
+    lines = gen["text"].split("\n")
+    owners = list(gen.get("owners") or []) + [None] * len(lines)
+    flat, where = _squeezed(lines)
+    return flat, [owners[i] for i in where], w
+
+
+def _loose(line, lang):
+    """A line as it means: its numbers written one way (300 and 300.0 alike), Python's texts in one kind of quote."""
+    out, k = [], 0
+    for m in re.finditer(_STRING[lang], line):
+        out.append(_NUM_IN_CODE.sub(lambda x: repr(float(x.group(0))), line[k:m.start()]))
+        text = m.group(0)
+        if lang == "python":
+            try:
+                text = repr(ast.literal_eval(text))
+            except (ValueError, SyntaxError):
+                pass
+        out.append(text)
+        k = m.end()
+    out.append(_NUM_IN_CODE.sub(lambda x: repr(float(x.group(0))), line[k:]))
+    return "".join(out)
+
+
+def _same(a, b, lang):
+    return len(a) == len(b) and all(x == y or _loose(x, lang) == _loose(y, lang) for x, y in zip(a, b))
+
+
+def _with_sentinels(g, cells, lang, graph_too, choose=None):
+    """A copy of the graph in which every value a hand may change in these cells is a sentinel, and what each one is."""
+    s = copy.deepcopy(g)
+    holes, n = {}, [0]
+
+    def key():
+        n[0] += 1
+        return n[0]
+    for c in s["cells"]:
+        if c["id"] not in cells:
+            continue
+        k = _kind_of(c)
+        params = c.setdefault("params", {})
+        for pd in k.get("params", []):
+            name, t = pd["name"], pd["type"]
+            if choose and (c["id"], name) in choose:
+                params[name] = choose[(c["id"], name)]
+            elif t in ("number", "integer", "text", "lines", "expression"):
+                h = key()
+                params[name] = {"number": _S_NUM + h + 0.0, "integer": _S_INT + h, "expression": str(_S_EXP + h)}.get(t, "Snnq%03dq" % h)
+                holes[h] = ("param", c["id"], name, t)
+        if k.get("custom"):
+            code = c.setdefault("code", {}).setdefault(lang, {})
+            for sec in ("global", "setup", "event", "end"):
+                if (code.get(sec) or "").strip():
+                    h = key()
+                    code[sec] = "Snnb%03db" % h
+                    holes[h] = ("body", c["id"], sec, None)
+    for i, w in enumerate(s.get("wires", [])):
+        if _split(w.get("from", ""))[0] in cells and w.get("function") in ("if", "elif"):
+            h = key()
+            w["condition"] = str(_S_EXP + h)
+            holes[h] = ("condition", i, None, None)
+    if graph_too:
+        for name in ("events", "seed"):
+            h = key()
+            s[name] = _S_INT + h
+            holes[h] = ("graph", name, None, None)
+    return s, holes
+
+
+def _pattern(flat, lang):
+    """The sentinels' program as a regular expression whose groups are its holes, and what each group is."""
+    text = "\n".join(flat)
+    parts, groups, k = [], [], 0
+    for m in _SENTINEL.finditer(text):
+        before = text[k:m.start()]
+        s1, s2, b, num, i, e = m.groups()
+        g = "g%d" % len(groups)
+        if b:
+            # a code cell's body: the hand's lines in place of the sentinel's, none or many, each with its newline
+            if before.endswith("\n"):
+                before = before[:-1]
+            parts.append(re.escape(before))
+            parts.append("(?P<%s>(?:\n[^\n]*)*?)" % g)
+            groups.append((g, "body", int(b)))
+        else:
+            parts.append(re.escape(before))
+            kind, h = ("text", int(s1 or s2)) if (s1 or s2) else ("number", int(num)) if num else ("integer", int(i)) if i else ("expression", int(e))
+            rx = {"text": _STRING[lang], "number": _NUMBER, "integer": r"[-+]?\d+", "expression": r"[^\n]+"}[kind]
+            parts.append("(?P<%s>%s)" % (g, rx))
+            groups.append((g, kind, h))
+        k = m.end()
+    parts.append(re.escape(text[k:]))
+    return re.compile("".join(parts)), groups
+
+
+def _decode(kind, raw, lang):
+    if kind == "number":
+        return float("nan") if raw in ("SPHERE_NAN", "NaN", "nan") else float(raw)
+    if kind == "integer":
+        return int(raw)
+    if lang == "python":
+        return ast.literal_eval(raw)
+    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), raw[1:-1])
+
+
+def _unwrite(code, lang, inputs):
+    """An expression as the program writes it, said again in the expressions' own words: the variables of the inputs
+    named a, b, c, d, the functions and constants by their own names, the outer parentheses taken off."""
+    i = LANG_INDEX[lang]
+    text = code.strip()
+    for name, written in sorted(inputs.items(), key=lambda kv: -len(kv[1])):
+        text = re.sub(r"(?<![\w.])" + re.escape(written) + r"(?!\w)", name, text)
+    for written, name in sorted(((v[i], k) for k, v in FUNCTIONS_OF.items()), key=lambda kv: -len(kv[0])):
+        if written != name:
+            text = re.sub(r"(?<![\w.:])" + re.escape(written) + r"(?=\s*\()", name, text)
+    for name, written in (("pi", CONSTANTS["pi"][i]), ("nan", CONSTANTS["nan"][i]), ("true", CONSTANTS["true"][i]),
+                          ("false", CONSTANTS["false"][i])):
+        if written != name:
+            text = re.sub(r"(?<![\w.])" + re.escape(written) + r"(?!\w)", name, text)
+    while text.startswith("(") and text.endswith(")"):
+        depth, whole = 0, True
+        for j, ch in enumerate(text):
+            depth += ch == "("
+            depth -= ch == ")"
+            if depth == 0 and j < len(text) - 1:
+                whole = False
+                break
+        if not whole:
+            break
+        text = text[1:-1].strip()
+    return text
+
+
+def _inputs_of(writer, cid):
+    """The input names of a cell and how the program writes each."""
+    cell = writer.plan.cells[cid]
+    return {p["name"]: writer.input_expr(cid, p["name"], p["type"]) for p in ports(cell, "inputs")}
+
+
+def _chunks(owners, cid):
+    """The runs of lines a cell writes, in order: [start, end) of each."""
+    out, start = [], None
+    for i, o in enumerate(owners + [None]):
+        if o == cid and start is None:
+            start = i
+        elif o != cid and start is not None:
+            out.append((start, i))
+            start = None
+    return out
+
+
+def absorb(g, lang, text):
+    """What a hand changed in the graph's program, read back into the graph: see above. Answers the graph as it is now,
+    the changes, what was not taken (with its lines) and whether the graph gives the hand's program exactly."""
+    raw_lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    user, uwhere = _squeezed(raw_lines)
+    base, bown, bwriter = _program(g, lang)
+    if _same(base, user, lang):
+        return {"same": True, "exact": True, "changes": [], "untaken": [], "follows": [], "rewrite": False, "graph": _public(g),
+                "owners": _owners_of(raw_lines, uwhere, bown)}
+    sm = difflib.SequenceMatcher(a=base, b=user, autojunk=False)
+    touched, head = set(), False
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            continue
+        own = {bown[i] for i in range(i1, i2) if bown[i]}
+        if not own:     # lines put in between: the cell they are put in, or the head
+            own = {bown[i] for i in (i1 - 1, i1) if 0 <= i < len(bown) and bown[i]}
+        if own:
+            touched |= own
+        else:
+            head = True
+    new = copy.deepcopy(g)
+    taken = {}           # hole -> value, from the whole program at once, else cell by cell
+
+    def fill(groups, m, holes, kept):
+        for name, kind, h in groups:
+            what = holes.get(h)
+            if what is None:
+                continue
+            raw = m.group(name)
+            if kind == "body":
+                first = raw.count("\n")
+                span = m.start(name)
+                k0 = m.string.count("\n", 0, span)
+                rows = [raw_lines[uwhere[j]] for j in range(k0 + 1, k0 + 1 + first)]
+                value = _dedent(rows)
+            elif kind == "expression":
+                value = raw.strip()
+            else:
+                try:
+                    value = _decode(kind, raw, lang)
+                except (ValueError, SyntaxError):
+                    continue
+            seen = kept.setdefault(h, [])
+            if value not in seen:
+                seen.append(value)                # one value written in several places, two ways: resolved below
+    # 1. the whole program at once: a value one cell gives another (a PDF set in Pythia) is seen everywhere it is written
+    tried, picked = [], {}      # picked: the choices and switches the hand changed, found by trying each
+    for choose in [None] + _alternatives(g, touched):
+        sg, holes = _with_sentinels(g, touched, lang, True, choose)
+        try:
+            flat, own, _ = _program(sg, lang)
+        except GraphError:
+            continue
+        rx, groups = _pattern(flat, lang)
+        m = rx.fullmatch("\n".join(user))
+        if m:
+            fill(groups, m, holes, taken)
+            picked.update(choose or {})
+            tried = [(holes, taken)]
+            break
+    if not tried:
+        # 2. cell by cell: each changed run of lines matched alone, so one change the graph cannot hold keeps no other out
+        amap = {}
+        for tag, i1, i2, j1, j2 in sm.get_opcodes():
+            if tag == "equal":
+                for d in range(i2 - i1):
+                    amap[i1 + d] = j1 + d
+        for cid in sorted(touched):
+            for choose in [None] + _alternatives(g, {cid}):
+                sg, holes = _with_sentinels(g, {cid}, lang, True, choose)
+                try:
+                    flat, own, _ = _program(sg, lang)
+                except GraphError:
+                    continue
+                runs_b, runs_s = _chunks(bown, cid), _chunks(own, cid)
+                if len(runs_b) != len(runs_s):
+                    continue
+                kept, ok = {}, True
+                for (b0, b1), (s0, s1) in zip(runs_b, runs_s):
+                    before = max([amap[i] for i in range(0, b0) if i in amap] or [-1])
+                    after = min([amap[i] for i in range(b1, len(base)) if i in amap] or [len(user)])
+                    rx, groups = _pattern(flat[s0:s1], lang)
+                    m = rx.fullmatch("\n".join(user[before + 1:after]))
+                    if not m:
+                        ok = False
+                        break
+                    # the group offsets count lines from the run's first: the body reader needs the program's
+                    fill(groups, _Shifted(m, before + 1, user), holes, kept)
+                if ok:
+                    for h, v in kept.items():
+                        taken[(cid, h)] = (holes[h], v)
+                    picked.update(choose or {})
+                    break
+        holes_of = {k: v[0] for k, v in taken.items()}
+        values = {k: v[1] for k, v in taken.items()}
+    else:
+        holes_of = tried[0][0]
+        values = taken
+    changes = _apply(new, holes_of, values, g, lang, bwriter)
+    for (cid, pname), v in picked.items():
+        was = param(_cell(g, cid), pname)
+        _cell(new, cid).setdefault("params", {})[pname] = v
+        if v != was:
+            changes.append({"cell": cid, "what": pname, "from": was, "to": v})
+    # 3. proved: the graph changed so is written again, and its lines are compared with the hand's
+    try:
+        final, fown, _ = _program(new, lang)
+    except GraphError as e:
+        return {"same": False, "exact": False, "changes": [], "graph": _public(g),
+                "untaken": [{"lines": [], "cell": e.cell, "why": "the graph changed so cannot be written: %s" % e}]}
+    exact = _same(final, user, lang)
+    untaken, follows = [], []
+    kept_lines = set()          # the hand's lines it did not touch (the same as in the program it was given)
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == "equal":
+            kept_lines.update(range(j1, j2))
+    if not exact:
+        sm2 = difflib.SequenceMatcher(a=[_loose(x, lang) for x in final], b=[_loose(x, lang) for x in user], autojunk=False)
+        for tag, i1, i2, j1, j2 in sm2.get_opcodes():
+            if tag == "equal":
+                continue
+            own = sorted({fown[i] for i in range(i1, i2) if fown[i]} or {fown[i] for i in (i1 - 1, i1) if 0 <= i < len(fown) and fown[i]})
+            lines = [uwhere[j] + 1 for j in range(j1, j2)] or ([uwhere[j1 - 1] + 1] if j1 > 0 else [1])
+            if j2 > j1 and all(j in kept_lines for j in range(j1, j2)):
+                follows.extend(lines)       # untouched by the hand: written again from the graph, its new value there too
+                continue
+            if own:
+                k = _kind_of(_cell(new, own[0]))
+                why = ("its own code, which the network writes for every %s cell: make it a code cell to change it by hand"
+                       % k["title"]) if not k.get("custom") else "a change the code cell cannot hold here"
+            else:
+                why = "the head of the program (its includes, imports and helpers), written from the cells"
+            untaken.append({"lines": lines, "cell": own[0] if own else None, "why": why})
+    # exact: the graph gives the hand's program; rewrite: it gives it but for lines the hand did not touch, which follow
+    return {"same": False, "exact": exact, "changes": changes, "untaken": untaken, "follows": follows,
+            "rewrite": not exact and not untaken, "graph": _public(new),
+            "owners": _owners_of(raw_lines, uwhere, fown) if exact else None}
+
+
+def _owners_of(raw_lines, where, owners):
+    """The cell each of the hand's lines comes from, when its program is the graph's line for line (blank lines none)."""
+    out = [None] * len(raw_lines)
+    for k, j in enumerate(where):
+        if k < len(owners):
+            out[j] = owners[k]
+    return out
+
+
+class _Shifted:
+    """A match over a run of lines, answering as if over the whole program (its line numbers moved by the run's start)."""
+
+    def __init__(self, m, first, user):
+        self.m, self.first = m, first
+        self.string = "\n" * first + m.string
+
+    def group(self, name):
+        return self.m.group(name)
+
+    def start(self, name):
+        return self.m.start(name) + self.first
+
+
+def _dedent(rows):
+    """A body's lines with the indentation they share taken off (Python's own kept inside)."""
+    rows = [r.rstrip() for r in rows]
+    pad = min([len(r) - len(r.lstrip()) for r in rows if r.strip()] or [0])
+    return "\n".join(r[pad:] for r in rows).strip("\n")
+
+
+def _alternatives(g, cells):
+    """The other values of the choices and switches of these cells, one at a time: what a hand may have picked."""
+    out = []
+    for c in g["cells"]:
+        if c["id"] not in cells:
+            continue
+        for pd in _kind_of(c).get("params", []):
+            cur = param(c, pd["name"])
+            if pd["type"] == "choice":
+                for v in (pd.get("choices") or {}):
+                    if v != cur:
+                        out.append({(c["id"], pd["name"]): v})
+            elif pd["type"] == "bool":
+                out.append({(c["id"], pd["name"]): not bool(cur)})
+    return out
+
+
+def _cell(g, cid):
+    return next(c for c in g["cells"] if c["id"] == cid)
+
+
+def _public(g):
+    return {k: v for k, v in g.items() if not k.startswith("_")}
+
+
+def _apply(new, holes, values, old, lang, writer):
+    """The values the hand wrote put into the graph; the changes, in words a person reads."""
+    changes = []
+    for h, value in values.items():
+        what = holes[h]
+        # a value written in several places: the hand changed one of them, the one that differs from the graph's
+        value = next((v for v in value if not _alike(v, _current(old, what), lang)), value[0])
+        kind = what[0]
+        if kind == "param":
+            _, cid, name, t = what
+            cell = _cell(new, cid)
+            was = param(_cell(old, cid), name)
+            if t == "expression":
+                value = _unwrite(value, lang, _inputs_of(writer, cid))
+                try:
+                    Expression(value, [p["name"] for p in ports(cell, "inputs")])
+                except GraphError:
+                    continue
+            if t == "integer":
+                value = int(value)
+            if not _alike(value, was, lang, t == "expression"):
+                cell.setdefault("params", {})[name] = value
+                changes.append({"cell": cid, "what": name, "from": was, "to": value})
+        elif kind == "body":
+            _, cid, sec, _ = what
+            cell = _cell(new, cid)
+            was = (((_cell(old, cid).get("code") or {}).get(lang) or {}).get(sec) or "")
+            if value.strip() != was.strip():
+                cell.setdefault("code", {}).setdefault(lang, {})[sec] = value
+                changes.append({"cell": cid, "what": "%s code" % sec, "from": was, "to": value})
+        elif kind == "condition":
+            i = what[1]
+            w = new["wires"][i]
+            src = _split(w["from"])[0]
+            value = _unwrite(value, lang, _inputs_of(writer, src))
+            try:
+                Expression(value, [p["name"] for p in ports(_cell(new, src), "inputs")])
+            except GraphError:
+                continue
+            was = old["wires"][i].get("condition", "")
+            if not _alike(value, was, lang, True):
+                w["condition"] = value
+                changes.append({"wire": "%s>%s" % (w["from"], w["to"]), "what": "condition", "from": was, "to": value})
+        elif kind == "graph":
+            name = what[1]
+            was = old.get(name)
+            if int(value) != int(was if was is not None else 0):
+                new[name] = int(value)
+                changes.append({"graph": True, "what": name, "from": was, "to": int(value)})
+    return changes
+
+
+def _alike(a, b, lang, expression=False):
+    """Two values that mean the same: 0.4 and 0.40, 'a > 150' and '(a > 150.0)'."""
+    if a == b:
+        return True
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)) and not isinstance(a, bool) and not isinstance(b, bool):
+        return float(a) == float(b) or (math.isnan(float(a)) and math.isnan(float(b)))
+    if expression and isinstance(a, str) and isinstance(b, str):
+        def canon(x):
+            x = _NUM_IN_CODE.sub(lambda m: repr(float(m.group(0))), " ".join(x.split()))
+            while x.startswith("(") and x.endswith(")") and _unwrite(x, lang, {}) != x:
+                x = _unwrite(x, lang, {})
+            return x.replace(" ", "")
+        return canon(a) == canon(b)
+    return False
+
+
+def _current(g, what):
+    if what[0] == "param":
+        return param(_cell(g, what[1]), what[2])
+    if what[0] == "graph":
+        return g.get(what[1])
+    return None
+
+
+# ======================================================================================================================
 # Running: built, run where its modules are, errors brought back to their cells
 # ======================================================================================================================
 
@@ -2485,17 +2966,19 @@ def run_folder(g, lang):
 
 
 def build_island(island, folder):
-    """The cells' C++ library, built once for its source and flags."""
+    """The cells' C++ library, built once for its source and flags. Its standard is the compiler's own, unless that is
+    older than what its neurons and the headers it includes need (or than ROOT's, which ROOT insists on): f["cflags"]
+    then carries the -std."""
     c = snn.detect(local=True)
-    f = snn.flags(c, island["neurons"])
     cxx = snn._compiler(snn.settings())
     src = os.path.join(folder, "island.cpp")
     snn._write_text(src, island["text"])
+    f = snn.flags(c, island["neurons"], cxx=cxx, need=snn.source_need([src]))
     key = hashlib.sha1((island["text"] + cxx + " ".join(f["cflags"] + f["libs"])).encode("utf-8")).hexdigest()[:12]
     lib = os.path.join(folder, "island_%s.so" % key)
     if os.path.isfile(lib):
         return lib, ""
-    cmd = [cxx, "-std=c++17", "-O2", "-shared", "-fPIC", src, "-o", lib + ".part"] + f["cflags"] + f["libs"]
+    cmd = [cxx, "-O2", "-shared", "-fPIC", src, "-o", lib + ".part"] + f["cflags"] + f["libs"]
     p = subprocess.run(cmd, capture_output=True, text=True)
     if p.returncode != 0:
         raise GraphError("the C++ library of %s did not build:\n%s" % (", ".join(island["cells"]), (p.stderr or p.stdout)[-4000:]),
@@ -2571,9 +3054,9 @@ def run(g, lang, events=None, say=print):
         src = Writer(plan, lang).write()["island"]
         if src:
             island_neurons = src["neurons"]
-            if snn.WINDOWS:
-                island_path = _island_in_wsl(g, lang)
-            else:
+            if snn.WINDOWS and not snn.can_build(neurons=island_neurons):
+                island_path = _island_in_wsl(g, lang)     # this Windows cannot build it: a Linux it reaches does
+            else:                                         # built where the program runs, on any platform that can
                 say("graph %s: the C++ library of %s, built..." % (g["name"], ", ".join(src["cells"])))
                 island_path, _ = build_island(src, folder)
     hub_dir = (snn.wsl_path(folder) if snn.WINDOWS else folder) if lang == "julia" else None
@@ -2632,7 +3115,7 @@ def _island_in_wsl(g, lang):
                     if got.get("island"):
                         return got["island"]
             raise GraphError("the C++ library of the graph did not build in WSL %s:\n%s" % (r["distro"], (p.stdout + p.stderr)[-3000:]))
-    raise GraphError("the graph needs a C++ library of Geant4, and no WSL distribution holds Geant4")
+    raise GraphError("the graph needs a C++ library of Geant4: no platform this machine reaches (Windows, Linux, MacOS or WSL) has Geant4 and a C++ compiler")
 
 
 # ======================================================================================================================
@@ -2895,6 +3378,73 @@ def _emit(obj):
     sys.stdout.flush()
 
 
+def _graph_of(req):
+    """The graph a request carries (what the window holds, saved or not), else the one at its path."""
+    g = req.get("graph")
+    if g is None:
+        return load(req["path"])
+    if g.get("format") != FORMAT:
+        raise GraphError("not a Sphere graph (format %r)" % (g.get("format"),))
+    path = req.get("path") or "graph.snng"
+    g.setdefault("name", os.path.splitext(os.path.basename(path))[0])
+    g.setdefault("events", 100)
+    g.setdefault("seed", 12345)
+    g.setdefault("cells", [])
+    g.setdefault("wires", [])
+    g["_path"] = os.path.abspath(snn.native(path))
+    return g
+
+
+def serve():
+    """The cortex kept running for the graph window: a request a line on stdin (JSON: id, cmd generate|absorb|ping,
+    lang, path, the graph, the hand's text), its answer a line on stdout (MARK, then JSON with the same id). A Python
+    started for each request took seconds in WSL; kept running, a program is written or read back in a few hundredths.
+    What a request prints by the way goes to stderr: an answer line is never broken."""
+    try:
+        sys.stdin.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8")
+    except (AttributeError, ValueError):
+        pass
+    out = sys.stdout
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except ValueError:
+            continue
+        sys.stdout = sys.stderr          # whatever a request prints, away from the answers
+        try:
+            cmd = req.get("cmd")
+            if cmd == "ping":
+                got = {"pong": True}
+            elif cmd == "catalog":
+                got = catalog()
+            else:
+                g = _graph_of(req)
+                lang = req.get("lang", "cpp")
+                if lang not in LANGUAGES:
+                    raise GraphError("no language %r: cpp, python or julia" % lang)
+                if cmd == "generate":
+                    got = generate(g, lang)
+                elif cmd == "absorb":
+                    got = absorb(g, lang, req.get("text") or "")
+                    got["graph_text"] = json.dumps(got["graph"], indent=1)
+                else:
+                    got = {"error": "no request %r (generate, absorb, ping)" % (cmd,)}
+        except GraphError as e:
+            got = {"error": str(e), "cell": e.cell, "wire": e.wire}
+        except Exception as e:           # one bad request ends nothing: the window asks again
+            got = {"error": "%s: %s" % (type(e).__name__, e)}
+        finally:
+            sys.stdout = out
+        got["id"] = req.get("id")
+        out.write(MARK + json.dumps(got, default=str) + "\n")
+        out.flush()
+    return 0
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
@@ -2917,6 +3467,8 @@ def main(argv):
         if cmd == "catalog":
             _emit(catalog())
             return 0
+        if cmd == "serve":
+            return serve()
         if cmd == "example":
             g = example(words[0] if words else "jets")
             if len(words) > 1:
@@ -2948,6 +3500,14 @@ def main(argv):
                 snn._write_text(snn.native(opts["out"]), gen["text"])
             _emit(gen)
             return 0
+        if cmd == "absorb":
+            if len(words) < 2:
+                raise GraphError("graph absorb <file.snng> <program> --lang cpp|python|julia")
+            with open(snn.native(words[1]), encoding="utf-8") as fh:
+                got = absorb(g, lang, fh.read())
+            got["graph_text"] = json.dumps(got["graph"], indent=1)      # what Sphere loads as it is
+            _emit(got)
+            return 0
         if cmd == "island":
             gen = Writer(Plan(g), lang).write()
             if not gen["island"]:
@@ -2963,7 +3523,7 @@ def main(argv):
         if cmd == "compare":
             _emit(compare(g))
             return 0
-        sys.stderr.write("graph: no command %r (catalog, example, check, generate, island, run, compare)\n" % cmd)
+        sys.stderr.write("graph: no command %r (catalog, example, check, generate, absorb, island, run, compare)\n" % cmd)
         return 2
     except GraphError as e:
         _emit({"error": str(e), "cell": e.cell, "wire": e.wire})

@@ -23,7 +23,30 @@ esac
 [ $# -ge 1 ] || { echo "usage: $0 <ROOT source tree> | --root" >&2; exit 2; }
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-CXX="g++ -O2 -ffp-contract=off -std=c++17"
+# sphere_std <compiler> <__cplusplus needed>: the -std a program needing that standard is built with. Nothing
+# when the compiler's own default covers it (a newer compiler is never taken back to an older standard); else
+# the oldest -std it takes that does, in the dialect it uses by default (gnu++17 for GCC's and Clang's own).
+sphere_std() {
+  _sv=$("$1" -dM -E -x c++ /dev/null 2>/dev/null) || return 0
+  _sn=$(printf '%s\n' "$_sv" | sed -n 's/^#define __cplusplus \([0-9]*\).*/\1/p')
+  _sy=$(( $2 / 100 ))
+  while [ $(( (_sy - 2011) % 3 )) -ne 0 ]; do _sy=$(( _sy + 1 )); done
+  if [ "$_sy" -le 2011 ]; then _smin=201103; else _smin=$(( (_sy - 3) * 100 + 7 )); fi
+  [ "${_sn:-0}" -ge "$_smin" ] && return 0
+  case "$_sv" in *__STRICT_ANSI__*) _sd="c gnu" ;; *) _sd="gnu c" ;; esac
+  for _sl in "2011 11 0x" "2014 14 1y" "2017 17 1z" "2020 20 2a" "2023 23 2b" "2026 26 2c" "2029 29 2d"; do
+    [ "${_sl%% *}" -lt "$_sy" ] && continue
+    for _sp in $_sd; do
+      for _ss in ${_sl#* }; do
+        if "$1" "-std=$_sp++$_ss" -E -x c++ /dev/null >/dev/null 2>&1; then echo "-std=$_sp++$_ss"; return 0; fi
+      done
+    done
+  done
+  return 0
+}
+# TMinuit.cxx of ROOT's master needs C++17: g++'s own standard when it covers that, else the oldest -std that
+# does. With --root, root-config's -std comes after and wins: ROOT's headers insist on the standard of its build.
+CXX="g++ -O2 -ffp-contract=off $(sphere_std g++ 201703)"
 if [ "$1" = --root ]; then
   for p in tmprobe tmscript; do
     $CXX $(root-config --cflags) "$HERE/$p.cxx" "$HERE/tmzero.cxx" -o "$WORK/$p" $(root-config --libs) -lMinuit

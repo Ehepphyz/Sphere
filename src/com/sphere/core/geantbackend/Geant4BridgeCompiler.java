@@ -1,5 +1,7 @@
 package com.sphere.core.geantbackend;
 
+import com.sphere.core.bridge.Toolchain;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -160,7 +162,18 @@ public final class Geant4BridgeCompiler {
           cmake --build "$b" --parallel "$jobs"
         else
           echo "$ g++ with the flags of $config"
-          g++ -std=c++17 -O2 -I"$src/inc" $(sh "$config" --cflags) "$src/src/main.cpp" "$src/src/g4b_shm.cpp" \
+          # The engine needs C++17, and geant4-config's -std says the standard Geant4 was built in: the higher of the
+          # two is a minimum, which g++'s own default keeps when it covers it (sphere_std gives the -std otherwise).
+          need=201703; g4cflags=""
+          for f in $(sh "$config" --cflags); do
+            case "$f" in
+              -std=*)
+                case "${f#-std=*++}" in 20|2a) v=202002 ;; 23|2b) v=202302 ;; 26|2c) v=202400 ;; *) v=0 ;; esac
+                if [ "$v" -gt "$need" ]; then need=$v; fi ;;
+              *) g4cflags="$g4cflags $f" ;;
+            esac
+          done
+          g++ $(sphere_std g++ "$need") -O2 -I"$src/inc" $g4cflags "$src/src/main.cpp" "$src/src/g4b_shm.cpp" \
             "$src/src/g4b_common.cpp" "$src/src/g4b_geant4.cpp" -o "$b/geant4-bridge" $(sh "$config" --libs) -lpthread
         fi
         cp "$b/geant4-bridge" "$out"
@@ -205,7 +218,7 @@ public final class Geant4BridgeCompiler {
             Integer.toHexString((lsrc + "|" + w.prefix()).hashCode())));
         int code;
         try {
-            code = runScript(cmd, WSL_BUILD, dir, log);
+            code = runScript(cmd, Toolchain.SHELL_STD + WSL_BUILD, dir, log);
         } catch (IOException e) {
             log.accept(e.getMessage());
             code = -1;
@@ -329,8 +342,13 @@ public final class Geant4BridgeCompiler {
             log.accept("No C++ compiler: set GPP_DIR in settings.conf");
             return false;
         }
-        final List<String> cmd = new ArrayList<>(List.of(gpp, "-std=c++17", "-O2", "-I" + src.resolve("inc")));
-        cmd.addAll(List.of(cflags.trim().split("\\s+")));
+        // The engine needs C++17, and geant4-config's -std says the standard Geant4 was built in: the higher of the two
+        // is a minimum, which the compiler's own default keeps when it covers it (a newer one is never taken back).
+        final Toolchain.Split g4flags = Toolchain.splitStd(List.of(cflags.trim().split("\\s+")));
+        final List<String> cmd = new ArrayList<>(List.of(gpp));
+        cmd.addAll(Toolchain.flagsFor(gpp, Toolchain.max(Toolchain.CXX17, g4flags.standard())));
+        cmd.addAll(List.of("-O2", "-I" + src.resolve("inc")));
+        cmd.addAll(g4flags.rest());
         for (String f : List.of("main.cpp", "g4b_shm.cpp", "g4b_common.cpp", "g4b_geant4.cpp")) {
             cmd.add(src.resolve("src").resolve(f).toString());
         }
@@ -352,7 +370,10 @@ public final class Geant4BridgeCompiler {
                 return new Result(null, false, "no C++ compiler (GPP_DIR)", null);
             }
             final Path bin = dir.resolve(WINDOWS ? "geant4-bridge-test.exe" : "geant4-bridge-test");
-            final List<String> cmd = new ArrayList<>(List.of(gpp, "-std=c++17", "-O2", "-I" + src.resolve("inc")));
+            // The engine needs C++17: the compiler's own standard when it covers that, else the oldest -std that does.
+            final List<String> cmd = new ArrayList<>(List.of(gpp));
+            cmd.addAll(Toolchain.flagsFor(gpp, Toolchain.CXX17));
+            cmd.addAll(List.of("-O2", "-I" + src.resolve("inc")));
             for (String f : List.of("main.cpp", "g4b_shm.cpp", "g4b_common.cpp", "g4b_nogeant4.cpp")) {
                 cmd.add(src.resolve("src").resolve(f).toString());
             }

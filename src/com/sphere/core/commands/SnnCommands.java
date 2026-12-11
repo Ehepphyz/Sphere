@@ -13,10 +13,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * The Sphere Neural Network: the {@code :snn} commands. Every module of the machine is a neuron, the ways data goes
- * between them are synapses; the cortex (sphere_snn.py) finds them on both sides of WSL, chooses installations that
+ * between them are synapses; the cortex (sphere_snn.py) finds them on every platform (Windows, Linux, MacOS), chooses installations that
  * can share a program, writes how C++, Python, Julia and ROOT reach each one, and runs every neuron and synapse for real.
  */
 final class SnnCommands {
@@ -25,25 +26,166 @@ final class SnnCommands {
     }
 
     static void register() {
-        CommandDefinitions.register(":snn", "The Sphere Neural Network drawn: a window after PTC Creo's where cells (their shape is their function) joined by colored arrows (yellow if / else if / else, orange for each, green then, red on error) make a graph of ROOT, Geant4, LHAPDF, Pythia8, HepMC3, FastJet and your own code (drawn, or built from a sentence in English or French), written as a C++, Python or Julia program, run where its modules are and held across the three languages. Usage: :snn [graph.snng]   (':snn help' for the rest of the network)", SnnCommands::graph);
+        CommandDefinitions.register(":snn", "The Sphere Neural Network drawn: a window after PTC Creo's where cells (their shape is their function) joined by colored arrows (yellow if / else if / else, orange for each, green then, red on error) make a graph of ROOT, Geant4, LHAPDF, Pythia8, HepMC3, FastJet and your own code (drawn, or built from a sentence in English), written as a C++, Python or Julia program, run where its modules are and held across the three languages. Usage: :snn [graph.snng]   (':snn help' for the rest of the network)", SnnCommands::graph);
         CommandDefinitions.register(":snn graph", "Open the graph window on a graph. Usage: :snn graph [file.snng | name in the graphs folder]", SnnCommands::graph);
         CommandDefinitions.register(":snn help", "The Sphere Neural Network: every module (ROOT, Geant4, FastJet, fjcontrib, HepMC3, LHAPDF, Pythia8, Rivet, PyTorch, TensorFlow, JAX, pyhf...) a neuron wired to every other, reached from C++, Python and Julia. What it is and how to use it", SnnCommands::overview);
-        CommandDefinitions.register(":snn status", "The neurons of the machine, side by side of WSL: version, installation, the languages that reach each", SnnCommands::status);
-        CommandDefinitions.register(":snn detect", "Find the neurons again (both sides of WSL), write every way in inside Sphere (snn-config, CMake, pkg-config, snn_load.C, what its terminals read) and settings.conf [SNN]", SnnCommands::detect);
+        CommandDefinitions.register(":snn status", "The neurons of the machine, platform by platform (Windows, Linux, MacOS): version, installation, the languages that reach each", SnnCommands::status);
+        CommandDefinitions.register(":snn detect", "Find the neurons again (on every platform: Windows, Linux, MacOS), write every way in inside Sphere (snn-config, CMake, pkg-config, snn_load.C, what its terminals read); the network writes nothing into settings.conf", SnnCommands::detect);
         CommandDefinitions.register(":snn check", "Run every neuron and synapse for real, in C++, Cling, Python, Julia and through the gateway, numbers held across languages. Usage: :snn check [--quick] [--only cpp,python,cling,julia,gateway]", SnnCommands::check);
         CommandDefinitions.register(":snn matrix", "The last check: each neuron in each language, each synapse, what shares one program", SnnCommands::matrix);
         CommandDefinitions.register(":snn env", "The environment a program holding some neurons is given (all of them by default). Usage: :snn env [bash|cmd|powershell] [neurons]", SnnCommands::env);
         CommandDefinitions.register(":snn config", "The C++ flags of a program holding neurons together, the installations chosen and why. Usage: :snn config <neurons>", SnnCommands::config);
         CommandDefinitions.register(":snn route", "The synapses carrying data from one neuron to another. Usage: :snn route <from> <to>", SnnCommands::route);
         CommandDefinitions.register(":snn code", "A program to start from, using several neurons at once. Usage: :snn code <cpp|cmake|python|julia|root> [file]", SnnCommands::code);
-        CommandDefinitions.register(":snn run", "Run a program with the neurons it uses, read from its source: C++ built with them (a failed build read, fixed and built again), a ROOT macro given them, Python and Julia run where they are, on either side of WSL. Usage: :snn run [--why] <file> [arguments]", SnnCommands::run);
-        CommandDefinitions.register(":snn declare", "Write settings.conf [SNN] again from what Sphere found: every module, the installation it is taken from and the others found; your own lines are kept as they are", SnnCommands::declare);
-        CommandDefinitions.register(":snn index", "Read the API of every neuron (headers, classes, namespaces, Python modules) on both sides of WSL: what heals builds and what the neural model learns from", SnnCommands::index);
+        CommandDefinitions.register(":snn run", "Run a program with the neurons it uses, read from its source: C++ built with them (a failed build read, fixed and built again), a ROOT macro given them, Python and Julia run on the platform (Windows, Linux or MacOS) that holds what they use. Usage: :snn run [--why] <file> [arguments]", SnnCommands::run);
+        CommandDefinitions.register(":snn declare", "Show the network's choices as [SNN] lines (every module, the installation it is taken from and the others found), to copy into settings.conf if you want to pin one: Sphere writes nothing there", SnnCommands::declare);
+        CommandDefinitions.register(":snn index", "Read the API of every neuron (headers, classes, namespaces, Python modules) on every platform: what heals builds and what the neural model learns from", SnnCommands::index);
         CommandDefinitions.register(":snn train", "Train the network's neural model on every API indexed (an identifier's spelling in, its module out), exported as a graph Sphere runs itself", SnnCommands::train);
         CommandDefinitions.register(":snn learn", "Fine-tune the neural model on your own programs (your classes deriving from a module's, the fixes the healer made) with Sphere's own trainer", SnnCommands::learn);
         CommandDefinitions.register(":snn predict", "What the neural model reads in identifiers or in a file: the module each one belongs to. Usage: :snn predict <file|identifiers>", SnnCommands::predict);
         CommandDefinitions.register(":snn suggest", "What a program holds and will likely want next: the modules it names, those the model reads in it, the neighbors they fired with before, and the code joining them. Usage: :snn suggest <file>", SnnCommands::suggest);
+        CommandDefinitions.register(":snn doctor", "The network's doctor, every platform read the same way (Windows, Linux, MacOS, WSL): platforms out of step with settings.conf, languages reached nowhere, a module in other versions elsewhere, what the last check found broken, builds stopped half-way; each with the command that fixes it. Usage: :snn doctor [--fix]", SnnCommands::doctor);
+        CommandDefinitions.register(":snn where", "Where a program using these modules runs, language by language: the platform holding the most of them, what each other one holds, what none does. Usage: :snn where <modules>   e.g. :snn where root fastjet torch", SnnCommands::where);
+        CommandDefinitions.register(":snn versions", "A module platform by platform: version, languages, installation, and whether the platforms agree. Usage: :snn versions [module]", SnnCommands::versions);
         CommandDefinitions.register(":snn memory", "What the network learned from what it ran: its strongest synapses, the fixes it remembers", SnnCommands::memory);
+        SnnBrainCommands.register();
+        SnnFeynmanCommands.register();
+    }
+
+    private static final List<String> SUBCOMMANDS = java.util.stream.Stream.concat(Stream.of("graph", "help", "status", "detect",
+        "check", "matrix", "env", "config", "route", "code", "run", "declare", "index", "train", "learn", "predict", "suggest", "memory",
+        "doctor", "where", "versions", "feynman"), SnnBrainCommands.NAMES.stream()).toList();
+
+    private static void doctor(String input, CommandExecutionContext ctx) {
+        final boolean fix = args(input, ":snn doctor").contains("--fix");
+        MlCommands.background("snn-doctor", () -> {
+            final List<com.sphere.core.snn.SnnInsight.Finding> found = com.sphere.core.snn.SnnInsight.diagnose();
+            final long bad = found.stream().filter(f -> !"info".equals(f.severity())).count();
+            AppLogger.result("The network's doctor, on " + String.join(", ", Snn.startable().stream().map(Snn::platform).distinct().toList())
+                + ": " + (bad == 0 ? "nothing wrong" : bad + " thing" + (bad > 1 ? "s" : "") + " to set right"));
+            for (com.sphere.core.snn.SnnInsight.Finding f : found) {
+                final String mark = switch (f.severity()) {
+                    case "error" -> "  ■ ";
+                    case "warn" -> "  ▲ ";
+                    default -> "  ● ";
+                };
+                line(mark + (f.platform().isEmpty() ? "" : f.platform() + ": ") + f.text() + (f.fix() == null ? "" : "   →  " + f.fix()));
+            }
+            if (!fix) {
+                if (found.stream().anyMatch(f -> ":snn doctor --fix".equals(f.fix()) || ":snn detect".equals(f.fix()))) {
+                    line("  ':snn doctor --fix' reads the platforms out of step again and builds what stopped half-way.");
+                }
+                return;
+            }
+            try {
+                if (found.stream().anyMatch(f -> ":snn detect".equals(f.fix()))) {
+                    AppLogger.info("Reading the network again...");
+                    Snn.refresh(true, SnnCommands::line);
+                }
+                for (String side : com.sphere.core.snn.SnnInsight.golem95ToBuild()) {
+                    AppLogger.info("Golem95 built on " + Snn.platform(side) + " (a few minutes the first time)...");
+                    Snn.cortex(List.of("golem95", "ensure"), Snn.distroOf(side), 3600, SnnCommands::line);
+                }
+                AppLogger.success("Done: ':snn doctor' says what is left.");
+            } catch (IOException e) {
+                AppLogger.error("snn doctor: " + e.getMessage());
+            }
+        });
+    }
+
+    private static void where(String input, CommandExecutionContext ctx) {
+        final String rest = args(input, ":snn where").trim();
+        if (rest.isEmpty()) {
+            Handlers.usage(":snn where <modules>   e.g. :snn where root fastjet torch   (or a file: :snn where analysis.py)");
+            return;
+        }
+        List<String> modules = List.of(rest.split("[\\s,]+"));
+        String only = null;
+        final java.io.File f = Handlers.resolve(rest);
+        if (modules.size() == 1 && f.isFile()) {      // a program: the modules its source names
+            try {
+                final String text = Files.readString(f.toPath());
+                final java.util.Set<String> named = new java.util.TreeSet<>();
+                final java.util.Set<String> known = new java.util.HashSet<>();
+                for (Snn.Neuron n : Snn.everyNeuron()) {
+                    known.add(n.id());
+                }
+                final java.util.regex.Matcher m = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*").matcher(text);
+                while (m.find()) {
+                    final String id = Snn.neuronId(m.group());
+                    if (known.contains(id)) {
+                        named.add(id);
+                    }
+                }
+                modules = new ArrayList<>(named);
+                final String n = f.getName().toLowerCase(Locale.ROOT);
+                only = n.endsWith(".py") ? "python" : n.endsWith(".jl") ? "julia" : n.endsWith(".java") ? "java" : "cpp";
+                AppLogger.result(f.getName() + " names " + (modules.isEmpty() ? "no module of the network" : String.join(", ", modules)) + ":");
+            } catch (IOException e) {
+                AppLogger.error("snn where: " + e.getMessage());
+                return;
+            }
+        } else {
+            // words that are no module of the network (a question's "is", "does"...) are set aside, and said
+            final java.util.Set<String> known = new java.util.HashSet<>();
+            for (Snn.Neuron n : Snn.everyNeuron()) {
+                known.add(n.id());
+            }
+            final List<String> ignored = modules.stream().filter(m -> !known.contains(Snn.neuronId(m))).toList();
+            if (!ignored.isEmpty() && ignored.size() < modules.size()) {
+                modules = modules.stream().filter(m -> known.contains(Snn.neuronId(m))).toList();
+                AppLogger.info("Not modules of the network, set aside: " + String.join(", ", ignored));
+            }
+            AppLogger.result("Where a program using " + String.join(", ", modules) + " runs:");
+        }
+        for (String lang : List.of("cpp", "python", "julia", "java")) {
+            if (only != null && !only.equals(lang)) {
+                continue;
+            }
+            final Snn.Placement p = Snn.place(lang, modules, Snn.side());
+            final StringBuilder s = new StringBuilder(String.format(Locale.ROOT, "  %-7s → %-24s", com.sphere.core.snn.SnnInsight.languageTitle(lang),
+                p.scores().isEmpty() ? "no platform runs it" : p.summary()));
+            final List<String> others = new ArrayList<>();
+            p.scores().forEach((side, score) -> {
+                if (!side.equals(p.side())) {
+                    others.add(Snn.platform(side) + " " + score + "/" + p.wanted());
+                }
+            });
+            if (!others.isEmpty()) {
+                s.append("  (").append(String.join(", ", others)).append(")");
+            }
+            if (!p.missing().isEmpty()) {
+                s.append("  held nowhere: ").append(String.join(", ", p.missing()));
+            } else if (p.held().size() < p.wanted()) {
+                final List<String> elsewhere = new ArrayList<>(modules.stream().map(Snn::neuronId).filter(m -> p.held().stream().noneMatch(m::equals)
+                    && !List.of("sphere", "").contains(m)).toList());
+                if (!elsewhere.isEmpty()) {
+                    s.append("  through the gateway: ").append(String.join(", ", elsewhere));
+                }
+            }
+            line(s.toString());
+        }
+    }
+
+    private static void versions(String input, CommandExecutionContext ctx) {
+        final String q = args(input, ":snn versions").trim();
+        final Map<String, List<Snn.Neuron>> found = com.sphere.core.snn.SnnInsight.versions(q);
+        if (found.isEmpty()) {
+            final List<String> ids = new ArrayList<>(new java.util.TreeSet<>(Snn.everyNeuron().stream().map(Snn.Neuron::id).toList()));
+            final String meant = com.sphere.core.snn.SnnInsight.closest(q, ids);
+            AppLogger.warn("No module '" + q + "' on any platform" + (meant == null ? "." : ": did you mean " + meant + "? (':snn versions " + meant + "')"));
+            return;
+        }
+        AppLogger.result(q.isEmpty() ? "Every module, platform by platform:" : "'" + q + "', platform by platform:");
+        for (Map.Entry<String, List<Snn.Neuron>> e : found.entrySet()) {
+            final java.util.Set<String> v = new java.util.TreeSet<>();
+            e.getValue().forEach(n -> v.add(n.version()));
+            line(String.format(Locale.ROOT, "  %-18s %s", e.getKey(), v.size() > 1 ? "▲ " + v.size() + " versions" : "same everywhere"));
+            for (Snn.Neuron n : e.getValue()) {
+                line(String.format(Locale.ROOT, "      %-8s %-24s %-24s %s", Snn.platform(n.side()), cut(n.version(), 24), n.languages(),
+                    q.isEmpty() ? "" : n.where()));
+            }
+        }
     }
 
     private static void declare(String input, CommandExecutionContext ctx) {
@@ -59,10 +201,10 @@ final class SnnCommands {
     private static void index(String input, CommandExecutionContext ctx) {
         MlCommands.background("snn-index", () -> {
             try {
-                for (String d : Snn.distros()) {
-                    Snn.cortex(List.of("index", "--force"), d, 1800, SnnCommands::line);
+                for (String side : Snn.startable()) {
+                    AppLogger.info("Indexing " + Snn.platform(side) + "...");
+                    Snn.cortex(List.of("index", "--force"), Snn.distroOf(side), 1800, SnnCommands::line);
                 }
-                Snn.cortex(List.of("index", "--force"), null, 900, SnnCommands::line);
             } catch (IOException e) {
                 AppLogger.error("snn index: " + e.getMessage());
             }
@@ -73,7 +215,7 @@ final class SnnCommands {
         MlCommands.background("snn-train", () -> {
             try {
                 AppLogger.info("Training the network's neural model on every API indexed (a few minutes)...");
-                final int status = Snn.cortex(List.of("train"), cppSide(), 3600, SnnCommands::line);
+                final int status = Snn.cortex(List.of("train"), Snn.place("python", List.of("torch"), Snn.side()).distro(), 3600, SnnCommands::line);
                 if (status == 0) {
                     AppLogger.success("Trained: ':snn predict <file>' reads code with it, Java's NeuralGraph running it.");
                 }
@@ -138,12 +280,13 @@ final class SnnCommands {
         }
         final java.io.File f = Handlers.resolve(rest);
         final String name = f.getName().toLowerCase(Locale.ROOT);
-        final boolean here = name.endsWith(".py") || name.endsWith(".jl");
+        final String lang = name.endsWith(".py") ? "python" : name.endsWith(".jl") ? "julia" : "cpp";
         MlCommands.background("snn-suggest", () -> {
             try {
-                AppLogger.result("What " + f.getName() + " holds and will likely want next:");
-                Snn.cortex(List.of("suggest", here || cppSide() == null ? f.getAbsolutePath() : com.sphere.core.ml.MlLink.wslPath(f.toPath())),
-                    here ? null : cppSide(), 300, SnnCommands::line);
+                final String distro = Snn.place(lang, List.of(), Snn.side()).distro();
+                AppLogger.result("What " + f.getName() + " holds and will likely want next (read on " + Snn.platformOf(distro) + "):");
+                Snn.cortex(List.of("suggest", distro == null ? f.getAbsolutePath() : com.sphere.core.ml.MlLink.wslPath(f.toPath())),
+                    distro, 300, SnnCommands::line);
             } catch (IOException e) {
                 AppLogger.error("snn suggest: " + e.getMessage());
             }
@@ -153,12 +296,10 @@ final class SnnCommands {
     private static void memory(String input, CommandExecutionContext ctx) {
         MlCommands.background("snn-memory", () -> {
             try {
-                for (String d : Snn.distros()) {
-                    AppLogger.result("Learned in WSL " + d + ":");
-                    Snn.cortex(List.of("memory"), d, 120, SnnCommands::line);
+                for (String side : Snn.startable()) {
+                    AppLogger.result("Learned on " + Snn.platform(side) + ":");
+                    Snn.cortex(List.of("memory"), Snn.distroOf(side), 120, SnnCommands::line);
                 }
-                AppLogger.result("Learned on " + Snn.side() + ":");
-                Snn.cortex(List.of("memory"), null, 120, SnnCommands::line);
             } catch (IOException e) {
                 AppLogger.error("snn memory: " + e.getMessage());
             }
@@ -193,13 +334,12 @@ final class SnnCommands {
     }
 
     private static void line(String s) {
-        AppLogger.raw(s);
+        AppLogger.raw(Snn.plain(s));     // Windows, Linux or MacOS: never a distribution's name
     }
 
-    /** The side the C++ neurons are on: WSL's first distribution from Windows, this one elsewhere. */
-    private static String cppSide() {
-        final List<String> d = Snn.distros();
-        return d.isEmpty() ? null : d.get(0);
+    /** The distribution to start for C++ among the neurons asked (null: this machine), chosen from what each holds. */
+    private static String cppSide(List<String> neurons) {
+        return Snn.place("cpp", neurons, Snn.side()).distro();
     }
 
     /**
@@ -229,10 +369,30 @@ final class SnnCommands {
             if (file == null) {
                 if (named) {
                     AppLogger.warn("No graph '" + rest + "' (neither a file nor one of " + graphs + ")");
-                } else {
-                    AppLogger.warn("':snn " + rest + "' is not a command of the network.");
-                    overview(input, ctx);
+                    return;
                 }
+                // What was most likely meant: a synonym, a prefix, a slip of the fingers -- run when sure, else said.
+                // A sentence ("how do I get from pythia8 to pyhf?", "what breaks without fastjet") is a question to the network.
+                final String[] words = rest.split("\\s+", 2);
+                final boolean sentence = rest.contains("?") || rest.split("\\s+").length >= 3 && !rest.contains(" --");
+                final String meant = sentence && words[0].length() > 3 && !SUBCOMMANDS.contains(words[0].toLowerCase(Locale.ROOT))
+                    ? null : com.sphere.core.snn.SnnInsight.closest(words[0], SUBCOMMANDS);
+                if (meant == null) {                    // not a command, mistyped or not: what the network makes of it
+                    final String question = rest;
+                    MlCommands.background("snn-ask", () -> SnnBrainCommands.understandAndRun(question, ctx));
+                    return;
+                }
+                if (meant != null) {
+                    final String again = ":snn " + meant + (words.length > 1 ? " " + words[1] : "");
+                    AppLogger.info("':snn " + words[0] + "' read as '" + again + "'");
+                    final CommandDefinitions.CommandInfo info = CommandDefinitions.find(again);
+                    if (info != null && info.handler != null) {
+                        info.handler.accept(again, ctx);
+                        return;
+                    }
+                }
+                AppLogger.warn("':snn " + rest + "' is not a command of the network.");
+                overview(input, ctx);
                 return;
             }
         }
@@ -258,9 +418,10 @@ final class SnnCommands {
         line("  From ROOT      .x $SPHERE_SNN/<side>/snn_load.C(\"fastjet fjcontrib geant4\")");
         line("  From Python    import sphere_snn as snn; ROOT, fj, torch = snn.use(\"root\", \"fastjet\", \"torch\"); g = snn.cpp(\"geant4\")");
         line("  From Julia     include(joinpath(ENV[\"SPHERE_BRIDGE_LIB\"], \"SphereSNN.jl\")); SphereSNN.jets(px, py, pz, E; R = 0.4)");
-        line("  Anywhere       the gateway: code naming a neuron its Python lacks goes to the Python that has it, either side of WSL");
-        line("  Configured     in settings.conf [SNN] alone: one key a module, the installation it is taken from (a path, a tree's");
-        line("                 name, a version, $ROOT to follow ROOT); empty switches it off. Nothing is installed on the machine:");
+        line("  Anywhere       the gateway: code naming a neuron its Python lacks goes to the Python that has it, on Windows, Linux or MacOS");
+        line("  Configured     by the network itself; an [SNN] line you write in settings.conf overrides a choice: one key a");
+        line("                 module, the installation it is taken from (a path, a tree's name, a version, $ROOT to follow ROOT);");
+        line("                 empty switches it off. The network writes nothing there. Nothing is installed on the machine:");
         line("                 what Sphere starts is given the network, the machine's shells, Pythons and Julias are left as they are.");
         line("  It learns      programs that work strengthen the synapses of their modules (Hebb); a failed build is read, fixed");
         line("                 and built again, the fix remembered; a neural model trained on every API reads code in any language.");
@@ -269,8 +430,38 @@ final class SnnCommands {
         line("                 parallelogram output, cylinder store, document result, octagon stop), arrows whose color is theirs");
         line("                 (gray data, yellow if / else if / else, orange for each, green then, red on error); the graph is");
         line("                 written as a C++, Python or Julia program, run where its modules are, held across the three.");
+        line("  It proposes    a cell selected, the network draws as ghosts what most likely comes next -- the cells after it,");
+        line("                 the arrow an input lacks, the cell before it -- each with how likely it is and why (the types");
+        line("                 that fit, what follows it in every graph it knows and in its physics recipes, what it ran");
+        line("                 together, what the language reaches, what the graph still lacks). Tab adds the first, a click");
+        line("                 any; Tab again goes on. The impact tool shows what feeds the cell (blue) and what depends on it");
+        line("                 (orange). Properties (right button, double click, Alt+Enter): connections with the arrows to draw,");
+        line("                 the platforms of its modules, the last run's values; several cells set at once.");
         line("  :snn [graph] | help | status | detect | declare | check [--quick] | matrix | config <neurons> | route <a> <b> | code <language>");
         line("  :snn run <file> | suggest <file> | predict <file|names> | index | train | learn | memory");
+        line("  :snn doctor [--fix] | where <modules|file> | versions [module]   (typos and synonyms are understood)");
+        line("  :snn feynman [process | file.feyn | template] [--list --pdf --sheet --tikz --cpp --root --python --julia --graph]"
+            + "   Feynman diagrams: the studio, or written without a window (':snn feynman help')");
+        line("  Its brain      :snn path <a> <b> [--lang L] [--via x] [--avoid y] [--top K] [--why]: the K best pipelines (Yen), each with");
+        line("                 how likely it works (Beta posteriors); three modules or more: the cheapest wiring of them all (Steiner)");
+        line("                 :snn anatomy (PageRank, betweenness, articulation points, bridges, k-cores, Louvain regions) | impact <module>");
+        line("                 :snn twins [module] | grow (the synapses it lacks) | map [--dot|--mermaid [file]]");
+        line("  Its drawing    :snn draw [--layout layers|organic|radial|ring|lanes|matrix|auto] [--color region|domain|pagerank|...]");
+        line("                 [--edges curved|straight|bundled] [--hulls] [--svg|--png [file]]: stress majorization, bundled");
+        line("                 synapses, the physics lanes in the order data flows; auto measures every layout and keeps the clearest");
+        line("  Its health     :snn pulse (a score out of 100 a platform, every point lost said) | agree (the checks' numbers across");
+        line("                 languages and platforms: bit for bit, in ulp, or apart)");
+        line("  Its history    :snn snapshot [label|list] | diff [from] [to]   (a snapshot is taken at every ':snn detect')");
+        line("  For research   :snn lint <file> (the pitfalls of HEP programs, physics included) | cite <file|modules> [--bib [file]]");
+        line("                 :snn methods <file> [--tex] (the paragraph of a paper, versions and citations) | lock <file> | verify <lock>");
+        line("                 :snn passport <file> (all of it in one Markdown page)   -- programs, notebooks, .snng graphs, .cmnd, .mac, MG5 cards");
+        line("  Its mind       :snn dream: it replays your programs and graphs in order (spike-timing-dependent plasticity) and");
+        line("                 learns the state of every neuron from its API and its synapses (message passing, Adam, gradients");
+        line("                 checked against finite differences, cross-validated against shared neighbors)");
+        line("                 :snn think <modules> (leaky integrate-and-fire neurons: the wave in order, where thoughts meet)");
+        line("                 :snn similar <module> | mind (every learned state in a plane)");
+        line("  Its window     :snn brain: all of it with the mouse -- the network alive, pipelines, mind, thoughts played in time");
+        line("  Ask it         :snn ask <a question in plain English>, or simply :snn <the question>");
         line("  One program holds one copy of a library: the installations are chosen together (Rivet brings MadGraph's FastJet,");
         line("  Geant4 its own CLHEP), and a second copy of a library in a Python process is refused with the way round it.");
         line("  Folder: " + Snn.folder() + "   Settings: " + Path.of("settings.conf").toAbsolutePath());
@@ -292,7 +483,7 @@ final class SnnCommands {
                 continue;
             }
             final List<Snn.Neuron> mine = by.get(side);
-            AppLogger.result("Side " + side + ": " + mine.size() + " neurons");
+            AppLogger.result(Snn.platform(side) + ": " + mine.size() + " neurons");
             for (Snn.Neuron n : mine) {
                 line(String.format(Locale.ROOT, "  %-18s %-22s %-28s %s", n.id(), cut(n.version(), 22), n.languages(), n.family()));
             }
@@ -305,15 +496,15 @@ final class SnnCommands {
     }
 
     private static void detect(String input, CommandExecutionContext ctx) {
-        MlCommands.background("snn-detect", () -> {
+        MlCommands.background("snn-detect", () -> SnnBrainCommands.detectAround(() -> {
             try {
-                AppLogger.info("Finding the neurons (" + Snn.side() + (Snn.distros().isEmpty() ? "" : " and WSL " + String.join(", ", Snn.distros())) + ")...");
+                AppLogger.info("Finding the neurons on " + String.join(", ", Snn.startable().stream().map(Snn::platform).distinct().toList()) + "...");
                 Snn.refresh(true, SnnCommands::line);
                 AppLogger.success("The network is written in " + Snn.folder() + ": ':snn status' lists it.");
             } catch (IOException e) {
                 AppLogger.error("snn: " + e.getMessage());
             }
-        });
+        }));
     }
 
     private static void check(String input, CommandExecutionContext ctx) {
@@ -326,14 +517,12 @@ final class SnnCommands {
         }
         MlCommands.background("snn-check", () -> {
             try {
-                final String wsl = cppSide();
-                if (wsl != null) {
-                    AppLogger.info("Generators, C++, Cling, Python and Java in WSL " + wsl + " (programs compile one at a time, MadGraph and Herwig run once: minutes the first time)...");
-                    Snn.cortex(only(flags, "tool,cpp,python,cling,java"), wsl, 7200, SnnCommands::line);
-                    AppLogger.info("From Windows: its Python, Julia and the gateway into WSL...");
-                    Snn.cortex(only(flags, "python,julia,gateway"), null, 3600, SnnCommands::line);
-                } else {
-                    Snn.cortex(flags, null, 7200, SnnCommands::line);
+                // Every platform reached (Windows, Linux, MacOS, WSL) checks every language: the cortex runs there
+                // what that platform holds and says so of what it does not -- no platform is given a part only.
+                for (String side : Snn.startable()) {
+                    AppLogger.info("Checking " + Snn.platform(side) + ": generators, C++, Cling, Python, Julia, Java and the gateway"
+                        + " (programs compile one at a time: minutes the first time)...");
+                    Snn.cortex(flags, Snn.distroOf(side), 7200, SnnCommands::line);
                 }
                 AppLogger.success("Checked: ':snn matrix' shows it again.");
             } catch (IOException e) {
@@ -342,39 +531,13 @@ final class SnnCommands {
         });
     }
 
-    /** The flags of a check, its --only kept to what a side can run. */
-    private static List<String> only(List<String> flags, String allowed) {
-        final List<String> out = new ArrayList<>();
-        String asked = null;
-        for (int k = 0; k < flags.size(); k++) {
-            final String f = flags.get(k);
-            if (f.equals("--only") && k + 1 < flags.size()) {
-                asked = flags.get(++k);
-            } else if (f.startsWith("--only=")) {
-                asked = f.substring(7);
-            } else {
-                out.add(f);
-            }
-        }
-        final List<String> keep = new ArrayList<>();
-        for (String a : allowed.split(",")) {
-            if (asked == null || List.of(asked.split(",")).contains(a)) {
-                keep.add(a);
-            }
-        }
-        out.add("--only");
-        out.add(keep.isEmpty() ? "none" : String.join(",", keep));
-        return out;
-    }
-
     private static void matrix(String input, CommandExecutionContext ctx) {
         MlCommands.background("snn-matrix", () -> {
             try {
-                final String wsl = cppSide();
-                if (wsl != null) {
-                    Snn.cortex(List.of("matrix"), wsl, 300, SnnCommands::line);
+                for (String side : Snn.startable()) {
+                    AppLogger.result(Snn.platform(side) + ":");
+                    Snn.cortex(List.of("matrix"), Snn.distroOf(side), 300, SnnCommands::line);
                 }
-                Snn.cortex(List.of("matrix"), null, 300, SnnCommands::line);
             } catch (IOException e) {
                 AppLogger.error("snn matrix: " + e.getMessage());
             }
@@ -385,16 +548,19 @@ final class SnnCommands {
         final String[] words = args(input, ":snn env").split("\\s+");
         final String shell = words.length > 0 && !words[0].isBlank() ? words[0].toLowerCase(Locale.ROOT) : "";
         final List<String> cmd = new ArrayList<>(List.of("env"));
-        final boolean inWsl = cppSide() != null && (shell.equals("bash") || shell.equals("wsl") || shell.equals("sh"));
+        // A Unix shell asked from Windows is given the environment of the Linux it reaches; anything else, this machine's.
+        final boolean unixShell = List.of("bash", "sh", "zsh", "wsl").contains(shell);
+        final String linux = unixShell && Snn.side().equals("windows") && !Snn.cachedDistros().isEmpty()
+            ? Snn.cachedDistros().get(0) : null;
         if (!shell.isEmpty()) {
-            cmd.add(inWsl ? "sh" : shell);
+            cmd.add(linux != null || shell.equals("wsl") ? "sh" : shell);
         }
         for (int k = 1; k < words.length; k++) {
             cmd.add(words[k]);
         }
         MlCommands.background("snn-env", () -> {
             try {
-                Snn.cortex(cmd, inWsl ? cppSide() : null, 300, SnnCommands::line);
+                Snn.cortex(cmd, linux, 300, SnnCommands::line);
             } catch (IOException e) {
                 AppLogger.error("snn env: " + e.getMessage());
             }
@@ -414,10 +580,11 @@ final class SnnCommands {
                 why.addAll(names);
                 final List<String> flags = new ArrayList<>(List.of("config", "--cflags", "--libs"));
                 flags.addAll(names);
-                AppLogger.result("Installations chosen together for: " + rest);
-                Snn.cortex(why, cppSide(), 300, s -> line("  " + s));
+                final String where = cppSide(names);
+                AppLogger.result("Installations chosen together for: " + rest + " (on " + Snn.platformOf(where) + ")");
+                Snn.cortex(why, where, 300, s -> line("  " + s));
                 AppLogger.result("Flags (snn-config --cflags --libs " + rest + "):");
-                Snn.cortex(flags, cppSide(), 300, SnnCommands::line);
+                Snn.cortex(flags, where, 300, SnnCommands::line);
             } catch (IOException e) {
                 AppLogger.error("snn config: " + e.getMessage());
             }
@@ -445,7 +612,7 @@ final class SnnCommands {
 
     private static final String CPP = """
         // snn_app.cpp -- the Sphere Neural Network from C++: HepMC3 -> FastJet -> fjcontrib -> ROOT, Geant4 and pyhf beside.
-        // Build where the neurons are (WSL), with the installations chosen together:
+        // Build on the platform holding the neurons (Windows, Linux, MacOS or WSL), with the installations chosen together:
         //     g++ snn_app.cpp -o snn_app $(snn-config --cflags --libs hepmc3 fastjet fjcontrib root geant4)
         //     env $(snn-config --env geant4) ./snn_app
         #include "sphere_snn.hpp"
@@ -499,13 +666,15 @@ final class SnnCommands {
 
     private static final String CMAKE = """
         # CMakeLists.txt -- the Sphere Neural Network from CMake. The installations of the components are chosen together.
-        #     cmake -B build -DCMAKE_PREFIX_PATH=$SPHERE_SNN/wsl-Debian/cmake && cmake --build build
+        #     cmake -B build -DCMAKE_PREFIX_PATH=$SPHERE_SNN/@SIDE@/cmake && cmake --build build
         cmake_minimum_required(VERSION 3.16)
         project(snn_app CXX)
         find_package(SphereNN REQUIRED COMPONENTS hepmc3 fastjet fjcontrib root geant4)
         add_executable(snn_app snn_app.cpp)
         target_link_libraries(snn_app PRIVATE SNN::all)
-        set_property(TARGET snn_app PROPERTY CXX_STANDARD ${SphereNN_CXX_STANDARD})
+        if(SphereNN_CXX_STANDARD)    # ROOT's standard, which its headers insist on; else the compiler's own is kept
+          set_property(TARGET snn_app PROPERTY CXX_STANDARD ${SphereNN_CXX_STANDARD})
+        endif()
         message(STATUS "Run with: ${SphereNN_RUNTIME_ENV}")
         """;
 
@@ -546,7 +715,7 @@ final class SnnCommands {
 
     private static final String JULIA = """
         # snn_app.jl -- the Sphere Neural Network from Julia: Julia's own jets held to FastJet's, ROOT, Geant4 and pyhf
-        # through the gateway (in the Python that holds them, on either side of WSL).
+        # through the gateway (in the Python that holds them, on Windows, Linux or MacOS).
         include(joinpath(ENV["SPHERE_BRIDGE_LIB"], "SphereSNN.jl"))
         using .SphereSNN
 
@@ -568,7 +737,7 @@ final class SnnCommands {
 
     private static final String ROOT = """
         // snn_macro.C -- the Sphere Neural Network at ROOT's prompt. Give the neurons first, then run it:
-        //     root -l -e '.x $SPHERE_SNN/wsl-Debian/snn_load.C("fastjet fjcontrib hepmc3")' snn_macro.C
+        //     root -l -e '.x $SPHERE_SNN/@SIDE@/snn_load.C("fastjet fjcontrib hepmc3")' snn_macro.C
         void snn_macro() {
             std::vector<fastjet::PseudoJet> particles;
             for (int k = 0; k < 20; ++k) particles.emplace_back(30.0 + k % 5, 8.0 + k % 3, 20.0 + k % 7, 40.0 + k % 9);
@@ -599,9 +768,11 @@ final class SnnCommands {
                 AppLogger.warn(target + " exists: it was left as it is (name another file).");
                 return;
             }
-            Files.writeString(target, k[1], StandardCharsets.UTF_8);
+            // the folder of the platform the C++ neurons are on, as this machine names it (never one written in here)
+            final String side = Snn.place("cpp", List.of("hepmc3", "fastjet", "fjcontrib", "root", "geant4"), Snn.side()).side();
+            Files.writeString(target, k[1].replace("@SIDE@", side), StandardCharsets.UTF_8);
             if (what.equals("cmake") && !Files.exists(target.resolveSibling("snn_app.cpp"))) {
-                Files.writeString(target.resolveSibling("snn_app.cpp"), CPP, StandardCharsets.UTF_8);
+                Files.writeString(target.resolveSibling("snn_app.cpp"), CPP.replace("@SIDE@", side), StandardCharsets.UTF_8);
             }
             AppLogger.success("Written: " + target + (what.equals("cmake") ? " (and snn_app.cpp)" : ""));
             AppLogger.raw("  The bridge's libraries (sphere_snn.hpp, sphere_snn.py, SphereSNN.jl): " + Bridge.libraries());

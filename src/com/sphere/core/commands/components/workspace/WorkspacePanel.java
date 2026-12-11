@@ -167,9 +167,7 @@ public class WorkspacePanel extends JPanel implements WorkspaceListener {
                     if (index != -1 && projectList.getCellBounds(index, index).contains(e.getPoint())) {
                         File selected = projectList.getSelectedValue();
                         if (selected != null && btnLaunch.isEnabled()) {
-                            AppLogger.info("Shortcut triggered: Launching project " + selected.getName());
-                            // Fire active workspace system runtime pipeline launch rules
-                            workspaceManager.selectProject(selected);
+                            launch(selected);
                         }
                     }
                 }
@@ -234,6 +232,8 @@ public class WorkspacePanel extends JPanel implements WorkspaceListener {
         setSelectionContextEnabled(false);
 
         // --- Wire Control Event Routing Sequences ---
+
+        btnLaunch.addActionListener(e -> launch(projectList.getSelectedValue()));
 
         btnRemove.addActionListener(e -> {
             File selected = projectList.getSelectedValue();
@@ -359,6 +359,25 @@ public class WorkspacePanel extends JPanel implements WorkspaceListener {
                 }
             }
         }
+    }
+
+    /**
+     * Launches a project: the console opens it, as ':project open' does, so that it becomes the folder Sphere works in:
+     * ROOT's plots, the variables, the network's drawings (':snn draw', the brain window) and the project's pipeline
+     * go there. The button had no action and a double click only selected the project again, so the project chosen
+     * here was not the one anything was written to: Sphere's own folder was.
+     */
+    private void launch(File project) {
+        if (project == null) {
+            return;
+        }
+        workspaceManager.selectProject(project);
+        final com.sphere.core.CommandRouter router = com.sphere.core.CommandRouter.active();
+        if (router == null) {
+            AppLogger.warn("The console is not ready: ':project open " + project.getName() + "' opens the project.");
+            return;
+        }
+        router.processInput(":project open \"" + project.getName().replace("\\", "\\\\").replace("\"", "\\\"") + "\"");
     }
 
     // --- WorkspaceListener Subsystem Synchronizers ---

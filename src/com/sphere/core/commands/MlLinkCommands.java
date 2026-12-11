@@ -2,6 +2,7 @@ package com.sphere.core.commands;
 
 import com.sphere.core.bridge.Bridge;
 import com.sphere.core.bridge.BridgeMlinkCheck;
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.core.geantbackend.Geant4Locator;
 import com.sphere.core.ml.MlLink;
 import com.sphere.core.ml.MlLocator;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * TensorFlow, PyTorch and pyhf connected to the rest: the {@code :ml link} commands. What sphere_mlink.py serves is
@@ -228,7 +230,9 @@ final class MlLinkCommands {
         final String text = switch (a.word(0, "").toLowerCase(Locale.ROOT)) {
             case "root" -> ROOT;
             case "geant4", "g4" -> GEANT4;
-            case "cpp", "c++" -> CPP;
+            // sphere_mlink.hpp needs C++17: the build line gives this machine's compiler the -std it lacks, if any.
+            case "cpp", "c++" -> CPP.replace("@STD@", Toolchain.current().cxx().flagsFor(Toolchain.CXX17).stream()
+                .map(f -> f + " ").collect(Collectors.joining()));
             case "fortran" -> FORTRAN;
             case "julia" -> JULIA;
             case "python", "pyroot" -> PYTHON;
@@ -349,7 +353,7 @@ final class MlLinkCommands {
         """;
 
     private static final String CPP = """
-        // PyTorch, TensorFlow and pyhf from C++: g++ -std=c++17 mlink_demo.cpp -o mlink_demo
+        // PyTorch, TensorFlow and pyhf from C++ (C++17 or newer): g++ @STD@mlink_demo.cpp -o mlink_demo
         #include "sphere_mlink.hpp"
         #include <iostream>
         using namespace sphere::mlink;

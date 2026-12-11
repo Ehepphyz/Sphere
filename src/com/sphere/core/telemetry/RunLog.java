@@ -157,6 +157,11 @@ public final class RunLog {
         return read.size();
     }
 
+    /** A run written as a line of the file and read back, as save and open do: what :selftest holds to the run. */
+    public static RunRecord throughFile(RunRecord r) {
+        return fromLine(asLine(r));
+    }
+
     private static String asLine(RunRecord r) {
         return String.join("\t",
             Long.toString(r.startedAt()), r.language(), r.kind().name().toLowerCase(Locale.ROOT),
@@ -191,7 +196,21 @@ public final class RunLog {
         return text.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n");
     }
 
+    /**
+     * escape() read back in one pass. Three replaces in a row were not its inverse: the "\\" of an escaped backslash
+     * was taken for the start of "\t" or "\n", so C:\tools\g++.exe came back as C:\, a tab and "ools\g++.exe".
+     */
     private static String unescape(String text) {
-        return text.replace("\\n", "\n").replace("\\t", "\t").replace("\\\\", "\\");
+        final StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            final char c = text.charAt(i);
+            if (c == '\\' && i + 1 < text.length()) {
+                final char next = text.charAt(++i);
+                out.append(next == 'n' ? '\n' : next == 't' ? '\t' : next);
+            } else {
+                out.append(c);
+            }
+        }
+        return out.toString();
     }
 }

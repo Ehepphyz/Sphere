@@ -1,5 +1,12 @@
 package com.sphere.components.rootview;
 
+import java.awt.Font;
+import java.awt.font.FontRenderContext;
+import java.awt.font.TextAttribute;
+import java.awt.font.TextLayout;
+import java.text.AttributedString;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -123,6 +130,119 @@ final class RootLatex {
             }
         }
         return out.toString();
+    }
+
+    /** A piece of text, on the line (0), below it (-1, a subscript) or above it (1, a superscript). */
+    record Run(String text, int level) {
+    }
+
+    /**
+     * The same text as {@link #plain}, cut where it leaves the line: p_{T}
+     * is "p" on the line and "T" below it, E_{T}^{miss} has "miss" above.
+     * Unicode has a subscript for few letters, and none for most capitals;
+     * drawn as runs, every script is a real one.
+     */
+    static List<Run> runs(String latex) {
+        final List<Run> out = new ArrayList<>();
+        if (latex != null && !latex.isEmpty()) runs(latex, 0, out);
+        return out;
+    }
+
+    private static void runs(String s, int level, List<Run> out) {
+        final StringBuilder text = new StringBuilder();
+        int i = 0;
+        while (i < s.length()) {
+            final char c = s.charAt(i);
+            if (c == '^' || c == '_') {
+                flush(text, level, out);
+                final String[] arg = group(s, i + 1);
+                // A script inside a script stays where the first one put it.
+                runs(arg[0], level != 0 ? level : (c == '^' ? 1 : -1), out);
+                i = Integer.parseInt(arg[1]);
+            } else if (c == '#') {
+                final int end = commandEnd(s, i);
+                text.append(plain(s.substring(i, end)));
+                i = end;
+            } else if (c == '{' || c == '}') {
+                i++;
+            } else {
+                text.append(c == '~' ? ' ' : c);
+                i++;
+            }
+        }
+        flush(text, level, out);
+    }
+
+    private static void flush(StringBuilder text, int level, List<Run> out) {
+        if (text.length() == 0) return;
+        if (!out.isEmpty() && out.get(out.size() - 1).level() == level) {
+            final Run last = out.remove(out.size() - 1);
+            out.add(new Run(last.text() + text, level));
+        } else {
+            out.add(new Run(text.toString(), level));
+        }
+        text.setLength(0);
+    }
+
+    /** Where a #command that starts at i ends, its arguments included. */
+    private static int commandEnd(String s, int i) {
+        int j = i + 1;
+        while (j < s.length() && Character.isLetter(s.charAt(j))) j++;
+        final String word = s.substring(i + 1, j);
+        final int groups = switch (word) {
+            case "frac", "splitline" -> 2;
+            case "sqrt", "bar", "overline", "hat", "tilde", "vec", "dot", "it", "bf", "mbox", "text", "rm", "kern",
+                 "lower", "color", "font", "scale" -> 1;
+            default -> 0;
+        };
+        if (word.isEmpty()) return Math.min(s.length(), i + 1);
+        if (groups > 0 && (word.equals("color") || word.equals("font") || word.equals("scale"))
+            && j < s.length() && s.charAt(j) == '[') {
+            final int close = s.indexOf(']', j);
+            j = close < 0 ? s.length() : close + 1;
+        }
+        for (int k = 0; k < groups; k++) j = Integer.parseInt(group(s, j)[1]);
+        return j;
+    }
+
+    /**
+     * True when a text is written for TLatex: it uses a #command or a braced
+     * script (p_{T}, E^{miss}). A name like el_pt or a file name like
+     * DAOD_TRUTH1.test_HNL_100003 is not, and keeps its underscores: read as
+     * TLatex, "_1" would have become a subscript one.
+     */
+    static boolean looksLatex(String text) {
+        return text != null && (text.indexOf('#') >= 0 || text.contains("_{") || text.contains("^{"));
+    }
+
+    /** The text as it should read: TLatex turned into plain text when it is TLatex, as it is otherwise. */
+    static String text(String text) {
+        if (text == null) return "";
+        return looksLatex(text) ? plain(text) : text;
+    }
+
+    /**
+     * A title laid out the way TLatex sets it: Greek letters and symbols,
+     * subscripts and superscripts drawn smaller and off the line; a text
+     * that is not TLatex is laid out as it is. Null for an empty title.
+     */
+    static TextLayout layout(String latex, Font font, FontRenderContext frc) {
+        if (latex == null || latex.isEmpty()) return null;
+        if (!looksLatex(latex)) return new TextLayout(latex, font, frc);
+        final List<Run> runs = runs(latex);
+        final StringBuilder all = new StringBuilder();
+        for (Run r : runs) all.append(r.text());
+        if (all.length() == 0) return null;
+        final AttributedString styled = new AttributedString(all.toString());
+        final Font above = font.deriveFont(Map.of(TextAttribute.SUPERSCRIPT, TextAttribute.SUPERSCRIPT_SUPER));
+        final Font below = font.deriveFont(Map.of(TextAttribute.SUPERSCRIPT, TextAttribute.SUPERSCRIPT_SUB));
+        int at = 0;
+        for (Run r : runs) {
+            final int end = at + r.text().length();
+            styled.addAttribute(TextAttribute.FONT, r.level() > 0 ? above : r.level() < 0 ? below : font, at, end);
+            at = end;
+        }
+        return new TextLayout(styled.getIterator(), frc);
     }
 
     /** The {group} at i, or the single character there, and where reading resumes. */

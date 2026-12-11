@@ -1,10 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(root-bridge VERSION 1.0.0 LANGUAGES CXX C)
 
-# Enforce C++20 standard
-set(CMAKE_CXX_STANDARD 20)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
+# The C++ standard is set below, once ROOT is found: ROOT's own, which its headers insist on.
 
 # Default to Release build configuration if unspecified
 if(NOT CMAKE_BUILD_TYPE)
@@ -20,6 +17,39 @@ endif()
 # the link step and then fails on undefined symbols.
 find_package(ROOT REQUIRED COMPONENTS Core RIO Net MathCore Hist Tree TreePlayer ROOTNTuple)
 include(${ROOT_USE_FILE})
+
+# The C++ standard: ROOT's own, which its headers insist on (RConfigure.h compares __cplusplus with it), as
+# ROOT_CXX_STANDARD says it or, from an older ROOT, the -std of ROOT_CXX_FLAGS. The engine needs C++20 at least: a
+# ROOT built in C++20 or later gives its standard exactly; one built in C++17 cannot, and the engine is then built in
+# the compiler's own standard when that covers C++20, else the oldest that does (ROOT warns that the two differ).
+set(SPHERE_ROOT_STD "")
+if(ROOT_CXX_STANDARD)
+  set(SPHERE_ROOT_STD "${ROOT_CXX_STANDARD}")
+elseif(ROOT_CXX_FLAGS MATCHES "-std=(c|gnu)\\+\\+([0-9a-z]+)")
+  set(SPHERE_ROOT_STD "${CMAKE_MATCH_2}")
+endif()
+if(SPHERE_ROOT_STD STREQUAL "1z")
+  set(SPHERE_ROOT_STD 17)
+elseif(SPHERE_ROOT_STD STREQUAL "2a")
+  set(SPHERE_ROOT_STD 20)
+elseif(SPHERE_ROOT_STD STREQUAL "2b")
+  set(SPHERE_ROOT_STD 23)
+elseif(SPHERE_ROOT_STD STREQUAL "2c")
+  set(SPHERE_ROOT_STD 26)
+endif()
+if(SPHERE_ROOT_STD MATCHES "^[0-9]+$" AND SPHERE_ROOT_STD GREATER_EQUAL 20)
+  set(CMAKE_CXX_STANDARD ${SPHERE_ROOT_STD})
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+  set(CMAKE_CXX_EXTENSIONS OFF)          # as root-config's -std=c++NN
+  message(STATUS "[Sphere] C++${SPHERE_ROOT_STD}, ROOT's standard")
+else()
+  # ROOT's C++17 (its UseFile may have set it, or put its -std in CMAKE_CXX_FLAGS) would not build the engine: the
+  # minimum below decides instead.
+  unset(CMAKE_CXX_STANDARD)
+  string(REGEX REPLACE "-std=[^ ]+" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+  set(SPHERE_CXX_MINIMUM ON)
+  message(STATUS "[Sphere] ROOT's standard is '${SPHERE_ROOT_STD}': the engine asks C++20 at least")
+endif()
 
 find_package(Threads REQUIRED)
 
@@ -61,6 +91,9 @@ endif()
 # Target Executable Configuration
 # -----------------------------------------------------------------------------
 add_executable(root-bridge ${HEADERS} ${SOURCES})
+if(SPHERE_CXX_MINIMUM)
+  target_compile_features(root-bridge PRIVATE cxx_std_20)   # a minimum: a newer compiler keeps its own
+endif()
 
 # -----------------------------------------------------------------------------
 # ROOT v7 / RNTuple Optional Header Detection

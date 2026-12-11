@@ -397,10 +397,15 @@ public final class BridgeCommands {
                 }
             }
             AppLogger.result("The bridge readers are in " + into + ":");
-            AppLogger.raw("  sphere_spx.hpp       C++17 and ROOT, one header      SphereSPX.jl   Julia, Mmap, no package");
+            AppLogger.raw("  sphere_spx.hpp       C++11 or newer and ROOT         SphereSPX.jl   Julia, Mmap, no package");
             AppLogger.raw("  sphere_spx.f90       Fortran 2008 module             sphere_lhaglue.f90  LHAPDF's Fortran calls");
             AppLogger.raw("  sphere_spx.py        Python, numpy optional");
             AppLogger.raw("  Programs Sphere starts find them already (SPHERE_BRIDGE_LIB, CPLUS_INCLUDE_PATH, PYTHONPATH).");
+            // The standard a C++ program of them is built in here: the compiler's own, as it was read.
+            final com.sphere.core.bridge.Toolchain.Cxx cxx = com.sphere.core.bridge.Toolchain.current().cxx();
+            if (cxx.found()) {
+                AppLogger.raw("  C++ here: " + cxx.describe() + "; a program of sphere_spx.hpp is built as " + cxx.label() + ".");
+            }
         } catch (IOException e) {
             AppLogger.error(e.getMessage());
         }

@@ -63,12 +63,22 @@ public final class MinimalJson {
      */
     public static String quote(String rawContentText) {
         if (rawContentText == null) return "\"\"";
-        return "\"" + rawContentText
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-                .replace("\t", "\\t")
-                .replace("\r", "\\r") + "\"";
+        final StringBuilder out = new StringBuilder(rawContentText.length() + 2).append('"');
+        for (int i = 0; i < rawContentText.length(); i++) {
+            final char c = rawContentText.charAt(i);
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '"' -> out.append("\\\"");
+                case '\n' -> out.append("\\n");
+                case '\t' -> out.append("\\t");
+                case '\r' -> out.append("\\r");
+                case '\b' -> out.append("\\b");
+                case '\f' -> out.append("\\f");
+                // any other control character is not allowed raw in JSON: an ANSI escape left the file unreadable elsewhere
+                default -> out.append(c < 0x20 ? String.format("\\u%04x", (int) c) : String.valueOf(c));
+            }
+        }
+        return out.append('"').toString();
     }
 
     // ------------------------------------------------------------------------
@@ -288,6 +298,20 @@ public final class MinimalJson {
                         case 'r' -> stringValueAccumulator.append('\r');
                         case 'b' -> stringValueAccumulator.append('\b');
                         case 'f' -> stringValueAccumulator.append('\f');
+                        // "café", as Python's json and most editors write it, used to come back "cafu00e9"
+                        case 'u' -> {
+                            final String hex = internalBufferPointer + 4 <= bufferLengthLimit
+                                ? inputSourceBuffer.substring(internalBufferPointer, internalBufferPointer + 4) : "";
+                            if (hex.matches("[0-9A-Fa-f]{4}")) {
+                                stringValueAccumulator.append((char) Integer.parseInt(hex, 16));
+                                internalBufferPointer += 4;
+                            } else {
+                                if (strict) {
+                                    fail("\\u is not followed by four hexadecimal digits");
+                                }
+                                stringValueAccumulator.append('u');     // read on as written
+                            }
+                        }
                         default -> stringValueAccumulator.append(escapedActionCharacter);
                     }
                 } else if (processingToken == '"') {

@@ -56,6 +56,20 @@ public final class EditorFileIO {
     }
 
     /**
+     * The text holds a character the file's encoding has no byte for: a Greek letter typed into a file opened as
+     * ISO-8859-1. Nothing was written; the encoder's own message ("Input length = 1") said none of that.
+     */
+    public static final class UnencodableException extends IOException {
+        public final Charset charset;
+
+        UnencodableException(Charset charset, int codePoint) {
+            super(charset.displayName() + " has no byte for '" + new String(Character.toChars(codePoint))
+                  + "' (U+" + String.format("%04X", codePoint) + ")");
+            this.charset = charset;
+        }
+    }
+
+    /**
      * Decodes as UTF-8 and falls back to ISO-8859-1 rather than throwing. Reading
      * strictly as UTF-8 used to leave the tab blank on any Latin-1 source.
      */
@@ -73,6 +87,16 @@ public final class EditorFileIO {
                 && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
             return new Loaded(new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8),
                               StandardCharsets.UTF_8, false, true);
+        }
+        // UTF-16, which Windows PowerShell's '>' writes: read as UTF-8 it failed, and the ISO-8859-1 fallback showed
+        // "ÿþ" and a NUL after every letter. The tools of the console (:cat, :grep) already read it.
+        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
+            return new Loaded(new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16LE),
+                              StandardCharsets.UTF_16LE, false, true);
+        }
+        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
+            return new Loaded(new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16BE),
+                              StandardCharsets.UTF_16BE, false, true);
         }
 
         CharsetDecoder strict = StandardCharsets.UTF_8.newDecoder()
@@ -111,6 +135,14 @@ public final class EditorFileIO {
      */
     public static void write(File file, String text, Charset charset, boolean bom) throws IOException {
         final Charset encoding = charset == null ? StandardCharsets.UTF_8 : charset;
+        if (!StandardCharsets.UTF_8.equals(encoding) && !encoding.newEncoder().canEncode(text)) {
+            final java.nio.charset.CharsetEncoder probe = encoding.newEncoder();
+            int at = 0;
+            while (at < text.length() && probe.canEncode(text.substring(at, at + Character.charCount(text.codePointAt(at))))) {
+                at += Character.charCount(text.codePointAt(at));
+            }
+            throw new UnencodableException(encoding, at < text.length() ? text.codePointAt(at) : '?');
+        }
         Path target = file.toPath();
         if (Files.isSymbolicLink(target) && Files.exists(target)) {
             target = target.toRealPath();
@@ -123,13 +155,16 @@ public final class EditorFileIO {
 
         Path temp = Files.createTempFile(directory, "." + target.getFileName() + ".", ".tmp");
         try {
-            if (bom && StandardCharsets.UTF_8.equals(encoding)) {
-                final byte[] body = text.getBytes(StandardCharsets.UTF_8);
-                final byte[] all = new byte[body.length + 3];
-                all[0] = (byte) 0xEF;
-                all[1] = (byte) 0xBB;
-                all[2] = (byte) 0xBF;
-                System.arraycopy(body, 0, all, 3, body.length);
+            final byte[] mark = !bom ? null
+                : StandardCharsets.UTF_8.equals(encoding) ? new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF}
+                : StandardCharsets.UTF_16LE.equals(encoding) ? new byte[] {(byte) 0xFF, (byte) 0xFE}
+                : StandardCharsets.UTF_16BE.equals(encoding) ? new byte[] {(byte) 0xFE, (byte) 0xFF}
+                : null;
+            if (mark != null) {
+                final byte[] body = text.getBytes(encoding);
+                final byte[] all = new byte[body.length + mark.length];
+                System.arraycopy(mark, 0, all, 0, mark.length);
+                System.arraycopy(body, 0, all, mark.length, body.length);
                 Files.write(temp, all);
             } else {
                 Files.writeString(temp, text, encoding);

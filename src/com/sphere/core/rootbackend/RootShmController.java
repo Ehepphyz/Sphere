@@ -111,14 +111,12 @@ public final class RootShmController implements AutoCloseable {
 
         ensureParentDirectoryExists(defaultShmPath);
 
-        // Write default configuration to settings.conf for persistence
+        // The default written into settings.conf ([ROOT_BACKEND]), for the next sessions
         if (settings != null) {
             try {
                 settings.setProperty("SHM_PATH", DEFAULT_SHM_RELATIVE_PATH);
-                settings.save();
-                AppLogger.success("Updated settings.conf with default SHM_PATH=" + DEFAULT_SHM_RELATIVE_PATH);
             } catch (Exception e) {
-                AppLogger.warn("Could not persist default SHM_PATH into settings.conf: " + e.getMessage());
+                AppLogger.warn("Could not write the default SHM_PATH to settings.conf: " + e.getMessage());
             }
         }
 

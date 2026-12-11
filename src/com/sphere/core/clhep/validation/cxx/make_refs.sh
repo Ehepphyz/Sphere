@@ -26,6 +26,29 @@
 # its Fields package is not in its build: patch_adaptors.py makes copies the reference programs compile
 # against, and XF.cc is compiled with them; HermitePolynomial.cc, missing from CLHEP's library, likewise.
 set -e
+# sphere_std <compiler> <__cplusplus needed>: the -std a program needing that standard is built with. Nothing
+# when the compiler's own default covers it (a newer compiler is never taken back to an older standard); else
+# the oldest -std it takes that does, in the dialect it uses by default (gnu++17 for GCC's and Clang's own).
+sphere_std() {
+  _sv=$("$1" -dM -E -x c++ /dev/null 2>/dev/null) || return 0
+  _sn=$(printf '%s\n' "$_sv" | sed -n 's/^#define __cplusplus \([0-9]*\).*/\1/p')
+  _sy=$(( $2 / 100 ))
+  while [ $(( (_sy - 2011) % 3 )) -ne 0 ]; do _sy=$(( _sy + 1 )); done
+  if [ "$_sy" -le 2011 ]; then _smin=201103; else _smin=$(( (_sy - 3) * 100 + 7 )); fi
+  [ "${_sn:-0}" -ge "$_smin" ] && return 0
+  case "$_sv" in *__STRICT_ANSI__*) _sd="c gnu" ;; *) _sd="gnu c" ;; esac
+  for _sl in "2011 11 0x" "2014 14 1y" "2017 17 1z" "2020 20 2a" "2023 23 2b" "2026 26 2c" "2029 29 2d"; do
+    [ "${_sl%% *}" -lt "$_sy" ] && continue
+    for _sp in $_sd; do
+      for _ss in ${_sl#* }; do
+        if "$1" "-std=$_sp++$_ss" -E -x c++ /dev/null >/dev/null 2>&1; then echo "-std=$_sp++$_ss"; return 0; fi
+      done
+    done
+  done
+  return 0
+}
+# CLHEP and the programs on it are built as C++17 at least: g++'s own standard when it covers that
+STD=$(sphere_std g++ 201703)
 # On Windows the folders are named as g++ and CMake read them (C:/...), not as the shell does (/c/..., /tmp/...)
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN*) PLATFORM=mingw; W=-W ;;
@@ -73,7 +96,7 @@ for n in vector engines dists evaluator geometry matrix genfun randobj; do
     genfun) extra="$SRC/GenericFunctions/src/HermitePolynomial.cc"; libs="-lgsl -lgslcblas -lm" ;;
     randobj) extra="$SRC/Fields/src/XF.cc" ;;
   esac
-  g++ -O2 -std=c++17 -DNDEBUG $PRE -I"$P" -I"$B" "$HERE/${n}_ref.cc" $extra "$LIB" $EXTRA $libs -o "$OUT/bin/${n}_ref"
+  g++ -O2 $STD -DNDEBUG $PRE -I"$P" -I"$B" "$HERE/${n}_ref.cc" $extra "$LIB" $EXTRA $libs -o "$OUT/bin/${n}_ref"
   (cd "$OUT/refs" && "$OUT/bin/${n}_ref" > "${n}_ref.out" 2> "${n}_ref.err")
   echo "${n}_ref: $(wc -l < "$OUT/refs/${n}_ref.out") lines"
 done
@@ -96,7 +119,7 @@ for pt in Geometry/testBug6740 Matrix/testBug104262 Matrix/testBug6176 Evaluator
   def=""
   [ "$pkg" = Fields ] && extra="$SRC/Fields/src/XF.cc"
   [ "$pkg" = Matrix ] && def="-DINSTALLATION_CHECK"
-  (cd "$SRC" && g++ -O2 -std=c++17 $def $PRE -I"$P" -I"$B" -I"$SRC/$pkg/test" "$pkg/test/$t.cc" $extra "$LIB" $EXTRA -o "$OUT/bin/$t")
+  (cd "$SRC" && g++ -O2 $STD $def $PRE -I"$P" -I"$B" -I"$SRC/$pkg/test" "$pkg/test/$t.cc" $extra "$LIB" $EXTRA -o "$OUT/bin/$t")
   input=/dev/null
   if [ -f "$HERE/inputs/$t.input" ]; then
     input="$HERE/inputs/$t.input"

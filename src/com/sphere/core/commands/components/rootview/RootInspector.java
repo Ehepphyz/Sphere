@@ -217,6 +217,14 @@ public final class RootInspector extends ViewSurface {
         line(b, "underflow", String.format(Locale.ROOT, "%.6g", h.underflow()));
         line(b, "overflow", String.format(Locale.ROOT, "%.6g", h.overflow()));
         line(b, "weights kept", h.sumw2.length > 0 ? "yes" : "no, errors are sqrt(n)");
+        // What reading the contents found, which the numbers above leave to be worked out.
+        final java.util.List<String> notes = RootPlotSense.of(h).notes(h);
+        if (!notes.isEmpty()) {
+            b.append('\n');
+            for (String note : notes) {
+                b.append("\u2022 ").append(note).append('\n');
+            }
+        }
         return b.toString();
     }
 

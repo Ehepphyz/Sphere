@@ -21,6 +21,8 @@ public final class RootGraph {
     public double[] exHigh = new double[0];
     public double[] eyLow = new double[0];
     public double[] eyHigh = new double[0];
+    /** The colors and styles it was saved with. */
+    public final RootAttributes attributes = new RootAttributes();
 
     public int size() {
         return Math.min(x.length, y.length);
@@ -127,6 +129,7 @@ public final class RootGraph {
 
         for (int i = 0; i < 3; i++) {          // line, fill and marker attributes
             RootBuffer.Header attributes = b.beginObject();
+            g.attributes.read(b, attributes, i);
             b.endObject(attributes);
         }
 

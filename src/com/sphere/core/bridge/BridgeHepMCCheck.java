@@ -259,7 +259,9 @@ public final class BridgeHepMCCheck {
     }
 
     private static Path cppChecker(String cxx, Path lib) throws IOException {
-        final String key = Bridge.digest(cxx, new String(Bridge.carried("sphere_spx.hpp"), StandardCharsets.UTF_8), "hepmc");
+        // sphere_spx.hpp is C++11: the compiler's own standard, unless that is older (then the oldest -std that does).
+        final List<String> std = Toolchain.flagsFor(cxx, Toolchain.CXX11);
+        final String key = Bridge.digest(cxx, String.join(" ", std), new String(Bridge.carried("sphere_spx.hpp"), StandardCharsets.UTF_8), "hepmc");
         final Path dir = Bridge.buildFolder().resolve("cpp-hepmc-" + key.substring(0, 12));
         final Path exe = dir.resolve(windows() ? "spx_hepmc_check.exe" : "spx_hepmc_check");
         if (Files.isRegularFile(exe)) return exe;
@@ -275,8 +277,9 @@ public final class BridgeHepMCCheck {
                 return 0;
             }
             """);
-        final List<String> command = new ArrayList<>(List.of(cxx, "-std=c++17", "-O2", "-I" + lib, main.toString(),
-            "-o", exe.toString()));
+        final List<String> command = new ArrayList<>(List.of(cxx));
+        command.addAll(std);
+        command.addAll(List.of("-O2", "-I" + lib, main.toString(), "-o", exe.toString()));
         if (windows()) command.add("-static");
         final Bridge.Outcome built = Bridge.run(command, dir, 300, Bridge.parentOf(cxx));
         if (!built.ok()) throw new IOException("the C++ checker did not compile: " + built.output());
@@ -308,7 +311,9 @@ public final class BridgeHepMCCheck {
 
     /** The program that has the C++ HepMC3 library rebuild and write the events, compiled once per installation. */
     private static Path hepmc3Program(String cxx, Path lib, Path prefix) throws IOException {
-        final String key = Bridge.digest(cxx, prefix.toString(),
+        // HepMC3 and sphere_spx.hpp are C++11: the compiler's own standard, unless that is older.
+        final List<String> std = Toolchain.flagsFor(cxx, Toolchain.CXX11);
+        final String key = Bridge.digest(cxx, String.join(" ", std), prefix.toString(),
             new String(Bridge.carried("sphere_spx.hpp"), StandardCharsets.UTF_8), "hepmc3");
         final Path dir = Bridge.buildFolder().resolve("hepmc3-" + key.substring(0, 12));
         final Path exe = dir.resolve(windows() ? "spx_to_hepmc3.exe" : "spx_to_hepmc3");
@@ -340,7 +345,9 @@ public final class BridgeHepMCCheck {
             """);
         final Path libdir = Files.isDirectory(prefix.resolve("lib64")) && !Files.isDirectory(prefix.resolve("lib"))
             ? prefix.resolve("lib64") : prefix.resolve("lib");
-        final List<String> command = new ArrayList<>(List.of(cxx, "-std=c++17", "-O2", "-I" + prefix.resolve("include"),
+        final List<String> command = new ArrayList<>(List.of(cxx));
+        command.addAll(std);
+        command.addAll(List.of("-O2", "-I" + prefix.resolve("include"),
             "-I" + lib, main.toString(), "-o", exe.toString(), "-L" + libdir, "-L" + prefix.resolve("bin"), "-lHepMC3"));
         if (windows()) command.add("-static");
         else command.add("-Wl,-rpath," + libdir);

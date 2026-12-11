@@ -97,8 +97,13 @@ public final class RootPipelineManifest {
 
     /** How hard the compiler optimizes when {@link #optimize} is on: O1, O2, O3 or Ofast. */
     public String level = "O3";
-    /** The C++ standard the pipeline is written in: 17, 20 or 23. */
-    public int standard = 20;
+    /**
+     * The least C++ standard the pipeline's own code needs (17, 20, 23, 26), or 0 when it needs nothing beyond ROOT's
+     * own, which a build then uses exactly: ROOT's headers insist on the standard ROOT was built in. A newer one raises
+     * the build to it (ROOT then warns that the two differ); an older one changes nothing, a compiler never being taken
+     * back. A source written by an earlier Sphere, which says none, was written for C++20.
+     */
+    public int standard = 0;
     /** -Wall -Wextra: the compiler's own review, in the build log. */
     public boolean warnings = false;
     /** -g: symbols a debugger can stop on. */
@@ -185,14 +190,23 @@ public final class RootPipelineManifest {
         return out.append(')').toString();
     }
 
-    /** The compiler flags the options ask for, on top of what the compiler already uses. */
+    /** The least standard the code needs, as a __cplusplus (202302 for C++23); 0 for ROOT's own. */
+    public long need() {
+        return standard <= 0 ? 0 : com.sphere.core.bridge.Toolchain.valueOfStd("c++" + standard);
+    }
+
+    /** What the standard option says, for the form and the console: "ROOT's own" or "C++23 at least". */
+    public String standardText() {
+        return standard <= 0 ? "ROOT's own" : "C++" + standard + " at least";
+    }
+
+    /**
+     * The compiler flags the options ask for, on top of what the compiler already uses. The standard is not among
+     * them: {@link RootUserCompiler} gives it, ROOT's own or the least {@link #need()} asks, for the compiler at hand.
+     */
     public List<String> flags() {
         List<String> out = new ArrayList<>();
         out.add("-" + effectiveLevel());
-        if (standard != 20) {
-            // After the compiler's own -std=c++20, so this one wins.
-            out.add("-std=c++" + standard);
-        }
         if (nativeArch) {
             out.add("-march=native");
         }
@@ -230,7 +244,9 @@ public final class RootPipelineManifest {
         if (optimize)   { out.append(effectiveLevel()).append(','); }
         if (nativeArch) { out.append("native,"); }
         if (showInHelp) { out.append("help,"); }
-        if (standard != 20) { out.append("std").append(standard).append(','); }
+        // ROOT's own is a word of its own: a source that says no standard was written by an earlier Sphere, for C++20.
+        // An earlier Sphere reads either word as its default, C++20.
+        out.append(standard <= 0 ? "stdroot" : "std" + standard).append(',');
         if (warnings)   { out.append("warn,"); }
         if (debug)      { out.append("debug,"); }
         if (fastMath)   { out.append("fastmath,"); }
@@ -338,10 +354,15 @@ public final class RootPipelineManifest {
                 manifest.level = level.equals("ofast") ? "Ofast" : level.toUpperCase(Locale.ROOT);
             }
         }
-        if (words.contains("std17")) {
-            manifest.standard = 17;
-        } else if (words.contains("std23")) {
-            manifest.standard = 23;
+        // No word: a source of an earlier Sphere, which built every pipeline as C++20.
+        manifest.standard = 20;
+        if (words.contains("stdroot")) {
+            manifest.standard = 0;
+        }
+        for (int year : new int[]{11, 14, 17, 20, 23, 26, 29}) {
+            if (words.contains("std" + year)) {
+                manifest.standard = year;
+            }
         }
         manifest.warnings = words.contains("warn");
         manifest.debug = words.contains("debug");

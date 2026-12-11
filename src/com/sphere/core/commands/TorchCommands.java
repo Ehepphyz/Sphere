@@ -3,6 +3,7 @@ package com.sphere.core.commands;
 import com.sphere.core.bridge.Bridge;
 import com.sphere.core.bridge.Spx;
 import com.sphere.core.bridge.SpxExport;
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.core.fastjet.ClusterSequence;
 import com.sphere.core.fastjet.JetDefinition;
 import com.sphere.core.fastjet.PseudoJet;
@@ -732,11 +733,15 @@ public final class TorchCommands {
                 final Path program = dir.resolve(id + "_run.cpp"), macro = dir.resolve(id + "_tag.C");
                 final Path lib = Bridge.libraries();
                 final String path = graph.toAbsolutePath().toString().replace('\\', '/');
+                // sphere_graph.hpp needs C++17: this g++'s own standard when it covers that, else the -std it lacks.
+                final String gpp = gpp();
+                final List<String> std = gpp == null ? List.of() : Toolchain.flagsFor(gpp, Toolchain.CXX17);
                 Files.writeString(program, String.join("\n",
                     "// " + id + "_run.cpp -- the graph " + g.name + " (" + g.framework + ") run from C++ with sphere_graph.hpp: no PyTorch, no",
                     "// TensorFlow. A dataset of any size streamed through it, its memory planned from the machine's free memory.",
                     "//",
-                    "//   g++ -std=c++17 -O2 -I \"" + lib.toString().replace('\\', '/') + "\" " + id + "_run.cpp -o " + id + "_run",
+                    "//   g++ " + (std.isEmpty() ? "" : String.join(" ", std) + " ") + "-O2 -I \"" + lib.toString().replace('\\', '/') + "\" " + id + "_run.cpp -o " + id + "_run",
+                    "//   (C++17 or newer: " + (std.isEmpty() ? "the compiler's own standard when it is" : "this g++ is older by default") + ")",
                     "//   ./" + id + "_run <dataset.spx> <out.spx> [memory MB] [threads]",
                     "//",
                     "// In a Geant4 program, one const Graph serves every worker thread: run() is thread-safe; give each event's",
@@ -871,10 +876,13 @@ public final class TorchCommands {
             }
             final Path tmp = Bridge.folder().resolve("cpp").resolve("tmp");
             Files.createDirectories(tmp);
+            // sphere_graph.hpp needs C++17: the compiler's own standard when it covers that, else the oldest -std that does.
+            final List<String> std = Toolchain.flagsFor(gpp, Toolchain.CXX17);
             for (int attempt = 0; attempt < 2; attempt++) {
                 final List<String> flags = flags(attempt == 0 ? free() - KEEP : 0);
                 say.accept(String.format(Locale.ROOT, "  compiling %s: %.0f MB free, so %s ...", source.getFileName(), free() / MB, describe(flags)));
-                final List<String> cmd = new ArrayList<>(List.of(gpp, "-std=c++17"));
+                final List<String> cmd = new ArrayList<>(List.of(gpp));
+                cmd.addAll(std);
                 cmd.addAll(flags);
                 if (windows()) {
                     cmd.add("-static");   // the program runs anywhere, the compiler's DLLs not needed

@@ -26,9 +26,15 @@ final class LabViews {
     static JEditorPane htmlPane() {
         final JEditorPane pane = new JEditorPane();
         pane.setEditable(false);
-        final HTMLEditorKit kit = new HTMLEditorKit();
         final StyleSheet css = new StyleSheet();
-        css.addStyleSheet(kit.getStyleSheet());
+        css.addStyleSheet(new HTMLEditorKit().getStyleSheet());
+        // This pane's own style sheet (HTMLEditorKit.setStyleSheet would be every HTML text's in Sphere)
+        final HTMLEditorKit kit = new HTMLEditorKit() {
+            @Override
+            public StyleSheet getStyleSheet() {
+                return css;
+            }
+        };
         final String text = hex(ImagingTheme.text());
         final String sub = hex(ImagingTheme.subduedText());
         final String accent = hex(ImagingTheme.accent());
@@ -44,7 +50,6 @@ final class LabViews {
         css.addRule("pre { font-family: Monospaced; font-size: 10px; margin: 2px 0; }");
         css.addRule(".mono { font-family: Monospaced; font-size: 9px; }");
         css.addRule("ul { margin-left: 12px; margin-top: 2px; }");
-        kit.setStyleSheet(css);
         pane.setEditorKit(kit);
         pane.setBackground(ImagingTheme.surface());
         pane.setOpaque(true);

@@ -129,7 +129,10 @@ public final class BridgeConformance {
         Files.createDirectories(build);
         final Path main = build.resolve("replay.cpp"), exe = build.resolve(windows() ? "replay.exe" : "replay");
         Files.writeString(main, CPP);
-        final List<String> compile = new ArrayList<>(List.of(cxx, "-std=c++17", "-O1", "-I" + Bridge.libraries(), main.toString(), "-o", exe.toString()));
+        // sphere_graph.hpp needs C++17: the compiler's own standard when it covers that, else the oldest -std that does.
+        final List<String> compile = new ArrayList<>(List.of(cxx));
+        compile.addAll(Toolchain.flagsFor(cxx, Toolchain.CXX17));
+        compile.addAll(List.of("-O1", "-I" + Bridge.libraries(), main.toString(), "-o", exe.toString()));
         compile.add(windows() ? "-static" : "-pthread");
         final Bridge.Outcome made = Bridge.run(compile, build, 900, Bridge.parentOf(cxx));
         if (!made.ok()) {

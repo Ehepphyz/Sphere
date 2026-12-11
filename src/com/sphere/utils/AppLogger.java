@@ -178,8 +178,45 @@ public class AppLogger {
      * @param untagged the level to use when the message carries no [x] marker.
      *                 PLAIN for Sphere's own text, NONE for sub-process streams.
      */
+    /**
+     * Where the lines of a piece of work go instead of the console: a window that shows them (the Sphere Neural
+     * Network's brain runs its commands this way). Closed, it lets the lines go to the console again.
+     */
+    public static final class Capture {
+        private final java.util.function.Consumer<String> sink;
+        private volatile boolean open = true;
+
+        public Capture(java.util.function.Consumer<String> sink) {
+            this.sink = sink;
+        }
+
+        public void close() {
+            open = false;
+        }
+    }
+
+    /** Inherited: the threads a captured piece of work starts are captured too. */
+    private static final InheritableThreadLocal<Capture> CAPTURE = new InheritableThreadLocal<>();
+
+    /** Runs a piece of work whose lines (and those of every thread it starts) go to the capture, not to the console. */
+    public static void capture(Capture capture, Runnable work) {
+        final Capture was = CAPTURE.get();
+        CAPTURE.set(capture);
+        try {
+            work.run();
+        } finally {
+            CAPTURE.set(was);
+        }
+    }
+
     private static void writeToTargets(String message, LogLevel untagged) {
         if (message == null) return;
+
+        final Capture captured = CAPTURE.get();
+        if (captured != null && captured.open) {
+            captured.sink.accept(message);
+            return;
+        }
 
         ConsoleUI target = logTarget; // Local reference snapshot for thread safety
 

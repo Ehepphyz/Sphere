@@ -708,6 +708,9 @@ public final class RootFile implements AutoCloseable {
 
     private static void countClasses(RootNode node, java.util.Map<String, Integer> tally) {
         for (RootNode child : node.children) {
+            if (child.isEmbedded()) {
+                continue;       // drawn in a canvas the viewer read: not a key of the file
+            }
             tally.merge(child.className, 1, Integer::sum);
             countClasses(child, tally);
         }

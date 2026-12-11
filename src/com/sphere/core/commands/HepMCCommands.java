@@ -142,6 +142,12 @@ public final class HepMCCommands {
     }
 
     static void register() {
+        // Feynman Studio draws the events held here (File › Events › From :hepmc, ':feynman hepmc', ':hepmc feynman')
+        com.sphere.core.snn.feynman.FeynEvents.holder(() -> EVENTS.isEmpty() ? null
+            : new com.sphere.core.snn.feynman.FeynEvents.Held(List.copyOf(EVENTS), current, source));
+        reg("feynman", "The current event (or that of an index) drawn in Feynman Studio: its hard process as its generator marks"
+            + " it, Alt+→ the next event; --generate every tree-level diagram of its process; --list the processes of every event,"
+            + " in the console. Usage: :hepmc feynman [index] [--generate] [--list]", HepMCCommands::feynman);
         reg("help", "What the HepMC3 commands do, in the order an analysis uses them", HepMCCommands::help);
         reg("version", "The version (HepMC3 Java Sphere); references under Citations in the console menu", (a, c) ->
             AppLogger.raw(HepMC3.VERSION_LINE));
@@ -272,6 +278,17 @@ public final class HepMCCommands {
             return false;
         }
         return true;
+    }
+
+    /** :hepmc feynman [index] [--generate] [--list] -- the event drawn in Feynman Studio, or read in the console. */
+    private static void feynman(Args a, CommandExecutionContext c) {
+        if (!haveEvents()) return;
+        final int i = (int) a.num(0, current);
+        if (i < 0 || i >= EVENTS.size()) {
+            AppLogger.error("No event " + i + ": there are " + EVENTS.size() + " (0 to " + (EVENTS.size() - 1) + ").");
+            return;
+        }
+        SnnFeynmanCommands.held(i, a.has("generate"), a.has("list"));
     }
 
     /** The event a word names, or the current one. */
@@ -472,6 +489,7 @@ public final class HepMCCommands {
         AppLogger.raw("  transform  :hepmc boost bx by bz | rotate | reflect z | shift x y z t | units MEV CM   [--all]");
         AppLogger.raw("  out        :hepmc write <file> [--format hepmc2|root|rootkeys] [--gz] [--append] | convert <in> <out.root> | dot <file.dot>");
         AppLogger.raw("  engines    :hepmc tofjet (jets: :fjet jets) | bridge [julia|root] | crosscheck");
+        AppLogger.raw("  diagrams   :hepmc feynman [i] [--generate] [--list]   the hard process in Feynman Studio (Alt+→ the next event)");
         AppLogger.raw("  trust      :hepmc validate | selftest | bench | ping | diag");
         AppLogger.raw("  ':help hepmc' gives the full usage of each; references: Citations > Citation HepMC3.");
     }

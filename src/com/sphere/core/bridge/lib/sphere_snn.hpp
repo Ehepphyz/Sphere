@@ -21,9 +21,20 @@
 // In a ROOT macro snn_load.C gives the neurons and includes this file; in Python snn.cpp(...) does. The file may be
 // included again once more neurons are in: the parts not yet compiled are then. snn-config defines SNN_HAS_<NEURON>
 // for each neuron asked and SNN_CONFIGURED; without them, a neuron is taken as there when its header can be included.
+//
+// The file itself is C++11 or newer; the gateway (cls, hub: sphere_mlink.hpp) is there from C++17 on. A library's
+// part builds in that library's standard: ROOT's own (its headers insist on it), at least C++17 for libtorch and
+// Geant4. snn-config's -std, when it gives one, says the standard of the neurons asked; a compiler whose own default
+// already covers them is given none.
 
 #ifndef SPHERE_SNN_CORE
 #define SPHERE_SNN_CORE
+
+// The standard this file needs (MSVC says its own in _MSVC_LANG); Sphere reads the number to give a compiler older
+// than that by default the -std it lacks.
+#if (defined(_MSVC_LANG) && _MSVC_LANG < 201103L) || (!defined(_MSVC_LANG) && __cplusplus < 201103L)
+#error "sphere_snn.hpp needs C++11 or newer: give this compiler -std=c++11 (or a later standard)"
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -608,10 +619,13 @@ inline TF_Tensor* tf_tensor(const std::vector<double>& values, const std::vector
 #endif
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The gateway: pyhf, and any neuron of another Python, from C++ (define SPHERE_SNN_NO_GATEWAY to leave it out)
+// The gateway: pyhf, and any neuron of another Python, from C++ (define SPHERE_SNN_NO_GATEWAY to leave it out). It
+// needs C++17 (sphere_mlink.hpp): under an older standard the rest of this file is there without it, and Sphere,
+// reading snn::cls or snn::hub in a program, gives the compiler the C++17 it then needs.
 // ---------------------------------------------------------------------------------------------------------------------
 
-#if !defined(SPHERE_SNN_NO_GATEWAY) && !defined(SPHERE_SNN_GATEWAY) && defined(__has_include)
+#if !defined(SPHERE_SNN_NO_GATEWAY) && !defined(SPHERE_SNN_GATEWAY) && defined(__has_include) && \
+    ((defined(_MSVC_LANG) && _MSVC_LANG >= 201703L) || (!defined(_MSVC_LANG) && __cplusplus >= 201703L))
 #if __has_include("sphere_mlink.hpp")
 #define SPHERE_SNN_GATEWAY
 #include "sphere_mlink.hpp"

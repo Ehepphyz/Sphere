@@ -20,7 +20,6 @@ public final class StartupDiagnostic {
 
     private static boolean autoDiscoveryEnabled = false;
     private static final Map<String, ValidationResult> results = new ConcurrentHashMap<>();
-    private static boolean configUpdated = false;
 
     private record ValidationResult(
         String label, 
@@ -48,15 +47,13 @@ public final class StartupDiagnostic {
         boolean isWin = os.contains("win");
 
         results.clear();
-        configUpdated = false;
 
-        // Detection fills the file only when there is none. An existing settings.conf
-        // is the user's, and is never completed behind their back.
+        // settings.conf: written whole where there is none, with what this machine has; completed where a key
+        // Sphere needs is absent from it. A key set is never changed, and a key left empty stays empty (the
+        // backend switched off): only an absent one is looked for.
         File confFile = new File(SettingsManager.CONFIG_FILENAME);
-        autoDiscoveryEnabled = !confFile.exists();
-        if (autoDiscoveryEnabled) {
-            saveConfiguration(sm);
-        }
+        boolean firstFile = !confFile.exists();
+        autoDiscoveryEnabled = true;
 
         // 1. Gather all system diagnostic tasks
         List<DiagnosticTarget> targets = new ArrayList<>();
@@ -68,48 +65,46 @@ public final class StartupDiagnostic {
         Map<String, String> discovered = new ConcurrentHashMap<>();
         targets.parallelStream().forEach(target -> validate(sm, target, discovered));
 
-        if (autoDiscoveryEnabled) {
-            // Folders a tool was already found in. A toolchain keeps its pieces
-            // together, so gdb missing from the PATH is usually next to the g++
-            // that was just located.
-            List<File> knownFolders = new ArrayList<>();
-            String previousSystemKey = null;
-            // The tools already written: an optional key that would only name one of them again (JAVA_ALTER found as
-            // the Java of JAVA_EXEC) gets no line, since an alternative that is the same tool is none.
-            java.util.Set<String> written = new java.util.HashSet<>();
-            for (DiagnosticTarget target : targets) {
-                String value = discovered.get(target.key());
-                if (value == null) {
-                    value = besideKnown(knownFolders, target.defaultExe(), isWin);
-                }
-                if (value != null && target.isOptional() && written.contains(sameTool(value))) {
-                    continue;
-                }
-                if (value != null) {
-                    written.add(sameTool(value));
-                }
-                if (value != null) {
-                    File folder = new File(value).getParentFile();
-                    if (folder != null && knownFolders.stream()
-                            .noneMatch(f -> f.getAbsolutePath().equals(folder.getAbsolutePath()))) {
-                        knownFolders.add(folder);
-                    }
-                }
-                if (value != null) {
-                    sm.setProperty(target.key(), value);
-                    configUpdated = true;
-                    if (isSystemPathKey(target.key())) {
-                        previousSystemKey = target.key();
-                    }
-                } else if (isSystemPathKey(target.key())) {
-                    // Written as a comment, not as an empty declaration: an empty
-                    // value means the user disabled that backend, and discovery has
-                    // no business deciding that on their behalf.
-                    sm.declarePlaceholder("SYSTEM_PATH", previousSystemKey, target.key());
-                    configUpdated = true;
-                }
+        // Folders a tool is in, and the tools already named. A toolchain keeps its pieces together, so
+        // gdb missing from the PATH is usually next to the g++ already found; and a key that would only
+        // name a tool another key names gets no line: the file says each thing once.
+        List<File> knownFolders = new ArrayList<>();
+        java.util.Set<String> named = new java.util.HashSet<>();
+        for (DiagnosticTarget target : targets) {
+            String set = sm.getProperty(target.key());
+            String here = set == null || set.isBlank() ? null : SettingsManager.toNativePath(set);
+            if (here != null) {
+                named.add(sameTool(here));
+                addFolder(knownFolders, new File(here).getParentFile());
             }
         }
+        Map<String, String> found = new java.util.LinkedHashMap<>();
+        for (DiagnosticTarget target : targets) {
+            // set, or left empty to switch it off: the file's; an alternative Java is chosen, not found
+            if (sm.getProperty(target.key()) != null || target.key().equals("JAVA_ALTER")) {
+                continue;
+            }
+            String value = discovered.get(target.key());
+            if (value == null) {
+                value = besideKnown(knownFolders, target.defaultExe(), isWin);
+            }
+            if (value == null || !named.add(sameTool(value))) {
+                continue;
+            }
+            addFolder(knownFolders, new File(value).getParentFile());
+            found.put(target.key(), value);
+        }
+        if (firstFile) {
+            found.putAll(installations());
+            found.putAll(toolchain(found, isWin));
+            if (SettingsManager.createFile(found)) {
+                AppLogger.info("settings.conf written with what this machine has (" + found.size() + " keys).");
+            }
+        } else if (!found.isEmpty()) {
+            found.forEach(sm::setProperty);
+            AppLogger.info("settings.conf completed with what this machine has: " + String.join(", ", found.keySet()) + ".");
+        }
+        sm.loadSettings();
 
         // 3. Compile the C++ bridge silently in the background
         try {
@@ -118,10 +113,6 @@ public final class StartupDiagnostic {
             // Intentionally swallowed to ensure the main UI lifecycle remains non-blocking
         }
         buildGeant4BridgeAside(sm);
-
-        if (configUpdated) {
-            saveConfiguration(sm);
-        }
 
         PythonEnvs.initialize(sm);
 
@@ -172,6 +163,7 @@ public final class StartupDiagnostic {
             targets.add(new DiagnosticTarget("WIN_CMD", "cmd.exe", "Windows CMD", true));
             targets.add(new DiagnosticTarget("WIN_POWERSHELL", "powershell.exe", "Windows PowerShell", true));
             targets.add(new DiagnosticTarget("WIN_PWSH", "pwsh.exe", "PowerShell Core", true));
+            targets.add(new DiagnosticTarget("WIN_GIT_BASH", "bash.exe", "Git Bash", true));
             targets.add(new DiagnosticTarget("WIN_WSL", "wsl.exe", "Windows Subsystem for Linux", true));
         } else {
             targets.add(new DiagnosticTarget("UNIX_BASH", "bash", "Unix Bash Shell", true));
@@ -180,28 +172,83 @@ public final class StartupDiagnostic {
         }
     }
 
-    /** Mirrors the section SettingsManager files a key under. */
+    /**
+     * [GENERAL], the other installations: ROOT, Geant4, MadGraph and Herwig, each the folder it is installed in
+     * when this machine has it, else empty (switched off), as the file's rules say. Looked for the way their own
+     * tools are: ROOTSYS and G4INSTALL, then root-config, geant4-config, mg5_aMC and Herwig on the PATH.
+     */
+    private static Map<String, String> installations() {
+        Map<String, String> found = new java.util.LinkedHashMap<>();
+        found.put("ROOT_DIR", installedIn("ROOTSYS", "root-config", "root"));
+        found.put("GEANT4_DIR", installedIn("G4INSTALL", "geant4-config"));
+        found.put("MG5_DIR", installedIn(null, "mg5_aMC"));
+        found.put("HERWIG_DIR", installedIn(null, "Herwig"));
+        return found;
+    }
+
+    /** The folder an installation is in (the one holding its bin/), or empty when this machine has none. */
+    private static String installedIn(String variable, String... tools) {
+        String set = variable == null ? null : System.getenv(variable);
+        if (set != null && !set.isBlank() && new File(set).isDirectory()) {
+            return new File(set).getAbsolutePath();
+        }
+        for (String tool : tools) {
+            String exe = autoDiscoverExecutable(tool);
+            File bin = exe == null ? null : new File(exe).getParentFile();
+            if (bin != null && bin.getParentFile() != null) {
+                return bin.getParentFile().getAbsolutePath();
+            }
+        }
+        return "";
+    }
+
+    /**
+     * [CPP_TOOLCHAIN], from the C++ compilers found: g++ then clang++, the first one the default, its path
+     * written as its key once the file is laid out (CPP_COMPILER_PATH=$GPP_DIR); on Windows the MSVC folders,
+     * empty until they are set.
+     */
+    private static Map<String, String> toolchain(Map<String, String> found, boolean isWin) {
+        Map<String, String> toolchain = new java.util.LinkedHashMap<>();
+        List<String> names = new ArrayList<>();
+        String compiler = null;
+        for (String[] c : new String[][] {{"g++", "GPP_DIR"}, {"clang++", "CLANGPP_DIR"}}) {
+            if (found.get(c[1]) != null) {
+                names.add(c[0]);
+                compiler = compiler == null ? found.get(c[1]) : compiler;
+            }
+        }
+        if (!names.isEmpty()) {
+            toolchain.put("CPP_DEFAULT_TOOLCHAIN", names.get(0));
+            toolchain.put("CPP_TOOLCHAIN_TYPE", "native");
+            toolchain.put("CPP_TOOLCHAINS", String.join(",", names));
+            toolchain.put("CPP_COMPILER_PATH", compiler);
+        }
+        if (isWin) {
+            toolchain.put("CPP_MSVC_INCLUDE", "");
+            toolchain.put("CPP_MSVC_LIB", "");
+        }
+        return toolchain;
+    }
+
+    private static void addFolder(List<File> folders, File folder) {
+        if (folder != null && folders.stream().noneMatch(f -> f.getAbsolutePath().equals(folder.getAbsolutePath()))) {
+            folders.add(folder);
+        }
+    }
+
     /** A tool's path as compared with another: separators and, on Windows, case set aside. */
     private static String sameTool(String path) {
         String p = path.trim().replace('\\', '/');
         return OSValidator.isWindows() ? p.toLowerCase(java.util.Locale.ROOT) : p;
     }
 
-    private static boolean isSystemPathKey(String key) {
-        String k = key.toUpperCase().trim();
-        if (k.startsWith("WIN_") || k.startsWith("UNIX_")) {
-            return false;
-        }
-        return k.endsWith("_EXEC") || k.endsWith("_DIR") || k.endsWith("_FWORK_DIR");
-    }
-
     private static void validate(SettingsManager sm, DiagnosticTarget target,
                                  Map<String, String> discoveries) {
         String raw = sm.getProperty(target.key);
 
-        // Handle missing key mapping
+        // Handle missing key mapping: only an absent key is looked for, an empty one is switched off
         if (raw == null || raw.trim().isEmpty()) {
-            if (autoDiscoveryEnabled) {
+            if (autoDiscoveryEnabled && raw == null) {
                 String discovered = autoDiscoverExecutable(target.defaultExe);
                 if (discovered != null) {
                     discoveries.put(target.key, discovered);
@@ -446,13 +493,5 @@ public final class StartupDiagnostic {
             if (x != y) return Integer.compare(x, y);
         }
         return 0;
-    }
-
-    private static void saveConfiguration(SettingsManager sm) {
-        try {
-            sm.save();
-        } catch (Exception e) {
-            AppLogger.error("Failed to persist environment changes: " + e.getMessage());
-        }
     }
 }

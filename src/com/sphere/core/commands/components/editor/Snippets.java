@@ -147,8 +147,9 @@ public final class Snippets {
         LanguageSpec m = LanguageSpec.CMAKE;
         add(m, "project", "CMakeLists.txt skeleton",
             "cmake_minimum_required(VERSION ${1:3.16})\nproject(${2:Analysis} LANGUAGES CXX)\n\n"
-            + "set(CMAKE_CXX_STANDARD ${3:17})\nset(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
-            + "add_executable(${4:app} ${5:main.cpp})\n$0");
+            + "add_executable(${4:app} ${5:main.cpp})\n"
+            + "# the least C++ standard the code needs: a compiler whose own is newer keeps it\n"
+            + "target_compile_features($4 PRIVATE cxx_std_${3:17})\n$0");
         add(m, "root", "build against ROOT",
             "find_package(ROOT REQUIRED COMPONENTS ${1:Core Hist Tree RIO Gpad})\n\n"
             + "add_executable(${2:analysis} ${3:analysis.cpp})\n"

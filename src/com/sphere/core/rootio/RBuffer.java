@@ -52,6 +52,11 @@ public final class RBuffer {
         return pos;
     }
 
+    /** The array the buffer reads, whole (a store copies an entry's bytes out of it). */
+    byte[] array() {
+        return data;
+    }
+
     public void position(int at) {
         pos = at;
     }

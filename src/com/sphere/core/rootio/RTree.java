@@ -97,6 +97,16 @@ public final class RTree {
         return io;
     }
 
+    /**
+     * Where the bytes ROOT wrote for a branch at an entry come from: the
+     * baskets of the file (null, the reader's own way), or a store that kept
+     * them, such as {@link CoordStore}. The bytes are decoded the same way
+     * whichever gives them, so the values are the same.
+     */
+    public interface Entries {
+        RBuffer entry(RBranch branch, long entry) throws IOException;
+    }
+
     /** One branch, and the baskets holding its entries. */
     public static final class RBranch {
         private final RTree tree;
@@ -324,14 +334,19 @@ public final class RTree {
          * List of the leaves' values for a branch of several leaves.
          */
         public Object value(long entry) throws IOException {
-            final RBuffer e = entry(entry);
+            return value(entry, null);
+        }
+
+        /** The same, the entry's bytes taken from a store rather than from the baskets (null: the baskets). */
+        public Object value(long entry, Entries from) throws IOException {
+            final RBuffer e = from == null ? entry(entry) : from.entry(this, entry);
             final ObjectReader r = tree.io().reader();
-            if (!isElement()) return leafValues(e, entry, r);
+            if (!isElement()) return leafValues(e, entry, r, from);
             final int t = type();
             final int st = streamerType();
             if (t == 3 || t == 4) return e.i32();
             if (t == 31 || t == 41) {
-                final int n = countAt(entry);
+                final int n = countAt(entry, from);
                 if (st > 0 && st < Streamers.K_OFFSET_L) return r.readBasicArray(e, st, n, "");
                 if (st == Streamers.K_TSTRING) {
                     final List<Object> out = new ArrayList<>(n);
@@ -344,6 +359,12 @@ public final class RTree {
                 return out;
             }
             if (t <= 0 && id() < 0) {
+                // TString and std::string stream themselves: a length, then the
+                // characters. Some files carry a class description of TString
+                // that lists no members, and read through it a branch of file
+                // names came back as an empty object.
+                final String cls = elementClass();
+                if (cls.equals("TString") || cls.equals("string") || cls.equals("std::string")) return e.tstring();
                 // A whole object, not split. TBranchElement::ReadLeavesMember
                 // streams it through its class description with no header of
                 // its own; only a class with a custom Streamer writes one
@@ -369,13 +390,13 @@ public final class RTree {
         }
 
         /** The size of the collection a member of a split collection belongs to, at an entry. */
-        private int countAt(long entry) throws IOException {
+        private int countAt(long entry, Entries from) throws IOException {
             final RBranch count = tree.of(b.object("fBranchCount"));
             if (count == null) throw new IOException(name() + ": its collection's count branch is missing");
-            return ((Number) count.value(entry)).intValue();
+            return ((Number) count.value(entry, from)).intValue();
         }
 
-        private Object leafValues(RBuffer e, long entry, ObjectReader r) throws IOException {
+        private Object leafValues(RBuffer e, long entry, ObjectReader r, Entries from) throws IOException {
             final List<RObject> ls = leaves();
             final List<Object> values = new ArrayList<>(ls.size());
             for (RObject leaf : ls) {
@@ -383,7 +404,7 @@ public final class RTree {
                 final RObject countLeaf = leaf.object("fLeafCount");
                 if (countLeaf != null) {
                     final RBranch cb = tree.ofLeaf(countLeaf);
-                    final Object c = cb == null ? null : cb.value(entry);
+                    final Object c = cb == null ? null : cb.value(entry, from);
                     final long count = c instanceof Number num ? num.longValue()
                         : c instanceof List<?> l && !l.isEmpty() && l.get(0) instanceof Number num2 ? num2.longValue() : 0;
                     n *= (int) count;
@@ -421,7 +442,12 @@ public final class RTree {
             return flatten(value(entry));
         }
 
-        static double[] flatten(Object v) {
+        /** The same, from a store (null: the baskets). */
+        public double[] numbers(long entry, Entries from) throws IOException {
+            return flatten(value(entry, from));
+        }
+
+        public static double[] flatten(Object v) {
             if (v == null) return new double[0];
             if (v instanceof Number n) return new double[]{n.doubleValue()};
             if (v instanceof Boolean bo) return new double[]{bo ? 1 : 0};

@@ -31,7 +31,10 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JOptionPane;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
 import javax.swing.JRadioButton;
 import javax.swing.JRootPane;
 import javax.swing.JScrollPane;
@@ -161,6 +164,77 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         {"octagon", "stop", "Stop: the event goes no further"}};
 
     private final GraphCanvas canvas = new GraphCanvas(this);
+    /** The program in SphereCoder (:scode), one with the graph both ways. */
+    private final GraphCodeLink link = new GraphCodeLink(this);
+
+    GraphCanvas canvas() {
+        return canvas;
+    }
+
+    // ---- the graph cortex kept running, one per platform: programs written and read back in hundredths of a second
+    private final Map<String, GraphServer> servers = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** What a program written off Swing's thread needs, taken on it: the language, where it runs, the graph as held. */
+    record ProgramAsk(String lang, String distro, String path, String graph) {
+    }
+
+    /** Taken on Swing's thread: the graph as the window holds it now (saved or not), where its program is written. */
+    ProgramAsk programAsk(String lang) {
+        final String distro = sideFor(lang);
+        return new ProgramAsk(lang, distro, pathFor(distro), canvas.model.toJson());
+    }
+
+    /**
+     * A request to the cortex kept running on the platform asked: its answer's JSON, or null when that cortex cannot
+     * answer (the caller then starts a cortex for the request, from the graph saved on disk).
+     */
+    String served(String cmd, ProgramAsk a, String text) {
+        final StringBuilder r = new StringBuilder("{\"cmd\":").append(GraphServer.quoted(cmd)).append(",\"lang\":")
+            .append(GraphServer.quoted(a.lang())).append(",\"path\":").append(GraphServer.quoted(a.path())).append(",\"graph\":")
+            .append(a.graph());
+        if (text != null) {
+            r.append(",\"text\":").append(GraphServer.quoted(text));
+        }
+        r.append('}');
+        final GraphServer server = servers.computeIfAbsent(a.distro() == null ? "" : a.distro(), k -> new GraphServer(a.distro()));
+        if (!server.ready()) {
+            server.warm();           // warmed meanwhile; this request goes the way it always went
+            return null;
+        }
+        try {
+            return server.ask(r.toString(), 60_000);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** A request that carries no graph (the catalog, a ping) to the cortex kept running on a platform; null when it cannot. */
+    String servedPlain(String cmd, String distro) {
+        final GraphServer server = servers.computeIfAbsent(distro == null ? "" : distro, k -> new GraphServer(distro));
+        if (!server.ready()) {
+            server.warm();
+            return null;
+        }
+        try {
+            return server.ask("{\"cmd\":" + GraphServer.quoted(cmd) + "}", 600_000);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** A graph's program as JSON: from the cortex kept running, else from one started for it (the graph saved on disk). */
+    String programJson(ProgramAsk a) throws IOException {
+        final String got = served("generate", a, null);
+        return got != null ? got : cortexJson(List.of("graph", "generate", a.path(), "--lang", a.lang()), a.distro(), 300, line -> { });
+    }
+
+    String language() {
+        return language;
+    }
+
+    void statusChanged() {
+        updateStatus();
+    }
     private GraphCatalog catalog = GraphCatalog.fallback();
     private final JPanel ribbonCards = new JPanel(new CardLayout());
     private final JPanel ribbonTabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -177,7 +251,21 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
             super.paintComponent(g);
         }
     };
-    private final Props properties = new Props();
+    private Props properties = new Props();          // the side panel, or a Properties window being built
+    private final Props sideProperties = properties;
+    private int sideBuiltWidth = -1;                  // the column's width when it was built last
+    private boolean sidePending;                      // a build asked for while a field of the column had the keys
+    /** The keyboard has left the column: what was asked for meanwhile is built now. */
+    private final PropertyChangeListener focusWatch = e -> {
+        if (sidePending && !typingInSide()) {
+            SwingUtilities.invokeLater(() -> {
+                if (sidePending) {
+                    showProperties();
+                }
+            });
+        }
+    };
+    private int noteWidthFor;                         // a Properties window's width while it is built
     private final JScrollPane propScroll = new JScrollPane(properties, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
         JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
     private final JTextPane log = new JTextPane();
@@ -210,6 +298,14 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         {"Top pairs, a cut", "top quark pairs at 13 TeV, anti-kt jets R=0.4, histogram of each jet pt, only events with at least 4 jets, 200 events"},
         {"Z events to HepMC3", "Z bosons at 13.6 TeV, histogram of the leading jet pt, write events to hepmc, 200 events"},
         {"Pions in iron", "50 GeV pions in an iron calorimeter 60 cm deep, histogram of the energy deposited in 40 bins, 100 events"}};
+
+    static {          // the recipes are graphs the network learns what follows what from (GraphSense)
+        final List<String> said = new ArrayList<>();
+        for (String[] r : RECIPES) {
+            said.add(r[1]);
+        }
+        GraphSense.recipes = List.copyOf(said);
+    }
     private boolean restylePending;
     private final PropertyChangeListener themeListener = e -> themeChanged();
 
@@ -232,7 +328,9 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         propScroll.getViewport().addComponentListener(new ComponentAdapter() {
             @Override
             public void componentResized(ComponentEvent e) {
-                reflow.restart();
+                if (Math.abs(sideWidth() - sideBuiltWidth) > 4) {     // a scroll bar shown or hidden changes nothing
+                    reflow.restart();
+                }
             }
         });
         final JPanel right = titled("Properties", propScroll);
@@ -283,6 +381,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
             }
         });
         keys();
+        java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener("permanentFocusOwner", focusWatch);
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
@@ -367,7 +466,19 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
         @Override
         public void updateUI() {
-            setUI(new BasicButtonUI());
+            setUI(new BasicButtonUI() {
+                @Override
+                protected void paintText(Graphics g, JComponent c, Rectangle r, String text) {
+                    if (c.isEnabled()) {
+                        super.paintText(g, c, r, text);
+                        return;
+                    }
+                    // a command that cannot run now: its name flat and gray, as Creo greys it (Swing's own is embossed)
+                    g.setColor(CreoLook.disabled());
+                    javax.swing.plaf.basic.BasicGraphicsUtils.drawString(c, (Graphics2D) g, text, r.x,
+                        r.y + c.getFontMetrics(c.getFont()).getAscent());
+                }
+            });
         }
 
         @Override
@@ -418,6 +529,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         tab("Modules", "modules", false);
         tab("Arrows", "arrows", false);
         tab("Program", "program", false);
+        tab("Feynman", "feynman", false);
         tab("View", "view", false);
         head.add(ribbonTabs, BorderLayout.CENTER);
         ribbonCards.setPreferredSize(new Dimension(100, 104));
@@ -428,6 +540,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         pageModules();
         pageArrows();
         pageProgram();
+        pageFeynman();
         pageView();
         select("cells");
         return head;
@@ -538,11 +651,13 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         return p;
     }
 
-    /** A large button: its icon above, its name below on one or two lines. */
+    /**
+     * A large button: its icon above, its name below on one line -- plain text, never HTML (whose look any style sheet
+     * of the application could change).
+     */
     private Flat big(String text, Icon icon, String tip, Runnable action) {
         final Font font = CreoLook.ui(11f, false);
-        final String[] lines = split(text);
-        final Flat b = new Flat(lines.length == 1 ? text : "<html><center>" + esc(lines[0]) + "<br>" + esc(lines[1]) + "</center></html>", icon);
+        final Flat b = new Flat(text, icon);
         b.setVerticalTextPosition(SwingConstants.BOTTOM);
         b.setHorizontalTextPosition(SwingConstants.CENTER);
         b.setIconTextGap(2);
@@ -550,26 +665,43 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         b.setToolTipText(tip);
         b.addActionListener(e -> action.run());
         final FontMetrics fm = b.getFontMetrics(font);
-        int w = 0;
-        for (String l : lines) {
-            w = Math.max(w, fm.stringWidth(l));
-        }
-        b.setPreferredSize(new Dimension(Math.max(56, w + 16), 72));
+        b.setPreferredSize(new Dimension(Math.max(56, fm.stringWidth(text) + 18), 72));
         return b.fix();
     }
 
-    /** A name of more than ten letters on two lines, cut at the space nearest its middle. */
-    private static String[] split(String text) {
-        if (text.length() <= 10 || !text.contains(" ")) {
-            return new String[]{text};
-        }
-        int best = -1;
-        for (int i = 0; i < text.length(); i++) {
-            if (text.charAt(i) == ' ' && (best < 0 || Math.abs(i - text.length() / 2) < Math.abs(best - text.length() / 2))) {
-                best = i;
+    /**
+     * A kind's name on the ribbon, on one line: its group already names the library ("FastJet"), so the button names the
+     * thing ("Jets"); the full name stays in its tooltip.
+     */
+    private static String ribbonName(Kind k) {
+        String t = k.title();
+        for (String w : new String[]{k.family(), k.module()}) {
+            if (w != null && !w.isBlank()) {
+                t = t.replaceAll("(?i)(^|\\s)" + java.util.regex.Pattern.quote(w) + "(?=\\s|$)", " ");
             }
         }
-        return new String[]{text.substring(0, best), text.substring(best + 1)};
+        t = t.trim().replaceAll("\\s+", " ");
+        if (t.isEmpty() || t.equals(k.title())) {
+            return k.title();
+        }
+        return Character.toUpperCase(t.charAt(0)) + t.substring(1);
+    }
+
+    /** A spinner of the ribbon drawn as the window is, in its theme: no dark box of the look and feel's own. */
+    private static void styleSpinner(JSpinner s) {
+        if (s == null || !(s.getEditor() instanceof JSpinner.DefaultEditor ed)) {
+            return;
+        }
+        final javax.swing.JFormattedTextField t = ed.getTextField();
+        if (t.getUI().getClass() != javax.swing.plaf.basic.BasicFormattedTextFieldUI.class) {
+            t.setUI(new javax.swing.plaf.basic.BasicFormattedTextFieldUI());      // a UI that draws the colors it is given
+        }
+        t.setOpaque(true);
+        t.setBackground(CreoLook.panel());
+        t.setForeground(CreoLook.text());
+        t.setCaretColor(CreoLook.text());
+        t.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 4));
+        s.setBorder(BorderFactory.createLineBorder(CreoLook.line()));
     }
 
     private Flat small(String text, Icon icon, String tip, Runnable action) {
@@ -593,15 +725,28 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
     private void pageGraph() {
         final JPanel p = pageOf("graph");
-        p.add(group("Graph", big("New", CreoLook.icon("new", 30), "An empty graph (Ctrl+N)", this::newGraph),
+        p.setLayout(new BorderLayout());
+        final JPanel groups = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        groups.setOpaque(false);
+        p.add(groups, BorderLayout.WEST);
+        // the window's own command, alone at the far right of the ribbon
+        final JPanel window = group("Window", big("Close", CreoLook.icon("close", 30),
+            "Close this window (Ctrl+W); a graph changed since it was saved is asked about first", this::close));
+        window.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, CreoLook.line()),
+            BorderFactory.createEmptyBorder(2, 5, 2, 5)));
+        final JPanel east = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));     // its own height, as every other group
+        east.setOpaque(false);
+        east.add(window);
+        p.add(east, BorderLayout.EAST);
+        groups.add(group("Graph", big("New", CreoLook.icon("new", 30), "An empty graph (Ctrl+N)", this::newGraph),
             big("Open", CreoLook.icon("open", 30), "Open a graph (.snng) (Ctrl+O)", this::openDialog),
             big("Save", CreoLook.icon("save", 30), "Save the graph (Ctrl+S)", this::save),
-            big("Save as", CreoLook.icon("saveas", 30), "Save the graph under another name", this::saveAs)));
-        p.add(group("Edit", big("Undo", CreoLook.icon("undo", 30), "Ctrl+Z", this::undo),
+            big("Save as", CreoLook.icon("saveas", 30), "Save the graph under another name, or as its C++, Python or Julia program", this::saveAs)));
+        groups.add(group("Edit", big("Undo", CreoLook.icon("undo", 30), "Ctrl+Z", this::undo),
             big("Redo", CreoLook.icon("redo", 30), "Ctrl+Y", this::redo),
             big("Duplicate", CreoLook.icon("duplicate", 30), "Ctrl+D", canvas::duplicateSelection),
             big("Delete", CreoLook.icon("delete", 30), "Delete", canvas::deleteSelection)));
-        p.add(group("Examples", big("Jets", CreoLook.icon("jets", 30),
+        groups.add(group("Examples", big("Jets", CreoLook.icon("jets", 30),
                 "LHAPDF -> Pythia8 -> FastJet -> ROOT and HepMC3: a decision if / else if / else, a loop for each jet", () -> example("jets")),
             big("Calorimeter", CreoLook.icon("calorimeter", 30), "A particle gun -> Geant4 -> ROOT, a red arrow on error",
                 () -> example("calorimeter"))));
@@ -624,9 +769,11 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
         for (Map.Entry<String, List<Kind>> f : libraries.entrySet()) {
             final List<JComponent> buttons = new ArrayList<>();
+            final List<String> names = f.getValue().stream().map(GraphWindow::ribbonName).toList();
+            final boolean distinct = new java.util.HashSet<>(names).size() == names.size();
             for (Kind k : f.getValue()) {
-                buttons.add(big(k.title(), CreoLook.shapeIcon(catalog.shapeOf(k.role()), CreoLook.family(k.family()), 28), tip(k),
-                    () -> canvas.addKind(k.kind())));
+                buttons.add(big(distinct ? ribbonName(k) : k.title(), CreoLook.shapeIcon(catalog.shapeOf(k.role()), CreoLook.family(k.family()), 28),
+                    tip(k), () -> canvas.addKind(k.kind())));
             }
             p.add(group(f.getKey(), buttons.toArray(new JComponent[0])));
         }
@@ -654,7 +801,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
             recipes.add(small(r[0], CreoLook.icon("spark", 16), "<html><b>" + esc(r[0]) + "</b><br><i>" + esc(r[1]) + "</i></html>",
                 () -> build(r[1])));
         }
-        p.add(group("Describe", big("Describe a graph", CreoLook.icon("spark", 30), "<html>Write what you want, in plain English: the "
+        p.add(group("Describe", big("Describe", CreoLook.icon("spark", 30), "<html>Write what you want, in plain English: the "
             + "network builds the graph, wires it and says what it understood (Ctrl+K)</html>", () -> {
                 ask.requestFocusInWindow();
                 say("Describe it in the field at the top right, e.g. \"pythia8 at 13 TeV, anti-kt jets R=0.4, histogram of the leading jet "
@@ -665,22 +812,167 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
                 this::arrange),
             big("Fix all", CreoLook.icon("doctor", 30), "Every problem the network knows how to fix, fixed", this::fixAll),
             big("Explain", CreoLook.icon("explain", 30), "What the graph does, in words: the methods paragraph of a paper", this::explain)));
-        p.add(group("Ask anywhere", note2("Type on the graphics area, double-click it,", "or drop an arrow in the void: what fits is offered")));
     }
 
-    /** Lines of gray text in the ribbon, each a plain label (sized to its own text). */
-    private static JPanel note2(String... lines) {
-        final JPanel p = new JPanel(new GridLayout(lines.length, 1, 0, 2));
-        p.setOpaque(false);
-        p.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
-        for (String line : lines) {
-            final JLabel l = new JLabel(line);
-            l.setFont(CreoLook.ui(11f, false));
-            l.putClientProperty("tone", "dim");
-            l.setPreferredSize(new Dimension(l.getPreferredSize().width + 14, l.getPreferredSize().height));
-            p.add(l);
+    // ------------------------------------------------------------------------------------------------------------------
+    // Values said in words: "set R to 0.6", "bins 80", "events 1000", "algorithm kt", "plot off"
+    // ------------------------------------------------------------------------------------------------------------------
+
+    private static final java.util.regex.Pattern NUMBER_SAID =
+        java.util.regex.Pattern.compile("(?<![\\w.])[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?(?![\\w.])");
+    private static final java.util.Set<String> FILLER = java.util.Set.of("set", "change", "make", "put", "to", "the", "of", "a", "an",
+        "at", "as", "is", "be", "on", "in", "for", "its", "it", "value", "gev", "mev", "tev", "cm", "mm", "m", "degrees");
+    /** Words a physicist says for a parameter that its name does not (matched against its name and its doc as well). */
+    private static final Map<String, List<String>> SAID_FOR = Map.of(
+        "radius", List.of("r"), "cut", List.of("ptmin", "min", "minimum", "threshold"), "threshold", List.of("ptmin", "min", "minimum"),
+        "energy", List.of("e", "energy", "ecm"), "bins", List.of("bins", "nbins"), "range", List.of("lo", "hi", "xmin", "xmax"));
+
+    private static List<String> tokens(String text) {
+        final List<String> out = new ArrayList<>();
+        for (String w : GraphPlanner.fold(text == null ? "" : text).split("[^a-z0-9]+")) {
+            if (!w.isEmpty()) {
+                out.add(w);
+            }
         }
-        return p;
+        return out;
+    }
+
+    /**
+     * The values a sentence sets, best first: every parameter of every cell (and the graph's events and seed) whose name,
+     * doc or cell the words name, given the number the sentence holds, or the choice or switch it names. Each item
+     * sets one value (one step of the history) and lights its cell.
+     */
+    List<QuickAdd.Item> valueEdits(String q) {
+        final List<QuickAdd.Item> out = new ArrayList<>();
+        if (q.isEmpty()) {
+            return out;
+        }
+        String number = null;
+        int at = -1;
+        int end = -1;
+        final java.util.regex.Matcher nm = NUMBER_SAID.matcher(q);
+        while (nm.find()) {
+            number = nm.group();
+            at = nm.start();
+            end = nm.end();
+        }
+        final String rest = number == null ? q : q.substring(0, at) + " " + q.substring(end);
+        final List<String> said = new ArrayList<>();
+        for (String w : tokens(rest)) {
+            if (!FILLER.contains(w)) {
+                said.add(w);
+            }
+        }
+        if (said.isEmpty()) {
+            return out;
+        }
+        final Double value = number == null ? null : Double.valueOf(number);
+        final Cell selected = selectedCell();
+        // the graph's own values
+        if (value != null) {
+            for (String[] gv : new String[][]{{"events", "events per run, the number of events"}, {"seed", "random seed, the seed of the random numbers"}}) {
+                if (said.contains(gv[0]) || said.contains(gv[0].replaceAll("s$", ""))) {
+                    final long v = Math.round(value);
+                    final long was = "events".equals(gv[0]) ? canvas.model.events : canvas.model.seed;
+                    out.add(new QuickAdd.Item("Set the graph's " + gv[0] + " to " + v, "now " + was + " · " + gv[1], CreoLook.icon("spark", 22), 14,
+                        () -> {
+                            canvas.model.remember();
+                            if ("events".equals(gv[0])) {
+                                canvas.model.events = (int) Math.max(1, v);
+                            } else {
+                                canvas.model.seed = Math.max(1, v);
+                            }
+                            canvas.model.modified = true;
+                            modelChanged();
+                            say("✓ The graph's " + gv[0] + ": " + was + " → " + v, false);
+                        }));
+                }
+            }
+        }
+        record Hit(Cell cell, ParamInfo p, Object value, double score) {
+        }
+        final List<Hit> hits = new ArrayList<>();
+        for (Cell c : canvas.model.cells) {
+            final Kind k = canvas.kindOf(c);
+            if (k == null) {
+                continue;
+            }
+            final List<String> where = tokens(c.title + " " + k.title() + " " + c.id + " " + k.module());
+            for (ParamInfo p : k.params()) {
+                final List<String> name = tokens(p.name());
+                final List<String> doc = tokens(p.doc());
+                double score = 0;
+                boolean aboutParam = false;
+                boolean allPlaced = true;
+                for (String w : said) {
+                    boolean placed = false;
+                    if (name.contains(w) || p.name().equalsIgnoreCase(w)) {
+                        score += 4;
+                        aboutParam = placed = true;
+                    } else if (SAID_FOR.getOrDefault(w, List.of()).stream().anyMatch(x -> name.contains(x) || p.name().equalsIgnoreCase(x))) {
+                        score += 3;
+                        aboutParam = placed = true;
+                    } else if (w.length() >= 2 && name.stream().anyMatch(n -> n.startsWith(w))) {
+                        score += 2.5;          // "pt" for ptmin, "eta" for etamax
+                        aboutParam = placed = true;
+                    } else if (doc.contains(w) || w.length() >= 3 && doc.contains(w + "s")) {
+                        score += 1.5;
+                        aboutParam = placed = true;
+                    } else if (where.contains(w) || where.contains(w + "s") || w.endsWith("s") && where.contains(w.substring(0, w.length() - 1))) {
+                        score += 1;
+                        placed = true;
+                    } else if ("choice".equals(p.type()) && p.choices().stream().anyMatch(ch -> ch.equalsIgnoreCase(w))) {
+                        placed = true;      // the choice itself, said
+                    } else if ("bool".equals(p.type()) && List.of("on", "off", "yes", "no", "true", "false").contains(w)) {
+                        placed = true;
+                    }
+                    allPlaced &= placed;
+                }
+                if (!aboutParam || !allPlaced) {
+                    continue;
+                }
+                Object v = null;
+                switch (p.type()) {
+                    case "number" -> v = value;
+                    case "integer" -> v = value == null ? null : (Object) Math.round(value);
+                    case "choice" -> {
+                        for (String ch : p.choices()) {
+                            if (said.stream().anyMatch(ch::equalsIgnoreCase)) {
+                                v = ch;
+                            }
+                        }
+                    }
+                    case "bool" -> {
+                        if (said.stream().anyMatch(w -> List.of("on", "yes", "true").contains(w))) {
+                            v = Boolean.TRUE;
+                        } else if (said.stream().anyMatch(w -> List.of("off", "no", "false").contains(w))) {
+                            v = Boolean.FALSE;
+                        }
+                    }
+                    default -> v = null;     // a text: too easily misread from a sentence
+                }
+                if (v == null) {
+                    continue;
+                }
+                hits.add(new Hit(c, p, v, score + (c == selected ? 1.5 : 0)));
+            }
+        }
+        hits.sort((x, y) -> Double.compare(y.score(), x.score()));
+        for (Hit h : hits.subList(0, Math.min(4, hits.size()))) {
+            final Object was = h.cell().params.getOrDefault(h.p().name(), h.p().fallback());
+            final String shown = h.value() instanceof Double d && d == Math.rint(d) ? String.valueOf(d.longValue()) : String.valueOf(h.value());
+            out.add(new QuickAdd.Item("Set " + h.cell().title + " · " + h.p().name() + " = " + shown,
+                "now " + number(was) + (h.p().doc() == null || h.p().doc().isBlank() ? "" : " · " + h.p().doc()),
+                CreoLook.shapeIcon(canvas.shapeOf(h.cell()), CreoLook.family(canvas.familyOf(h.cell())), 22), 10 + h.score(), () -> {
+                    canvas.model.remember();
+                    h.cell().params.put(h.p().name(), h.value());
+                    canvas.model.modified = true;
+                    modelChanged();
+                    canvas.flash(List.of(h.cell().id));
+                    say("✓ " + h.cell().title + " · " + h.p().name() + ": " + number(was) + " → " + shown, false);
+                }));
+        }
+        return out;
     }
 
     private Cell selectedCell() {
@@ -700,9 +992,9 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
      */
     List<QuickAdd.Item> suggestions(String query, Point2D world, Cell from, String port) {
         final String q = query == null ? "" : query.trim();
-        final List<QuickAdd.Item> out = new ArrayList<>();
+        final List<QuickAdd.Item> out = new ArrayList<>(valueEdits(q));
         final GraphPlanner planner = new GraphPlanner(catalog);
-        if (q.split("\\s+").length >= 3) {
+        if (q.split("\\s+").length >= 3 && out.isEmpty()) {
             final GraphPlanner.Built b = planner.describe(q);
             if (!b.graph().cells.isEmpty()) {
                 out.add(new QuickAdd.Item("Build the graph: " + q, b.graph().cells.size() + " cells · "
@@ -944,7 +1236,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         return s.toString();
     }
 
-    private static String languageTitle(String l) {
+    static String languageTitle(String l) {
         return switch (l) {
             case "cpp" -> "C++";
             case "python" -> "Python";
@@ -981,7 +1273,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
                         canvas.addModule(m);
                     }
                 });
-            final String where = "julia".equals(lang) && cppSideCache != null ? "Windows" : catalog.side.isEmpty() ? "" : catalog.side;
+            final String from = installedFrom.getOrDefault(lang, catalog.side);
+            final String where = from == null || from.isEmpty() ? "" : Snn.platform(from);
             final JLabel count = new JLabel(mods.isEmpty() ? "nothing installed for it" : mods.size() + " installed"
                 + (where.isEmpty() ? "" : " (" + where + ")"));
             count.setFont(CreoLook.ui(10.5f, false));
@@ -1048,12 +1341,17 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
         languageButtons.get(language).on = true;
         p.add(group("Language", langs.toArray(new JComponent[0])));
-        p.add(group("Program", big("Show the code", CreoLook.icon("code", 30), "The program written in the three languages, a click on a "
+        p.add(group("Program", big("Code", CreoLook.icon("code", 30), "The program written in the three languages, a click on a "
                 + "line selecting its cell", this::showCode),
             big("Run", CreoLook.icon("run", 30), "Written, built and run where its modules are (F5)", () -> run(language, null)),
-            big("Verify 3 languages", CreoLook.icon("verify", 30), "The same graph in C++, Python and Julia, its results compared bin by bin",
+            big("Verify", CreoLook.icon("verify", 30), "The same graph run in C++, Python and Julia, its results compared bin by bin",
                 this::verify),
             big("Stop", CreoLook.icon("stop", 30), "Stops the run", this::stop)));
+        p.add(group("SphereCoder", big(":scode", CreoLook.icon("scode", 30), "<html><b>The program in SphereCoder</b>, in the language chosen, "
+                + "one with the graph:<br>a value, a choice, a condition or a code cell's code changed there changes the graph<br>"
+                + "(the cells it changed light up; Ctrl+Z here takes it back), and the graph changed here rewrites it.</html>", link::open),
+            big("Rewrite", CreoLook.icon("rewrite", 30), "The program in :scode written again from the graph, its hand edits the graph "
+                + "cannot hold dropped", () -> link.rewriteFromGraph(true))));
         final JSpinner events = new JSpinner(new SpinnerNumberModel(100, 1, 100_000_000, 10));
         events.setPreferredSize(new Dimension(100, 26));
         events.addChangeListener(e -> {
@@ -1090,6 +1388,189 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         })));
         eventsSpinner = events;
         seedSpinner = seed;
+        styleSpinner(events);
+        styleSpinner(seed);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // Feynman diagrams
+    // ------------------------------------------------------------------------------------------------------------------
+
+    private final JTextField feynProcess = new JTextField("e+ e- > mu+ mu-");
+
+    /**
+     * The Feynman page: a process typed is drawn (every tree-level diagram of the Standard Model), and its diagrams go
+     * where they are wanted -- a PDF, a program in C++, ROOT, Python or Julia, a cell of this graph -- or the choice of
+     * all of them is offered ("Draw"). The studio draws, checks and edits them by hand.
+     */
+    private void pageFeynman() {
+        final JPanel p = pageOf("feynman");
+        feynProcess.setFont(CreoLook.ui(12.5f, false));
+        feynProcess.setPreferredSize(new Dimension(250, 27));
+        feynProcess.setToolTipText("<html>A process, as MadGraph writes it: <b>e+ e- &gt; mu+ mu-</b>, <b>g g &gt; t t~</b>,"
+            + " <b>u u~ &gt; z &gt; e+ e-</b>, <b>p p &gt; t t~ / z</b>, <b>QED&lt;=4</b>.<br>Enter draws it and offers where it goes.</html>");
+        feynProcess.addActionListener(e -> feynmanTo(null));
+        final JLabel what = new JLabel("Process (as MadGraph writes it)");
+        what.setFont(CreoLook.ui(10.5f, false));
+        what.putClientProperty("tone", "dim");
+        final JPanel field = new JPanel(new BorderLayout(0, 3));
+        field.setOpaque(false);
+        field.setBorder(BorderFactory.createEmptyBorder(9, 4, 0, 6));
+        field.add(what, BorderLayout.NORTH);
+        field.add(feynProcess, BorderLayout.CENTER);
+        final Flat[] examples = new Flat[1];
+        examples[0] = small("Examples", FeynIcons.of("logo", 16), "Processes to start from", () -> {
+            final JPopupMenu m = new JPopupMenu();
+            for (String[] ex : new String[][]{{"e+ e- > mu+ mu-", "muon pairs"}, {"e+ e- > e+ e-", "Bhabha"}, {"e- a > e- a", "Compton"},
+                {"u u~ > z > e+ e-", "Drell-Yan"}, {"u d~ > w+ > e+ ve", "a W"}, {"g g > t t~", "top pairs"}, {"g g > g g", "gluons"},
+                {"e+ e- > w+ w-", "W pairs"}, {"e+ e- > z h", "Higgs-strahlung"}}) {
+                final JMenuItem it = new JMenuItem(ex[0] + "     " + ex[1]);
+                it.addActionListener(a -> feynProcess.setText(ex[0]));
+                m.add(it);
+            }
+            m.show(examples[0], 0, examples[0].getHeight());
+        });
+        field.add(examples[0], BorderLayout.SOUTH);
+        p.add(group("Process", field, big("Draw", FeynIcons.of("generate", 30), "The diagrams of the process drawn, then the choice of"
+            + " where they go: a PDF, a C++, ROOT, Python or Julia program, this graph (Enter)", () -> feynmanTo(null))));
+        p.add(group("Studio", big("Studio", FeynIcons.of("studio", 30), "The Feynman studio: draw by hand, generate, check the physics,"
+            + " export, insert", FeynStudio::open), big("Templates", FeynIcons.of("templates", 30),
+            "The diagrams every physicist draws (the studio opens on the one chosen)", this::feynmanTemplates)));
+        p.add(group("Export", big("PDF", FeynIcons.of("pdf", 30), "The diagrams of the process as a PDF (a page each, or a contact sheet)",
+            () -> feynmanTo("pdf")), stack(List.of(
+            small("Contact sheet", FeynIcons.of("sheet", 18), "Several diagrams to an A4 page, each with its words",
+                () -> feynmanTo("sheet")),
+            small("LaTeX (TikZ)", FeynIcons.of("tikz", 18), "A tikzpicture each, to paste into a paper", () -> feynmanTo("tikz"))))));
+        p.add(group("Insert into a program",
+            big("C++", CreoLook.icon("cpp", 30), "A C++ program drawing the diagrams (SVG and PDF, no library needed)",
+                () -> feynmanTo("CPP")),
+            big("ROOT", FeynIcons.of("root", 30), "A ROOT macro of TCurlyLine, TCurlyArc, TArc and TLatex", () -> feynmanTo("ROOT")),
+            big("Python", CreoLook.icon("python", 30), "A Python program drawing the diagrams with matplotlib", () -> feynmanTo("PYTHON")),
+            big("Julia", CreoLook.icon("julia", 30), "A Julia program drawing the diagrams (SVG and PDF, no package)",
+                () -> feynmanTo("JULIA"))));
+        p.add(group("Insert into this graph", big("Cell", FeynIcons.of("graph", 30), "A cell of this graph drawing the diagrams of the"
+            + " process at the end of a run, into the Plots tab (C++, Python or Julia: the graph's language)", () -> feynmanCell(false)),
+            stack(List.of(
+                small("Cell with ROOT", FeynIcons.of("root", 18), "The same, its C++ drawing with ROOT's TCurlyLine and TLatex",
+                    () -> feynmanCell(true)),
+                small("Edit the cell", FeynIcons.of("studio", 18), "The diagrams of the Feynman cell selected, in the studio",
+                    () -> editFeynman(selectedCell()))))));
+    }
+
+    /** The diagrams of the process typed, drawn in the studio, then sent where asked (or every place offered). */
+    private void feynmanTo(String where) {
+        final String process = feynProcess.getText().trim();
+        if (process.isEmpty()) {
+            say("Feynman: type a process first (e+ e- > mu+ mu-, g g > t t~)", true);
+            feynProcess.requestFocusInWindow();
+            return;
+        }
+        FeynStudio.openAndSend(process, where);
+    }
+
+    private void feynmanTemplates() {
+        final JPopupMenu m = new JPopupMenu();
+        for (Map.Entry<String, List<com.sphere.core.snn.feynman.FeynTemplates.Template>> f
+            : com.sphere.core.snn.feynman.FeynTemplates.byFamily().entrySet()) {
+            final JMenu fam = new JMenu(f.getKey());
+            for (com.sphere.core.snn.feynman.FeynTemplates.Template t : f.getValue()) {
+                final JMenuItem it = new JMenuItem(t.name());
+                it.setToolTipText(t.note());
+                it.addActionListener(a -> FeynStudio.open(List.of(t.diagram()), "the template " + t.name()));
+                fam.add(it);
+            }
+            m.add(fam);
+        }
+        final Point at = getMousePosition();
+        m.show(this, at == null ? 200 : at.x, at == null ? 120 : at.y);
+    }
+
+    /** A cell drawing the diagrams of the process typed, put into this graph. */
+    private void feynmanCell(boolean root) {
+        final String process = feynProcess.getText().trim();
+        if (process.isEmpty()) {
+            say("Feynman: type a process first (e+ e- > mu+ mu-, g g > t t~)", true);
+            feynProcess.requestFocusInWindow();
+            return;
+        }
+        say("Feynman: the diagrams of " + process + "...", false);
+        worker.submit(() -> {
+            try {
+                final com.sphere.core.snn.feynman.FeynGenerator.Result r = com.sphere.core.snn.feynman.FeynGenerator.generate(process);
+                SwingUtilities.invokeLater(() -> {
+                    for (String m : r.messages()) {
+                        say("Feynman: " + m, false);
+                    }
+                    if (r.count() == 0) {
+                        say("Feynman: " + process + " has no tree-level diagram" + (process.contains(" h") ? " (g g > h needs HEFT: the studio"
+                            + " has it, Process › HEFT)" : ""), true);
+                        return;
+                    }
+                    addFeynmanCell(r.diagrams(), root);
+                });
+            } catch (com.sphere.core.snn.feynman.FeynGenerator.ProcessException | RuntimeException e) {
+                SwingUtilities.invokeLater(() -> say("Feynman: " + process + ": " + e.getMessage(), true));
+            }
+        });
+    }
+
+    /** Puts a cell drawing these diagrams into the graph of the ':snn' window, opening it when it is not. */
+    public static void insertFeynman(List<com.sphere.core.snn.feynman.FeynDiagram> diagrams, boolean root) {
+        SwingUtilities.invokeLater(() -> {
+            if (current == null || !current.isDisplayable()) {
+                current = new GraphWindow(null);
+                current.setVisible(true);
+            } else {
+                current.toFront();
+                current.setState(JFrame.NORMAL);
+            }
+            final GraphWindow w = current;
+            if (w.exampleLoading) {
+                w.afterExample.add(() -> w.addFeynmanCell(diagrams, root));
+            } else {
+                w.addFeynmanCell(diagrams, root);
+            }
+        });
+    }
+
+    private void addFeynmanCell(List<com.sphere.core.snn.feynman.FeynDiagram> diagrams, boolean root) {
+        if (diagrams.isEmpty()) {
+            return;
+        }
+        final Point2D at = canvas.freeSpot();
+        final Cell c = canvas.make("code", at.getX(), at.getY());
+        FeynCell.fill(c, diagrams, root);
+        canvas.add(c);
+        canvas.center(c);
+        select("feynman");
+        say("✓ " + c.title + ": a cell drawing " + diagrams.size() + " diagram" + (diagrams.size() == 1 ? "" : "s")
+            + " at the end of a run, into the Plots tab (" + (root ? "ROOT" : "C++") + ", Python or Julia: the graph's language)."
+            + " A double click opens it in the Feynman studio.", false);
+    }
+
+    /** The diagrams of a Feynman cell opened in the studio; "Update" there gives them back to the cell. */
+    @Override
+    public void editFeynman(Cell c) {
+        if (!FeynCell.is(c)) {
+            say("Feynman: select a cell of Feynman diagrams first (or make one: Feynman › Cell)", true);
+            return;
+        }
+        final boolean root = FeynCell.root(c);
+        FeynStudio.edit(FeynCell.diagrams(c), c.title, ds -> SwingUtilities.invokeLater(() -> {
+            if (ds.isEmpty()) {
+                return;
+            }
+            if (!canvas.model.cells.contains(c)) {
+                say("Feynman: the cell is no longer in the graph; a new one is made", false);
+                addFeynmanCell(ds, root);
+                return;
+            }
+            canvas.model.remember();
+            FeynCell.fill(c, ds, root);
+            modelChanged();
+            canvas.repaint();
+            say("✓ " + c.title + ": its diagrams given back by the studio (" + ds.size() + ")", false);
+        }));
     }
 
     private void pageView() {
@@ -1117,6 +1598,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         bind(rp, "F5", "run", () -> run(language, null));
         bind(rp, "control K", "ask", ask::requestFocusInWindow);
         bind(rp, "control L", "arrange", this::arrange);
+        bind(rp, "alt ENTER", "properties", this::openProperties);
+        bind(rp, "control W", "close", this::close);
     }
 
     private static void bind(JRootPane rp, String key, String name, Runnable r) {
@@ -1160,9 +1643,10 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
             styleTab(t);
         }
         status.setForeground(CreoLook.text());
+        styleSpinner(eventsSpinner);
+        styleSpinner(seedSpinner);
         canvas.repaint();
-        showProperties();
-        updateStatus();
+        updateStatus();             // the column is recolored with the rest, not rebuilt: a field being typed in stays
         repaint();
     }
 
@@ -1188,18 +1672,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     // The catalog, from the network's cortex (cached for an instant opening the next time)
     // ------------------------------------------------------------------------------------------------------------------
 
-    private static volatile String cppSideCache;
-    private static volatile boolean cppSideKnown;
-
-    /** The WSL distribution holding the C++ modules, read once (none away from Windows, or without WSL). */
-    private static String cppSide() {
-        if (!cppSideKnown) {
-            final List<String> d = Snn.distros();
-            cppSideCache = d.isEmpty() ? null : d.get(0);
-            cppSideKnown = true;
-        }
-        return cppSideCache;
-    }
+    /** The platform each language's installed modules were read on (the one holding the most of them). */
+    private final Map<String, String> installedFrom = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Path graphsFolder() {
         return Snn.folder().resolve("graphs");
@@ -1221,21 +1695,61 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
         worker.submit(() -> {
             try {
-                final String distro = cppSide();
-                final String text = cortexJson(List.of("graph", "catalog"), distro, 600, line -> { });
-                if (text == null) {
+                // Every platform this Sphere reaches (Windows, Linux, MacOS, WSL) is read: none is assumed to hold
+                // anything. Each language's modules are taken from the platform holding the most of them.
+                final Map<String, GraphCatalog> read = new LinkedHashMap<>();
+                final Map<String, String> texts = new LinkedHashMap<>();
+                for (String side : Snn.startable()) {
+                    try {
+                        // through the cortex kept running there: started (and warmed) now, it answers :scode at once later
+                        String text = servedPlain("catalog", Snn.distroOf(side));
+                        if (text == null) {
+                            text = cortexJson(List.of("graph", "catalog"), Snn.distroOf(side), 600, line -> { });
+                        }
+                        if (text != null) {
+                            read.put(side, GraphCatalog.parse(text));
+                            texts.put(side, text);
+                        }
+                    } catch (IOException | RuntimeException one) {
+                        say("The cells of " + Snn.platform(side) + " could not be read: " + one.getMessage(), true);
+                    }
+                }
+                if (read.isEmpty()) {
                     say("The cortex gave no cells: the palette is Sphere's own", true);
                     return;
                 }
-                final GraphCatalog c = GraphCatalog.parse(text);
-                Files.createDirectories(graphsFolder());
-                Files.writeString(cache, text, StandardCharsets.UTF_8);
-                if (distro != null) {     // Julia is on Windows: its packages are read there
-                    final String jl = cortexJson(List.of("graph", "catalog"), null, 600, line -> { });
-                    if (jl != null) {
-                        Files.writeString(julia, jl, StandardCharsets.UTF_8);
-                        c.takeInstalled(GraphCatalog.parse(jl), "julia");
+                String primary = null;
+                int most = -1;
+                for (Map.Entry<String, GraphCatalog> e : read.entrySet()) {
+                    final int n = e.getValue().installed.values().stream().mapToInt(List::size).sum();
+                    if (n > most) {
+                        primary = e.getKey();
+                        most = n;
                     }
+                }
+                final GraphCatalog c = read.get(primary);
+                GraphSense.warm(c);          // learned here, in the worker: the window shows the catalog without waiting
+                installedFrom.clear();
+                for (String lang : GraphModel.LANGUAGES) {
+                    String best = primary;
+                    for (Map.Entry<String, GraphCatalog> e : read.entrySet()) {
+                        if (e.getValue().installed.getOrDefault(lang, List.of()).size()
+                            > read.get(best).installed.getOrDefault(lang, List.of()).size()) {
+                            best = e.getKey();
+                        }
+                    }
+                    if (!best.equals(primary)) {
+                        c.takeInstalled(read.get(best), lang);
+                    }
+                    installedFrom.put(lang, best);
+                }
+                Files.createDirectories(graphsFolder());
+                Files.writeString(cache, texts.get(primary), StandardCharsets.UTF_8);
+                final String jl = texts.get(installedFrom.get("julia"));
+                if (jl != null && !installedFrom.get("julia").equals(primary)) {
+                    Files.writeString(julia, jl, StandardCharsets.UTF_8);
+                } else {
+                    Files.deleteIfExists(julia);
                 }
                 SwingUtilities.invokeLater(() -> applyCatalog(c, true));
             } catch (IOException | RuntimeException e) {
@@ -1250,17 +1764,19 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         pageCells();
         pageModules();
         restyle();
+        showProperties();           // what the catalog says of the cells (deferred while a field is typed in)
         refreshTree();
+        canvas.sense();
         canvas.repaint();
         if (fresh) {
-            say("Cells read (" + c.side + "): " + c.kinds.size() + " kinds of cells; installed: " + c.installed.getOrDefault("cpp", List.of()).size()
+            say("Cells read (" + (c.side.isEmpty() ? "Sphere" : Snn.platform(c.side)) + "): " + c.kinds.size() + " kinds of cells; installed: " + c.installed.getOrDefault("cpp", List.of()).size()
                 + " C++ modules, " + c.installed.getOrDefault("python", List.of()).size() + " Python modules, "
                 + c.installed.getOrDefault("julia", List.of()).size() + " Julia packages" + (c.error == null ? "" : " (" + c.error + ")"), false);
         }
     }
 
     /** Runs the cortex and answers the JSON it marks with SNNGRAPH, every other line to out. */
-    private String cortexJson(List<String> args, String distro, long seconds, Consumer<String> out) throws IOException {
+    String cortexJson(List<String> args, String distro, long seconds, Consumer<String> out) throws IOException {
         final StringBuilder json = new StringBuilder();
         Snn.cortex(args, distro, seconds, line -> {
             if (line.startsWith("SNNGRAPH ")) {
@@ -1352,31 +1868,50 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
      * An example as the cortex writes it, always the same (graphs/examples/), opened as a graph of one's own: kept
      * under the first free name of the graphs folder once saved or run, so that nothing edited is ever written over.
      */
+    /** An example being written by the cortex (it will replace the graph shown), and what waits for it. */
+    private boolean exampleLoading;
+    private final List<Runnable> afterExample = new ArrayList<>();
+
+    private void exampleDone() {
+        exampleLoading = false;
+        final List<Runnable> waiting = new ArrayList<>(afterExample);
+        afterExample.clear();
+        for (Runnable r : waiting) {
+            r.run();
+        }
+    }
+
     private void example(String name) {
         say("The cortex writes the example '" + name + "'...", false);
+        exampleLoading = true;
         worker.submit(() -> {
             try {
                 final Path pristine = graphsFolder().resolve("examples").resolve(name + ".snng");
                 Files.createDirectories(pristine.getParent());
-                final String distro = cppSide();
+                final String distro = null;          // an example is written by this machine's own cortex
                 final String where = distro == null ? pristine.toString() : MlLink.wslPath(pristine);
                 cortexJson(List.of("graph", "example", name, where), distro, 300, line -> { });
                 SwingUtilities.invokeLater(() -> {
-                    if (!Files.isRegularFile(pristine)) {
-                        say("The example was not written", true);
-                        return;
+                    try {
+                        if (!Files.isRegularFile(pristine)) {
+                            say("The example was not written", true);
+                            return;
+                        }
+                        if (!askSave()) {
+                            return;
+                        }
+                        Path target = graphsFolder().resolve(name + ".snng");
+                        for (int k = 2; Files.exists(target) && k < 1000; k++) {
+                            target = graphsFolder().resolve(name + "-" + k + ".snng");
+                        }
+                        load(pristine, target);
+                    } finally {
+                        exampleDone();
                     }
-                    if (!askSave()) {
-                        return;
-                    }
-                    Path target = graphsFolder().resolve(name + ".snng");
-                    for (int k = 2; Files.exists(target) && k < 1000; k++) {
-                        target = graphsFolder().resolve(name + "-" + k + ".snng");
-                    }
-                    load(pristine, target);
                 });
             } catch (IOException | RuntimeException e) {
                 say("The example could not be written: " + e.getMessage(), true);
+                SwingUtilities.invokeLater(this::exampleDone);
             }
         });
     }
@@ -1425,24 +1960,113 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
     }
 
+    /** What Save as writes: the graph, or the program it is written as in one language. */
+    private static final String[][] SAVE_KINDS = {
+        {"snng", "Sphere graph (*.snng)", "snng"},
+        {"cpp", "C++ program (*.cpp, *.cxx, *.cc, *.C)", "cpp", "cxx", "cc", "C"},
+        {"python", "Python program (*.py)", "py"},
+        {"julia", "Julia program (*.jl)", "jl"},
+    };
+
+    /** The language a file's extension names (cpp, python, julia), "snng" for a graph, null for neither. */
+    private static String kindOfFile(String name) {
+        final int dot = name.lastIndexOf('.');
+        final String ext = dot < 0 ? "" : name.substring(dot + 1);
+        for (String[] k : SAVE_KINDS) {
+            for (int i = 2; i < k.length; i++) {
+                if (k[i].equals(ext) || !"C".equals(k[i]) && k[i].equalsIgnoreCase(ext)) {
+                    return k[0];
+                }
+            }
+        }
+        return null;
+    }
+
     private boolean saveAs() {
         final JFileChooser ch = new JFileChooser(graphsFolder().toFile());
-        ch.setFileFilter(new FileNameExtensionFilter("Sphere graphs (*.snng)", "snng"));
+        ch.setAcceptAllFileFilterUsed(false);
+        final List<FileNameExtensionFilter> filters = new ArrayList<>();
+        for (String[] k : SAVE_KINDS) {
+            final FileNameExtensionFilter f = new FileNameExtensionFilter(k[1], java.util.Arrays.copyOfRange(k, 2, k.length));
+            filters.add(f);
+            ch.addChoosableFileFilter(f);
+        }
+        ch.setFileFilter(filters.get(0));
         ch.setSelectedFile(graphsFolder().resolve(canvas.model.name + ".snng").toFile());
+        ch.addPropertyChangeListener(JFileChooser.FILE_FILTER_CHANGED_PROPERTY, e -> {   // the name follows the kind chosen
+            final int k = filters.indexOf(ch.getFileFilter());
+            if (k >= 0) {
+                final java.io.File was = ch.getSelectedFile();
+                final String base = (was == null ? canvas.model.name : was.getName()).replaceFirst("\\.[^.]*$", "");
+                ch.setSelectedFile(new java.io.File(ch.getCurrentDirectory(), base + "." + SAVE_KINDS[k][2]));
+            }
+        });
         if (ch.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return false;
         }
         Path p = ch.getSelectedFile().toPath();
-        if (!p.getFileName().toString().endsWith(".snng")) {
-            p = p.resolveSibling(p.getFileName() + ".snng");
+        String kind = kindOfFile(p.getFileName().toString());
+        if (kind == null) {          // no extension of its own: the kind chosen in the dialog gives it
+            final int k = Math.max(0, filters.indexOf(ch.getFileFilter()));
+            kind = SAVE_KINDS[k][0];
+            p = p.resolveSibling(p.getFileName() + "." + SAVE_KINDS[k][2]);
+        }
+        if (!"snng".equals(kind)) {
+            return saveProgram(p, kind);
         }
         canvas.model.name = p.getFileName().toString().replaceFirst("\\.snng$", "");
         canvas.model.file = p;
         return save();
     }
 
+    /**
+     * The graph written as a program in one language and saved there: the cortex writes it (on the platform that will
+     * run it), the graph itself kept beside as it is. True when the writing has started.
+     */
+    private boolean saveProgram(Path target, String lang) {
+        if (canvas.model.cells.isEmpty()) {
+            say("An empty graph is no program: add cells first", true);
+            return false;
+        }
+        if (Files.exists(target) && JOptionPane.showConfirmDialog(this, target.getFileName() + " exists. Replace it?",
+            "Save as", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) {
+            return false;
+        }
+        if (!saveQuietly()) {
+            return false;
+        }
+        say("Writing " + canvas.model.name + " in " + languageTitle(lang) + " to " + target + "...", false);
+        final ProgramAsk ask = programAsk(lang);
+        worker.submit(() -> {
+            try {
+                final String json = programJson(ask);
+                if (json == null) {
+                    say("Not saved: the cortex wrote nothing in " + languageTitle(lang), true);
+                    return;
+                }
+                @SuppressWarnings("unchecked")
+                final Map<String, Object> m = (Map<String, Object>) Json.parse(json);
+                final String text = Json.text(m, "text", "");
+                if (text.isEmpty()) {
+                    say("Not saved: this graph cannot be written in " + languageTitle(lang)
+                        + (m.get("error") == null ? "" : ": " + m.get("error")), true);
+                    return;
+                }
+                if (target.getParent() != null) {
+                    Files.createDirectories(target.getParent());
+                }
+                Files.writeString(target, text, StandardCharsets.UTF_8);
+                say("✓ Saved as " + languageTitle(lang) + ": " + target + "   (':snn run " + target.getFileName()
+                    + "' runs it with its modules, on " + placement(lang).platform() + ")", false);
+            } catch (IOException | RuntimeException e) {
+                say("Not saved: " + e.getMessage(), true);
+            }
+        });
+        return true;
+    }
+
     /** The graph on disk for the cortex: its own file, or one in the graphs folder, without asking. */
-    private boolean saveQuietly() {
+    boolean saveQuietly() {
         final GraphModel g = canvas.model;
         try {
             if (g.file == null) {
@@ -1476,6 +2100,11 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         if (askSave()) {
             stop();
             UIManager.getDefaults().removePropertyChangeListener(themeListener);
+            link.close();
+            for (GraphServer server : servers.values()) {
+                server.close();
+            }
+            java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().removePropertyChangeListener("permanentFocusOwner", focusWatch);
             dispose();
             current = null;
         }
@@ -1508,8 +2137,11 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
     @Override
     public void selectionChanged() {
+        link.cellSelected(canvas.selection.size() == 1 && canvas.selectedWire == null ? canvas.selection.iterator().next() : null);
+        canvas.sense();
         showProperties();
         updateStatus();
+        followProperties(true);
     }
 
     /** The doctor's look at the graph as it is now: its problems, and their marks on the cells. */
@@ -1521,6 +2153,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     @Override
     public void modelChanged() {
         examine();
+        canvas.sense();
+        link.graphChanged();      // the program in :scode follows (not when the change came from it)
         refreshTree();
         updateTitle();
         updateStatus();
@@ -1534,11 +2168,13 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
             refreshing = false;
         }
         showProperties();
+        followProperties(false);
         canvas.repaint();
     }
 
     @Override
-    public void say(String message, boolean problem) {
+    public void say(String raw, boolean problem) {
+        final String message = Snn.plain(raw);      // Windows, Linux or MacOS: never a distribution's name
         SwingUtilities.invokeLater(() -> {
             append(message + "\n", problem ? "error" : message.startsWith("✓") ? "good" : "normal");
             status.setText(CreoLook.label(message.length() > 160 ? message.substring(0, 159) + "…" : message, status.getFont()));
@@ -1548,7 +2184,605 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
     @Override
     public void openProperties() {
-        showProperties();
+        PropertiesWindow.open(this);          // the side panel already shows the selection: it is left as it is
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------
+    // The Properties window: what the right button and a double click open (Alt+Enter too)
+    // ------------------------------------------------------------------------------------------------------------------
+
+    private JDialog propertiesDialog;
+    private JTabbedPane propertiesTabs;
+    private JCheckBox propertiesFollow;
+    private Object propertiesSubject;            // the cell, the arrow, the cells or the graph shown
+    private Object shownSubject;
+    private Rectangle propertiesBounds;
+
+    /** Builds a panel with the side panel's own builders, as wide as the window it goes in. */
+    private Props built(Runnable builder, int width) {
+        final Props saved = properties;
+        final int savedWidth = noteWidthFor;
+        final Props p = new Props();
+        properties = p;
+        noteWidthFor = width;
+        try {
+            builder.run();
+        } finally {
+            properties = saved;
+            noteWidthFor = savedWidth;
+        }
+        p.add(Box.createVerticalGlue());
+        restyle(p);
+        p.setBackground(CreoLook.panel());
+        return p;
+    }
+
+    private static JScrollPane scrolled(JComponent c) {
+        final JScrollPane s = new JScrollPane(c, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED, JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        s.setBorder(BorderFactory.createEmptyBorder());
+        s.getVerticalScrollBar().setUnitIncrement(18);
+        return s;
+    }
+
+    /** What the window shows: the arrow, the cell, the cells or the graph selected. */
+    private Object currentSubject() {
+        if (canvas.selectedWire != null) {
+            return canvas.selectedWire;
+        }
+        if (canvas.selection.size() == 1) {
+            return canvas.selection.iterator().next();
+        }
+        if (canvas.selection.size() > 1) {
+            return List.copyOf(canvas.selection);
+        }
+        return canvas.model;
+    }
+
+    private static final class PropertiesWindow {
+        private PropertiesWindow() {
+        }
+
+        static void open(GraphWindow w) {
+            if (w.propertiesDialog == null) {
+                w.makePropertiesDialog();
+            }
+            w.propertiesSubject = w.currentSubject();
+            w.fillProperties();
+            if (!w.propertiesDialog.isVisible()) {
+                w.propertiesDialog.setVisible(true);
+            }
+            w.propertiesDialog.toFront();
+            w.propertiesDialog.requestFocus();
+        }
+    }
+
+    private void makePropertiesDialog() {
+        final JDialog d = new JDialog(this, "Properties", false);
+        d.setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
+        propertiesTabs = new JTabbedPane();
+        propertiesTabs.addChangeListener(e -> {     // a tab is built the first time it is shown, not before
+            if (!propertiesFilling) {
+                buildTab(propertiesTabs.getSelectedComponent());
+            }
+        });
+        propertiesFollow = new JCheckBox("Follow the selection", true);
+        propertiesFollow.setOpaque(false);
+        propertiesFollow.setToolTipText("Checked: the window shows what is selected on the graphics area. Unchecked: it stays on this one.");
+        final JButton close = new JButton("Close");
+        close.addActionListener(e -> d.setVisible(false));
+        final JPanel south = new JPanel(new BorderLayout());
+        south.setBorder(BorderFactory.createEmptyBorder(4, 10, 6, 10));
+        south.add(propertiesFollow, BorderLayout.WEST);
+        south.add(close, BorderLayout.EAST);
+        d.getContentPane().setLayout(new BorderLayout());
+        d.getContentPane().add(propertiesTabs, BorderLayout.CENTER);
+        d.getContentPane().add(south, BorderLayout.SOUTH);
+        d.getRootPane().registerKeyboardAction(e -> d.setVisible(false), KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        reflowProperties.setRepeats(false);          // once after a resize, never again by itself
+        d.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentMoved(ComponentEvent e) {
+                propertiesBounds = d.getBounds();
+            }
+
+            @Override
+            public void componentResized(ComponentEvent e) {
+                propertiesBounds = d.getBounds();
+                if (d.isVisible() && Math.abs(d.getWidth() - propertiesWidth) > 8) {   // only a new width reflows the text
+                    reflowProperties.restart();
+                }
+            }
+        });
+        if (propertiesBounds != null) {
+            d.setBounds(propertiesBounds);
+        } else {
+            d.setSize(520, 640);
+            final Point at = getLocationOnScreen();
+            d.setLocation(at.x + getWidth() - 560, at.y + 90);
+        }
+        propertiesDialog = d;
+    }
+
+    private final Timer reflowProperties = new Timer(180, e -> fillProperties());
+    private int propertiesWidth;
+    private boolean propertiesPending;
+    private boolean propertiesFilling;
+    private final Map<Component, Runnable> propertiesLazy = new java.util.HashMap<>();
+    private final Map<String, Integer> propertiesScrolled = new LinkedHashMap<>();
+
+    /** A tab whose content is made when it is first shown (an HTML label costs: four tabs at once were too slow). */
+    private void tab(String title, Runnable builder, int width) {
+        final JScrollPane holder = scrolled(new JPanel());
+        final String key = title.replace(" ■", "");
+        propertiesLazy.put(holder, () -> {
+            holder.setViewportView(built(builder, width));
+            final Integer v = propertiesScrolled.get(key);       // read where it was left
+            if (v != null) {
+                SwingUtilities.invokeLater(() -> holder.getVerticalScrollBar().setValue(v));
+            }
+        });
+        propertiesTabs.addTab(title, holder);
+    }
+
+    private void buildTab(Component c) {
+        final Runnable r = c == null ? null : propertiesLazy.remove(c);
+        if (r != null) {
+            r.run();
+        }
+    }
+
+    /** One rebuild of the window for any number of changes in a row, after the event that made them. */
+    private void requestProperties() {
+        if (propertiesPending || propertiesDialog == null || !propertiesDialog.isVisible()) {
+            return;
+        }
+        propertiesPending = true;
+        SwingUtilities.invokeLater(() -> {
+            propertiesPending = false;
+            fillProperties();
+        });
+    }
+
+    /** The window shown again: on what it shows, on the tab it was on. */
+    private void fillProperties() {
+        if (propertiesDialog == null) {
+            return;
+        }
+        final int tab = Math.max(0, propertiesTabs.getSelectedIndex());
+        final String tabTitle = propertiesTabs.getTabCount() > tab ? propertiesTabs.getTitleAt(tab) : "";
+        for (int i = 0; i < propertiesTabs.getTabCount(); i++) {          // each tab kept where it was read
+            if (propertiesTabs.getComponentAt(i) instanceof JScrollPane sp && !propertiesLazy.containsKey(sp)) {
+                propertiesScrolled.put(propertiesTabs.getTitleAt(i).replace(" ■", ""), sp.getVerticalScrollBar().getValue());
+            }
+        }
+        if (propertiesSubject != shownSubject) {        // another subject is read from its top
+            propertiesScrolled.clear();
+            shownSubject = propertiesSubject;
+        }
+        propertiesFilling = true;
+        propertiesLazy.clear();
+        propertiesTabs.removeAll();
+        propertiesWidth = propertiesDialog.getWidth();
+        final int width = Math.max(260, propertiesDialog.getWidth() - 60);
+        final Object s = propertiesSubject;
+        if (s instanceof Cell c && canvas.model.cells.contains(c)) {
+            propertiesDialog.setTitle("Properties — " + c.title + " (" + c.id + ")");
+            tab("General", () -> cellProperties(c), width);
+            tab("Connections", () -> connectionsOf(c), width);
+            tab("Platforms", () -> platformsOf(c), width);
+            tab(c.error != null ? "Last run ■" : "Last run", () -> lastRunOf(c), width);
+        } else if (s instanceof Wire x && canvas.model.wires.contains(x)) {
+            propertiesDialog.setTitle("Properties — arrow " + x.from + " → " + x.to);
+            tab("General", () -> wireProperties(x), width);
+        } else if (s instanceof List<?> many) {
+            final List<Cell> cells = many.stream().filter(o -> o instanceof Cell c && canvas.model.cells.contains(c)).map(o -> (Cell) o).toList();
+            propertiesDialog.setTitle("Properties — " + cells.size() + " cells");
+            tab("Together", () -> cellsTogether(cells), width);
+        } else {
+            propertiesSubject = canvas.model;
+            propertiesDialog.setTitle("Properties — graph " + canvas.model.name);
+            tab("General", this::graphProperties, width);
+            tab("Platforms", this::platformsOfGraph, width);
+        }
+        for (int i = 0; i < propertiesTabs.getTabCount(); i++) {
+            if (propertiesTabs.getTitleAt(i).startsWith(tabTitle.replace(" ■", "")) && !tabTitle.isEmpty()) {
+                propertiesTabs.setSelectedIndex(i);
+                break;
+            }
+        }
+        propertiesFilling = false;
+        buildTab(propertiesTabs.getSelectedComponent());          // the one tab shown, built now
+        propertiesDialog.getContentPane().setBackground(CreoLook.panel());
+        propertiesDialog.revalidate();
+        propertiesDialog.repaint();
+    }
+
+    /**
+     * After a selection or a change of the graph: the window follows -- once, after the event -- unless one is typing
+     * in it. A "selection" that selects the same thing (a zoom, a fit) changes nothing in it.
+     */
+    private void followProperties(boolean selectionMoved) {
+        if (propertiesDialog == null || !propertiesDialog.isVisible()) {
+            return;
+        }
+        final Component focus = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+        if (focus instanceof javax.swing.text.JTextComponent && SwingUtilities.isDescendingFrom(focus, propertiesDialog)) {
+            return;
+        }
+        if (selectionMoved) {
+            if (!propertiesFollow.isSelected()) {
+                return;
+            }
+            final Object now = currentSubject();
+            if (sameSubject(now, propertiesSubject)) {
+                return;
+            }
+            propertiesSubject = now;
+        }
+        requestProperties();
+    }
+
+    private static boolean sameSubject(Object a, Object b) {
+        if (a instanceof List<?> x && b instanceof List<?> y) {
+            return new java.util.HashSet<>(x).equals(new java.util.HashSet<>(y));
+        }
+        return a == b;
+    }
+
+    // ---- Connections: what feeds a cell, where it goes, and the arrows the graph is missing ----------------------------
+
+    private void connectionsOf(Cell c) {
+        final GraphModel g = canvas.model;
+        properties.add(heading("Inputs"));
+        final List<PortInfo> ins = canvas.inputs(c);
+        if (ins.isEmpty()) {
+            properties.add(note("None: the cell starts a chain."));
+        }
+        for (PortInfo in : ins) {
+            final List<Wire> feeding = g.wires.stream().filter(w -> w.isData() && c.id.equals(w.toCell()) && in.name().equals(w.toPort())).toList();
+            if (!feeding.isEmpty()) {
+                for (Wire w : feeding) {
+                    jump("● " + in.name() + " (" + in.type() + ")  ←  " + w.from, g.cell(w.fromCell()));
+                }
+                continue;
+            }
+            properties.add(note((in.optional() ? "<font color='#8A8F98'>○ " : "<font color='#D93636'>■ ") + esc(in.name()) + " ("
+                + esc(in.type()) + ")" + (in.optional() ? " — optional, not fed" : " — not fed") + "</font>"));
+            // The outputs of the graph that could feed it, nearest first: one click draws the arrow.
+            final List<Object[]> could = new ArrayList<>();
+            for (Cell o : g.cells) {
+                if (o == c) {
+                    continue;
+                }
+                for (PortInfo out : canvas.outputs(o)) {
+                    if (catalog.accepts(in.type(), out.type()) && !reaches(c, o)) {
+                        could.add(new Object[]{o, out, Math.hypot(o.x - c.x, o.y - c.y) - (in.type().equals(out.type()) ? 1e6 : 0)});
+                    }
+                }
+            }
+            could.sort(java.util.Comparator.comparingDouble(o -> (double) o[2]));
+            for (Object[] o : could.subList(0, Math.min(3, could.size()))) {
+                final Cell from = (Cell) o[0];
+                final PortInfo out = (PortInfo) o[1];
+                final JButton b = new JButton("Connect from " + from.title + " · " + out.name() + " (" + out.type() + ")", CreoLook.icon("doctor", 14));
+                b.setAlignmentX(Component.LEFT_ALIGNMENT);
+                b.addActionListener(e -> {
+                    g.remember();
+                    final GraphModel.Wire w = new GraphModel.Wire();
+                    w.from = from.id + "." + out.name();
+                    w.to = c.id + "." + in.name();
+                    g.wires.add(w);
+                    g.modified = true;
+                    modelChanged();
+                    say("Arrow drawn: " + w.from + " → " + w.to, false);
+                });
+                properties.add(b);
+                properties.add(Box.createVerticalStrut(3));
+            }
+            if (could.isEmpty() && !in.optional()) {
+                properties.add(note("No output of the graph gives " + esc(in.type()) + ": add a cell that makes it (type its name on the graphics area)."));
+            }
+        }
+        properties.add(heading("Outputs"));
+        final List<PortInfo> outs = canvas.outputs(c);
+        if (outs.isEmpty()) {
+            properties.add(note("None: the cell ends a chain."));
+        }
+        for (PortInfo out : outs) {
+            final List<Wire> going = g.wires.stream().filter(w -> w.isData() && c.id.equals(w.fromCell()) && out.name().equals(w.fromPort())).toList();
+            if (going.isEmpty()) {
+                properties.add(note("<font color='#8A8F98'>○ " + esc(out.name()) + " (" + esc(out.type()) + ") — goes nowhere</font>"));
+            }
+            for (Wire w : going) {
+                jump("● " + out.name() + " (" + out.type() + ")  →  " + w.to, g.cell(w.toCell()));
+            }
+        }
+        final List<Wire> control = g.wires.stream().filter(w -> !w.isData() && (c.id.equals(w.fromCell()) || c.id.equals(w.toCell()))).toList();
+        if (!control.isEmpty()) {
+            properties.add(heading("Control"));
+            for (Wire w : control) {
+                final boolean leaves = c.id.equals(w.fromCell());
+                jump(catalog.functionTitles.getOrDefault(w.function, w.function) + (leaves ? "  →  " + w.to : "  ←  " + w.from)
+                    + (w.condition == null || w.condition.isBlank() ? "" : "   [" + w.condition + "]"), g.cell(leaves ? w.toCell() : w.fromCell()));
+            }
+        }
+        final int up = upstream(c).size();
+        final int down = downstream(c).size();
+        properties.add(heading("In the graph"));
+        properties.add(note(up + " cell" + (up == 1 ? "" : "s") + " run before it, " + down + " after it depend" + (down == 1 ? "s" : "")
+            + " on it" + (down == 0 ? "" : ": a change here is seen by " + down + " cell" + (down == 1 ? "" : "s")) + "."));
+    }
+
+    /** A line that, clicked, selects and shows its cell: drawn as a link, in every theme. */
+    private void jump(String text, Cell to) {
+        final JButton b = new JButton(text);
+        b.setHorizontalAlignment(SwingConstants.LEFT);
+        b.setBorderPainted(false);
+        b.setContentAreaFilled(false);
+        b.setFocusPainted(false);
+        b.setOpaque(false);
+        b.setForeground(to == null ? CreoLook.text() : CreoLook.preselected());
+        b.setBorder(BorderFactory.createEmptyBorder(2, 0, 2, 0));
+        b.setFont(CreoLook.ui(11.5f, false));
+        b.setAlignmentX(Component.LEFT_ALIGNMENT);
+        b.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        if (to != null) {
+            b.setToolTipText("Select " + to.title);
+            b.addActionListener(e -> {
+                canvas.select(to);
+                canvas.center(to);
+            });
+        }
+        properties.add(b);
+    }
+
+    private java.util.Set<Cell> upstream(Cell c) {
+        return walk(c, true);
+    }
+
+    private java.util.Set<Cell> downstream(Cell c) {
+        return walk(c, false);
+    }
+
+    private java.util.Set<Cell> walk(Cell start, boolean up) {
+        final java.util.Set<Cell> seen = new java.util.LinkedHashSet<>();
+        final java.util.ArrayDeque<Cell> todo = new java.util.ArrayDeque<>(List.of(start));
+        while (!todo.isEmpty()) {
+            final Cell c = todo.pop();
+            for (Wire w : canvas.model.wires) {
+                final String next = up ? (c.id.equals(w.toCell()) ? w.fromCell() : null) : (c.id.equals(w.fromCell()) ? w.toCell() : null);
+                final Cell n = next == null ? null : canvas.model.cell(next);
+                if (n != null && n != start && seen.add(n)) {
+                    todo.push(n);
+                }
+            }
+        }
+        return seen;
+    }
+
+    /** True when an arrow from 'from' to 'to' would close a loop: 'from' already depends on 'to'. */
+    private boolean reaches(Cell to, Cell from) {
+        return upstream(from).contains(to);
+    }
+
+    // ---- Platforms: where the cell's modules are, in which version, reached by which language ------------------------
+
+    private java.util.Set<String> modulesOf(Cell c) {
+        final java.util.Set<String> out = new java.util.TreeSet<>();
+        final Kind k = canvas.kindOf(c);
+        if (k != null && k.module() != null && !k.module().isBlank()) {
+            out.add(k.module());
+        }
+        out.addAll(c.libraryNeurons);
+        return out;
+    }
+
+    private void platformsOf(Cell c) {
+        platformsFor(modulesOf(c), "this cell");
+    }
+
+    private void platformsOfGraph() {
+        platformsFor(graphModules(), "the graph");
+    }
+
+    private void platformsFor(java.util.Collection<String> modules, String what) {
+        final List<Snn.Neuron> all;
+        try {
+            all = Snn.everyNeuron();
+        } catch (RuntimeException e) {
+            properties.add(note("The network has not been read yet: ':snn detect'."));
+            return;
+        }
+        properties.add(heading("Where " + what + " runs"));
+        for (String l : GraphModel.LANGUAGES) {
+            final Snn.Placement p = Snn.place(l, modules, Snn.side());
+            properties.add(note("<b>" + languageTitle(l) + "</b> → " + esc(p.summary())
+                + (p.missing().isEmpty() ? "" : " <font color='#D93636'>· held nowhere: " + esc(String.join(", ", p.missing())) + "</font>")));
+        }
+        boolean any = false;
+        for (String m : modules) {
+            final String id = Snn.neuronId(m);
+            final List<Snn.Neuron> found = all.stream().filter(n -> n.id().equals(id)).toList();
+            if (found.isEmpty()) {
+                continue;
+            }
+            if (!any) {
+                properties.add(heading("Modules, platform by platform"));
+                any = true;
+            }
+            final StringBuilder b = new StringBuilder("<b>" + esc(found.get(0).title().isBlank() ? id : found.get(0).title()) + "</b><br>");
+            final java.util.Set<String> versions = new java.util.TreeSet<>();
+            for (Snn.Neuron n : found) {
+                versions.add(n.version());
+                b.append("&nbsp;&nbsp;").append(esc(Snn.platform(n.side()))).append(" &nbsp; ").append(esc(n.version()))
+                    .append(" &nbsp; <i>").append(esc(n.languages().replace(",", ", "))).append("</i><br>");
+            }
+            if (versions.size() > 1) {      // the platforms disagree: what the languages compare may differ by that much
+                b.append("<font color='#C48A00'>▲ not the same version everywhere: results held across platforms may differ</font>");
+            }
+            properties.add(note(b.toString()));
+        }
+        if (!any) {
+            properties.add(note("Sphere's own cells: they run on every platform, in every language."));
+        }
+    }
+
+    // ---- Last run: what the cell gave -------------------------------------------------------------------------------------
+
+    private void lastRunOf(Cell c) {
+        if (c.error == null && c.summary == null && (c.result == null || c.result.isEmpty())) {
+            properties.add(heading("Not run yet"));
+            properties.add(note("Run the graph (F5): what this cell gives is shown here, value by value."));
+            return;
+        }
+        if (c.error != null) {
+            properties.add(heading("Error"));
+            properties.add(note("<font color='#D93636'><b>" + esc(c.error) + "</b></font>"));
+        }
+        if (c.summary != null) {
+            properties.add(heading("Summary"));
+            properties.add(note("<font color='#2E9E44'>" + esc(c.summary) + "</font>"));
+        }
+        if (c.result != null && !c.result.isEmpty()) {
+            properties.add(heading("Values"));
+            for (Map.Entry<String, Object> e : c.result.entrySet()) {
+                properties.add(note("<b>" + esc(e.getKey()) + "</b> &nbsp; " + esc(shortValue(e.getValue()))));
+            }
+            final JButton copy = new JButton("Copy the values", CreoLook.icon("copy", 14));
+            copy.setAlignmentX(Component.LEFT_ALIGNMENT);
+            copy.addActionListener(e -> {
+                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(String.valueOf(c.result)), null);
+                say("Copied: the values of " + c.title, false);
+            });
+            properties.add(Box.createVerticalStrut(6));
+            properties.add(copy);
+        }
+    }
+
+    /** A value as one line: a number as it is, a list by its size, its first elements and its range. */
+    private static String shortValue(Object v) {
+        if (v instanceof List<?> l) {
+            final StringBuilder s = new StringBuilder(l.size() + " values: ");
+            double lo = Double.POSITIVE_INFINITY;
+            double hi = Double.NEGATIVE_INFINITY;
+            boolean numbers = !l.isEmpty();
+            for (int i = 0; i < l.size(); i++) {
+                if (i < 6) {
+                    s.append(i == 0 ? "" : ", ").append(l.get(i) instanceof Number n ? number(n) : String.valueOf(l.get(i)));
+                }
+                if (l.get(i) instanceof Number n) {
+                    lo = Math.min(lo, n.doubleValue());
+                    hi = Math.max(hi, n.doubleValue());
+                } else {
+                    numbers = false;
+                }
+            }
+            return s.append(l.size() > 6 ? ", …" : "").append(numbers ? "   [" + number(lo) + " … " + number(hi) + "]" : "").toString();
+        }
+        if (v instanceof Map<?, ?> m) {
+            return m.size() + " entries: " + String.valueOf(m).substring(0, Math.min(300, String.valueOf(m).length()));
+        }
+        return v instanceof Number n ? number(n) : String.valueOf(v);
+    }
+
+    // ---- Several cells: what they share, set at once ------------------------------------------------------------------
+
+    private void cellsTogether(List<Cell> cells) {
+        properties.add(heading(cells.size() + " cells selected"));
+        final Map<String, Integer> kinds = new LinkedHashMap<>();
+        for (Cell c : cells) {
+            kinds.merge(c.kind, 1, Integer::sum);
+        }
+        final StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, Integer> e : kinds.entrySet()) {
+            final Kind k = catalog.kind(e.getKey());
+            b.append(e.getValue()).append(" × ").append(esc(k == null ? e.getKey() : k.title())).append("<br>");
+        }
+        properties.add(note(b.toString()));
+        // The parameters every cell selected has, by name and type: one editor sets them all.
+        List<ParamInfo> shared = null;
+        for (Cell c : cells) {
+            final Kind k = canvas.kindOf(c);
+            final List<ParamInfo> mine = k == null ? List.of() : k.params();
+            shared = shared == null ? new ArrayList<>(mine)
+                : new ArrayList<>(shared.stream().filter(p -> mine.stream().anyMatch(q -> q.name().equals(p.name()) && q.type().equals(p.type()))).toList());
+        }
+        if (shared == null || shared.isEmpty()) {
+            properties.add(note("They have no parameter in common."));
+        } else {
+            properties.add(heading("Parameters they share: set once, set for all"));
+            for (ParamInfo p : shared) {
+                row(p.name(), bulkEditor(cells, p));
+            }
+        }
+        final java.util.Set<String> modules = new java.util.TreeSet<>();
+        for (Cell c : cells) {
+            modules.addAll(modulesOf(c));
+        }
+        platformsFor(modules, "these cells");
+    }
+
+    private JComponent bulkEditor(List<Cell> cells, ParamInfo p) {
+        final java.util.Set<String> values = new java.util.LinkedHashSet<>();
+        for (Cell c : cells) {
+            values.add(String.valueOf(c.params.getOrDefault(p.name(), p.fallback())));
+        }
+        final boolean mixed = values.size() > 1;
+        final String first = values.iterator().next();
+        final Consumer<Object> setAll = v -> {
+            for (Cell c : cells) {
+                c.params.put(p.name(), v);
+            }
+        };
+        switch (p.type()) {
+            case "bool" -> {
+                final JCheckBox b = new JCheckBox(mixed ? "(mixed)" : "", !mixed && "true".equalsIgnoreCase(first));
+                b.setOpaque(false);
+                b.addActionListener(e -> {
+                    canvas.model.remember();
+                    setAll.accept(b.isSelected());
+                    b.setText("");
+                    modelChanged();
+                });
+                return b;
+            }
+            case "choice" -> {
+                final List<String> items = new ArrayList<>(p.choices());
+                if (mixed) {
+                    items.add(0, "(mixed)");
+                }
+                final JComboBox<String> box = new JComboBox<>(items.toArray(new String[0]));
+                box.setSelectedItem(mixed ? "(mixed)" : first);
+                box.addActionListener(e -> {
+                    if (!"(mixed)".equals(box.getSelectedItem())) {
+                        canvas.model.remember();
+                        setAll.accept(String.valueOf(box.getSelectedItem()));
+                        modelChanged();
+                    }
+                });
+                return box;
+            }
+            case "number", "integer" -> {
+                final JTextField f = new JTextField(mixed ? "" : number(cells.get(0).params.getOrDefault(p.name(), p.fallback())));
+                f.setToolTipText(mixed ? "Mixed: " + String.join(", ", values) : null);
+                onEdit(f, () -> {
+                    try {
+                        final double x = Double.parseDouble(f.getText().trim().replace(',', '.'));
+                        setAll.accept("integer".equals(p.type()) ? (Object) Math.round(x) : (Object) x);
+                        f.setForeground(UIManager.getColor("TextField.foreground"));
+                    } catch (NumberFormatException e) {
+                        f.setForeground(CreoLook.error());
+                    }
+                });
+                return f;
+            }
+            default -> {
+                final JTextField f = new JTextField(mixed ? "" : first);
+                f.setToolTipText(mixed ? "Mixed: " + String.join(", ", values) : null);
+                onEdit(f, () -> setAll.accept(f.getText()));
+                return f;
+            }
+        }
     }
 
     private static Color colorOf(String kind) {
@@ -1599,19 +2833,35 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
     }
 
+    private String placedFor = "";
+    private String placedLabel = "";
+
+    /** The platform the current language's program would run on, worked out again only when the graph's modules change. */
+    private String placementLabel() {
+        final String key = language + "|" + graphModules() + "|" + Snn.startable();
+        if (!key.equals(placedFor)) {
+            final Snn.Placement p = placement(language);
+            placedLabel = p.summary() + (p.missing().isEmpty() ? "" : ", " + p.missing().size() + " held nowhere");
+            placedFor = key;
+        }
+        return placedLabel;
+    }
+
     private void updateStatus() {
         final GraphModel g = canvas.model;
         final String sel = canvas.selectedWire != null ? "arrow " + canvas.selectedWire.from + " → " + canvas.selectedWire.to
             : canvas.selection.isEmpty() ? g.cells.size() + " cells, " + g.wires.size() + " arrows" : canvas.selection.size() + " selected";
         statusRight.setText((errors() == 0 ? "" : errors() + " problem" + (errors() > 1 ? "s" : "") + "   ·   ") + sel
-            + "   ·   " + canvas.languageName() + "   ·   " + (catalog.side.isEmpty() ? "Sphere" : catalog.side)
+            + "   ·   " + canvas.languageName() + " → " + placementLabel()
+            + (link.linked() ? "   ·   " + link.state() : "")
             + "   ·   zoom " + Math.round(canvas.zoom * 100) + " %");
-        statusRight.setForeground(CreoLook.dim());
+        statusRight.setForeground(link.diverged() ? new Color(0xC48A00) : CreoLook.dim());
     }
 
     private void setLanguage(String lang) {
         language = lang;
         canvas.language = lang;
+        canvas.sense();          // what is proposed depends on what the language reaches
         for (Map.Entry<String, Flat> e : languageButtons.entrySet()) {
             e.getValue().on = e.getKey().equals(lang);
             e.getValue().repaint();
@@ -1731,6 +2981,15 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     }
 
     private void showProperties() {
+        if (properties != sideProperties) {
+            return;                  // a Properties window is being built: the side panel is drawn after
+        }
+        if (typingInSide()) {
+            sidePending = true;      // built once the keyboard leaves the column (focusWatch), never under the keys
+            return;
+        }
+        sidePending = false;
+        sideBuiltWidth = sideWidth();
         properties.removeAll();
         if (canvas.selectedWire != null) {
             wireProperties(canvas.selectedWire);
@@ -1747,8 +3006,24 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     }
 
     private int noteWidth() {
-        final int w = propScroll.getViewport().getWidth();
+        if (noteWidthFor > 0) {
+            return noteWidthFor;
+        }
+        // as if the vertical bar were shown: the text fits whether it is or not, and its coming or going rebuilds nothing
+        final int w = sideWidth() - Math.max(12, propScroll.getVerticalScrollBar().getPreferredSize().width);
         return w <= 0 ? 300 : Math.max(160, w - 34);
+    }
+
+    /** The width of the column, its vertical scroll bar counted in whether it shows or not. */
+    private int sideWidth() {
+        final javax.swing.JScrollBar bar = propScroll.getVerticalScrollBar();
+        return propScroll.getViewport().getWidth() + (bar.isVisible() ? bar.getWidth() : 0);
+    }
+
+    /** True while a field of the column has the keyboard: the column is not built again under the keys typed. */
+    private boolean typingInSide() {
+        final Component f = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getPermanentFocusOwner();
+        return f instanceof javax.swing.text.JTextComponent && f.isShowing() && SwingUtilities.isDescendingFrom(f, sideProperties);
     }
 
     /** A width for the HTML of a label: Swing's CSS counts a px as 1.3 pixels unless told W3C's units. */
@@ -1914,8 +3189,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
             treeRoot.setUserObject(t);
             tree.repaint();
         }));
-        properties.add(note(g.cells.size() + " cells, " + g.wires.size() + " arrows; " + g.events + " events, seed " + g.seed
-            + ". Select a cell or an arrow to set it; type on the graphics area to add one."));
+        properties.add(note(g.cells.size() + " cells, " + g.wires.size() + " arrows; " + g.events + " events, seed " + g.seed + "."));
         final JButton explain = new JButton("Explain the graph", CreoLook.icon("explain", 16));
         explain.setAlignmentX(Component.LEFT_ALIGNMENT);
         explain.addActionListener(e -> explain());
@@ -2252,12 +3526,59 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     // Programs: written, run, held to each other
     // ------------------------------------------------------------------------------------------------------------------
 
-    /** Where a language's program is run: Julia where Julia is (Windows), the others where the C++ modules are. */
-    private static String sideFor(String lang) {
-        return "julia".equals(lang) ? null : cppSide();
+    /**
+     * Where a language's program is run, chosen from the graph itself: the platform holding natively the most of the
+     * modules its cells use in that language (Julia where Julia is, C++ where the C++ modules are, Python on whichever
+     * platform holds what it imports), the usual one when they tie. The distribution to start, or null for this machine.
+     */
+    String sideFor(String lang) {
+        return placement(lang).distro();
     }
 
-    private String pathFor(String distro) {
+    /** The modules the graph's cells use: their kinds' modules and the libraries a code cell takes. */
+    private java.util.Set<String> graphModules() {
+        final java.util.Set<String> out = new java.util.TreeSet<>();
+        for (Cell c : canvas.model.cells) {
+            final GraphCatalog.Kind k = catalog == null ? null : catalog.kind(c.kind);
+            if (k != null && k.module() != null) {
+                out.add(k.module());
+            }
+            out.addAll(c.libraryNeurons);
+        }
+        return out;
+    }
+
+    private Snn.Placement placement(String lang) {
+        final String usual = Snn.side();     // this machine first; another platform only when it holds more
+        try {
+            return Snn.place(lang, graphModules(), usual);
+        } catch (RuntimeException e) {     // the network not read yet: the usual platform
+            return new Snn.Placement(usual, Snn.distroOf(usual), lang, List.of(), List.of(), Map.of(), 0);
+        }
+    }
+
+    /** Says where the run goes and why, and what no platform of the machine holds. */
+    private void announcePlacement(Snn.Placement p) {
+        final StringBuilder s = new StringBuilder("→ " + languageTitle(p.language()) + " runs on " + p.summary());
+        if (p.scores().size() > 1) {
+            final List<String> others = new ArrayList<>();
+            for (Map.Entry<String, Integer> e : p.scores().entrySet()) {
+                if (!e.getKey().equals(p.side())) {
+                    others.add(Snn.platform(e.getKey()) + " " + e.getValue() + "/" + p.wanted());
+                }
+            }
+            if (!others.isEmpty() && p.wanted() > 0) {
+                s.append("   (against ").append(String.join(", ", others)).append(")");
+            }
+        }
+        say(s.toString(), false);
+        if (!p.missing().isEmpty()) {
+            say("⚠ No platform of this machine holds " + String.join(", ", p.missing()) + " for " + languageTitle(p.language())
+                + ": the cells using it will fail. Install it, then ':snn detect'.", true);
+        }
+    }
+
+    String pathFor(String distro) {
         final Path f = canvas.model.file.toAbsolutePath();
         return distro == null ? f.toString() : MlLink.wslPath(f);
     }
@@ -2291,7 +3612,9 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         worker.submit(() -> {
             boolean ok = false;
             try {
-                final String distro = sideFor(lang);
+                final Snn.Placement where = placement(lang);
+                announcePlacement(where);
+                final String distro = where.distro();
                 final String text = cortexJson(List.of("graph", "run", pathFor(distro), "--lang", lang), distro, 4 * 3600,
                     line -> say(line, line.contains("error") || line.contains("Error") || line.contains("SNNGRAPH-FAILED")));
                 ok = text != null && apply(text, lang);
@@ -2308,6 +3631,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
                     canvas.running(false);
                     refreshTree();
                     showProperties();
+                    requestProperties();
                     if (after != null) {
                         after.accept(done);
                     }
@@ -2445,7 +3769,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
         worker.submit(() -> {
             try {
-                final String distro = cppSide();
+                final String distro = placement("python").distro();   // the runs' results are on one disk
                 final String text = cortexJson(List.of("graph", "compare", pathFor(distro)), distro, 300, line -> { });
                 if (text == null) {
                     say("The comparison gave nothing", true);
@@ -2637,10 +3961,10 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
                     // no line there
                 }
             });
+            final ProgramAsk ask = programAsk(l);
             worker.submit(() -> {
                 try {
-                    final String distro = sideFor(l);
-                    final String text = cortexJson(List.of("graph", "generate", pathFor(distro), "--lang", l), distro, 300, line -> { });
+                    final String text = programJson(ask);
                     SwingUtilities.invokeLater(() -> fillCode(area, map, text, l, said));
                 } catch (IOException | RuntimeException e) {
                     SwingUtilities.invokeLater(() -> area.setText("// " + e.getMessage()));

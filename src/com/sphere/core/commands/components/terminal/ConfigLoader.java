@@ -89,12 +89,23 @@ public final class ConfigLoader {
 
     private static void buildEnvironment(SettingsManager settings,
                                          Map<String, List<Map.Entry<String, String>>> structure) {
-        // PATH first. settings.conf stacks it the way a shell profile does, and the
-        // expansion has already folded the system PATH into the result.
+        // PATH first, as a .bashrc leaves it: built by settings.conf's PATH= lines from the
+        // environment's, or the environment's when settings.conf sets none.
         List<String> path = new ArrayList<>();
-        String declaredPath = settings.getProperty("PATH");
+        String declaredPath = settings.variables().get("PATH");
+        if (declaredPath == null) {
+            declaredPath = System.getenv("PATH");
+        }
         if (declaredPath != null && !declaredPath.isBlank()) {
             Collections.addAll(path, declaredPath.split(File.pathSeparator));
+        }
+
+        // What settings.conf exports (export KEY=value) reaches the shell, as a .bashrc's exports do.
+        for (String key : settings.exported()) {
+            String value = settings.variables().get(key);
+            if (value != null && !RESERVED.contains(key)) {
+                childEnvironment.put(key, value);
+            }
         }
 
         // The folders holding the tools Sphere resolved, ahead of the rest, so the

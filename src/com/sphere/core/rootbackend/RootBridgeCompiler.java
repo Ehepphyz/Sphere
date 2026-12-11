@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import com.sphere.core.bridge.Toolchain;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 
@@ -599,36 +600,17 @@ public final class RootBridgeCompiler {
         return basePath.resolve("lib");
     }
 
-    private static String determineCppStandardFlag(String compiler) {
-        String[] candidateFlags = {"-std=c++20", "-std=c++17", "-std=c++2a"};
-        for (String flag : candidateFlags) {
-            if (testCompilerFlag(compiler, flag)) {
-                return flag;
-            }
-        }
-        return "-std=c++17";
-    }
-
-    private static boolean testCompilerFlag(String compiler, String flag) {
-        try {
-            List<String> cmd = List.of(
-                    compiler, flag, "-E", "-x", "c++",
-                    System.getProperty("os.name").toLowerCase().contains("win") ? "NUL" : "/dev/null"
-            );
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            pb.redirectError(ProcessBuilder.Redirect.DISCARD);
-            pb.redirectOutput(ProcessBuilder.Redirect.DISCARD);
-            // Bounded, like the other probes in this file: a compiler that hangs
-            // used to hold the calling thread for ever and leave its process alive.
-            Process probe = pb.start();
-            if (!probe.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)) {
-                probe.destroyForcibly();
-                return false;
-            }
-            return probe.exitValue() == 0;
-        } catch (Exception e) {
-            return false;
-        }
+    /**
+     * The engine's -std: ROOT's own standard, which its headers insist on, as root-config says it, when that is C++20
+     * or later (what the engine needs); with a ROOT of C++17, or none said, the compiler's own standard when it covers
+     * C++20, else the oldest -std that does. A compiler newer than what is needed is never taken back.
+     */
+    private static List<String> cppStandardFlags(String compiler, SettingsManager settings) {
+        final String cflags = getRootConfigOutput("--cflags", settings);
+        final long root = Toolchain.splitStd(cflags == null || cflags.isBlank() ? List.of()
+            : Arrays.asList(cflags.trim().split("\\s+"))).standard();
+        return Toolchain.year(root) >= Toolchain.year(Toolchain.CXX20)
+            ? Toolchain.exactly(compiler, root) : Toolchain.flagsFor(compiler, Toolchain.CXX20);
     }
 
     // Reports whether a dependency can be both included and linked.
@@ -804,14 +786,14 @@ public final class RootBridgeCompiler {
 
         RootEnvironment rootEnv = resolveRootEnvironment(settings);
 
-        String cppStdFlag = determineCppStandardFlag(compiler);
+        List<String> cppStd = cppStandardFlags(compiler, settings);
 
         List<String> objectFiles = new ArrayList<>();
         List<String> commonFlags = new ArrayList<>();
         commonFlags.add("-O3");
         commonFlags.add("-s"); // Strip debug symbols to minimize final binary size (~1.8 MB)
         commonFlags.add("-w");
-        commonFlags.add(cppStdFlag);
+        commonFlags.addAll(cppStd);
         commonFlags.add("-fpermissive");
         commonFlags.add("-march=native");
         commonFlags.add("-fno-omit-frame-pointer");
