@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import com.sphere.fonts.FontLoader;
 
@@ -55,7 +55,9 @@ public final class EditorWidgets {
     // ---- Buttons -----------------------------------------------------------
 
     /** An icon (or text) button with a rounded hover background. */
-    public static class FlatButton extends JButton {
+    public static sealed class FlatButton extends JButton {
+        private static final long serialVersionUID = 1L;
+
         private boolean hovered;
 
         public FlatButton(Icon icon, String tooltip) {
@@ -103,8 +105,23 @@ public final class EditorWidgets {
         }
     }
 
+    /**
+     * A scroll arrow of a tab strip. It has to be a UIResource: JTabbedPane.add
+     * turns anything else into a tab, and the arrows used to become two empty
+     * tabs that never scrolled anything.
+     */
+    public static final class StripScrollButton extends FlatButton implements javax.swing.plaf.UIResource {
+        private static final long serialVersionUID = 1L;
+
+        public StripScrollButton(Icon icon, String tooltip) {
+            super(icon, tooltip);
+        }
+    }
+
     /** A two-state button showing short text ("Aa", ".*") with a highlighted on state. */
-    public static class FlatToggle extends JToggleButton {
+    public static final class FlatToggle extends JToggleButton {
+        private static final long serialVersionUID = 1L;
+
         private boolean hovered;
 
         public FlatToggle(String text, String tooltip) {
@@ -159,7 +176,9 @@ public final class EditorWidgets {
     // ---- Text field --------------------------------------------------------
 
     /** A flat input with a placeholder and a focus ring. */
-    public static class FlatField extends JTextField {
+    public static final class FlatField extends JTextField {
+        private static final long serialVersionUID = 1L;
+
         private String placeholder;
         private boolean invalid;
 
@@ -229,7 +248,9 @@ public final class EditorWidgets {
     // ---- Floating card -----------------------------------------------------
 
     /** A rounded panel with a soft shadow, for widgets that float over the code. */
-    public static class Card extends JPanel {
+    public static sealed class Card extends JPanel permits CommandPalette, EchoBar, FindWidget, RenameBox {
+        private static final long serialVersionUID = 1L;
+
         private final int shadow;
         private final int radius;
 
@@ -275,6 +296,8 @@ public final class EditorWidgets {
      * away from the code. Under every look and feel and after a theme switch.
      */
     public static class QuietSplitPane extends javax.swing.JSplitPane {
+        private static final long serialVersionUID = 1L;
+
         public QuietSplitPane(int orientation) {
             super(orientation);
         }
@@ -299,6 +322,8 @@ public final class EditorWidgets {
      * be dragged. It keeps its look after a theme switch.
      */
     public static class FlatSplitPane extends QuietSplitPane {
+        private static final long serialVersionUID = 1L;
+
         public FlatSplitPane(int orientation, Component left, Component right) {
             super(orientation, left, right);
         }
@@ -317,6 +342,8 @@ public final class EditorWidgets {
     }
 
     private static final class FlatDivider extends javax.swing.plaf.basic.BasicSplitPaneDivider {
+        private static final long serialVersionUID = 1L;
+
         private boolean hovered;
 
         FlatDivider(javax.swing.plaf.basic.BasicSplitPaneUI ui) {
@@ -345,8 +372,10 @@ public final class EditorWidgets {
      * code, the command palette and the notifications over the editor.
      */
     public static final class OverlayPane extends JLayeredPane {
+        private static final long serialVersionUID = 1L;
+
         private Component base;
-        private final Map<Component, Object[]> overlays = new LinkedHashMap<>();
+        private final transient Map<Component, Object[]> overlays = new LinkedHashMap<>();
 
         public OverlayPane(Component base) {
             this.base = base;

@@ -12,7 +12,7 @@ import java.util.List;
  * its jet and beam pieces, numerators and denominator, the jets (regions)
  * and the axes.
  */
-public class TauComponents {
+public sealed class TauComponents permits NjettinessExtras {
 
     /** Whether tau has a beam region and a denominator. */
     public enum TauMode {

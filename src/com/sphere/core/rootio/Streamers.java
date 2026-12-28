@@ -1,6 +1,7 @@
 package com.sphere.core.rootio;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +62,11 @@ public final class Streamers {
         public boolean isSTL() {
             return kind.equals("TStreamerSTL") || kind.equals("TStreamerSTLstring");
         }
+
+        /** The checksum of a base class, which TStreamerBase keeps where others have a dimension; 0 when it has none. */
+        public long baseChecksum() {
+            return isBase() ? maxIndex[1] & 0xffffffffL : 0;
+        }
     }
 
     /** One class at one version. */
@@ -77,24 +83,57 @@ public final class Streamers {
     }
 
     private final Map<String, Map<Integer, Info>> byName = new LinkedHashMap<>();
+    /** The names of the classes by what is left of them without what has been written in different ways. */
+    private final Map<String, String> byPlainName = new HashMap<>();
+    /** All descriptions of each class. */
+    private final Map<String, List<Info>> versions = new HashMap<>();
     /** The items of the list as read, in order: the class descriptions and the list of rules. */
     private final List<Object> items = new ArrayList<>();
     private final Map<Long, Info> byChecksum = new HashMap<>();
 
     public void add(Info info) {
         byName.computeIfAbsent(info.name(), k -> new LinkedHashMap<>()).put(info.version(), info);
+        byPlainName.putIfAbsent(plain(info.name()), info.name());
         if (info.checksum() != 0) byChecksum.put(info.checksum(), info);
+        final List<Info> all = versions.computeIfAbsent(info.name(), k -> new ArrayList<>());
+        all.removeIf(i -> i.version() == info.version() && i.checksum() == info.checksum());
+        all.add(info);
+        all.sort(Comparator.comparingInt(Info::version).reversed());
+    }
+
+    /** Where blanks go in the names of templates has changed over the years, and so has whether std:: is said. */
+    private static String plain(String className) {
+        return className.replace("std::", "").replace(" ", "");
+    }
+
+    /** The name a class is described by, for one that says the same. */
+    private String known(String className) {
+        return byName.containsKey(className) ? className : byPlainName.get(plain(className));
     }
 
     /** The class at that version; else at its only or latest version. */
     public Info find(String className, int version) {
-        final Map<Integer, Info> versions = byName.get(className);
-        if (versions == null) return null;
-        final Info exact = versions.get(version);
+        final Map<Integer, Info> of = byName.get(known(className));
+        if (of == null) return null;
+        final Info exact = of.get(version);
         if (exact != null) return exact;
         Info latest = null;
-        for (Info i : versions.values()) if (latest == null || i.version() > latest.version()) latest = i;
+        for (Info i : of.values()) if (latest == null || i.version() > latest.version()) latest = i;
         return latest;
+    }
+
+    /**
+     * The class as something in the file has it that says both: the description of that checksum, for a class without
+     * versions has nothing else to be told apart by; when there is none, the one of that version.
+     */
+    public Info find(String className, int version, long checksum) {
+        final Info exact = checksum == 0 ? null : byChecksum.get(checksum);
+        return exact != null && exact.name().equals(known(className)) ? exact : find(className, version);
+    }
+
+    /** All descriptions of a class, the newest first: a file made of others may have several, even of one version. */
+    public List<Info> versions(String className) {
+        return List.copyOf(versions.getOrDefault(known(className), List.of()));
     }
 
     public Info byChecksum(long checksum) {
@@ -102,7 +141,7 @@ public final class Streamers {
     }
 
     public boolean knows(String className) {
-        return byName.containsKey(className);
+        return known(className) != null;
     }
 
     public List<Info> all() {

@@ -2,7 +2,7 @@ package com.sphere.utils.settingsmanager;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
-import com.sphere.components.fileexplorerincludes.edSettingsFchooser;
+import com.sphere.core.commands.components.fileexplorerincludes.edSettingsFchooser;
 import com.sphere.utils.SettingsManager;
 
 import javax.swing.*;
@@ -18,36 +18,35 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
-public class SettingsEditorPanel extends JPanel {
+public final class SettingsEditorPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final SettingsFile model;
+    private final transient SettingsFile model;
     private final JTree tree;
     private final JPanel detailPanel;
-    private final Consumer<SettingsFile> snapshotConsumer;
+    private final transient Consumer<SettingsFile> snapshotConsumer;
 
     // Instance-managed renderer to fully eliminate previous static global states
     private final SettingsTreeCellRenderer treeRenderer = new SettingsTreeCellRenderer();
 
     // Undo / Redo stacks
-    private final Deque<SettingsFile> undoStack = new ArrayDeque<>();
-    private final Deque<SettingsFile> redoStack = new ArrayDeque<>();
+    private final transient Deque<SettingsFile> undoStack = new ArrayDeque<>();
+    private final transient Deque<SettingsFile> redoStack = new ArrayDeque<>();
 
     // Search Engine
     private final JTextField searchField;
     private final JLabel searchStatus;
     private final JButton prevBtn;
     private final JButton nextBtn;
-    private final List<TreePath> searchResults = new ArrayList<>();
+    private final transient List<TreePath> searchResults = new ArrayList<>();
     private int searchIndex = -1;
-    private String rawQuery = null;
     private Pattern searchPattern = null;
     private final boolean searchInValues = true;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public SettingsEditorPanel(SettingsFile model, Consumer<SettingsFile> snapshotConsumer) {
         super(new BorderLayout());
@@ -170,7 +169,6 @@ public class SettingsEditorPanel extends JPanel {
     // ---------- Search ----------
 
     private void parseQuery(String q) {
-        rawQuery = q;
         searchPattern = null;
 
         if (q == null || q.isBlank()) {

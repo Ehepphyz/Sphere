@@ -101,15 +101,20 @@ public class PackageIntelligence {
         
         Set<String> used = new HashSet<>();
         for (String path : projectFiles) {
+            // The file is read, not run: the first name of each import, one per line
             List<String> lines = env.exec("-c",
-                "import io, tokenize\n" +
-                "src = open(r'" + path.replace("\\", "\\\\") + "', 'rb').readline\n" +
-                "for tok in tokenize.tokenize(src):\n" +
-                "    if tok.type == 1 and tok.string == 'import':\n" +
-                "        pass\n");
+                "import ast\n" +
+                "for n in ast.walk(ast.parse(open('" + path.replace("\\", "\\\\").replace("'", "\\'") + "', 'rb').read())):\n" +
+                "    if isinstance(n, ast.Import):\n" +
+                "        for a in n.names:\n" +
+                "            print(a.name.split('.')[0])\n" +
+                "    elif isinstance(n, ast.ImportFrom) and n.module and not n.level:\n" +
+                "        print(n.module.split('.')[0])\n");
+            for (String line : lines) {
+                used.add(line.strip().toLowerCase(Locale.ROOT));
+            }
         }
 
-        
         List<String> unused = new ArrayList<>();
         for (String name : installedNames) {
             if (!used.contains(name)) {

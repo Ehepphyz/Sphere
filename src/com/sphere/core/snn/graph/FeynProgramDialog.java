@@ -52,7 +52,7 @@ final class FeynProgramDialog extends JDialog {
 
     private final FeynStudio studio;
     private FeynCode.Language chosen;
-    private final Map<FeynCode.Language, Tile> tiles = new LinkedHashMap<>();
+    private final transient Map<FeynCode.Language, Tile> tiles = new LinkedHashMap<>();
     private final JTextField name = new JTextField();
     private final JTextField folder = new JTextField();
     private final JCheckBox embed = new JCheckBox("The library inside the program (it then needs nothing of Sphere)");
@@ -287,7 +287,7 @@ final class FeynProgramDialog extends JDialog {
     private final class Tile extends JComponent {
         private static final long serialVersionUID = 1L;
         private final FeynCode.Language lang;
-        private final Icon icon;
+        private final transient Icon icon;
         private final String title;
         private final String note;
         private boolean hover;

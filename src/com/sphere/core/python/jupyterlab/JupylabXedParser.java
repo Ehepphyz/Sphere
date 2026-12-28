@@ -1,5 +1,7 @@
 package com.sphere.core.python.jupyterlab;
 
+import com.sphere.utils.JsonObject;
+
 import java.util.*;
 
 public class JupylabXedParser {
@@ -32,8 +34,8 @@ public class JupylabXedParser {
         throw new RuntimeException("Unexpected char at " + pos + ": " + c);
     }
 
-    private Map<String, Object> parseObject() {
-        Map<String, Object> map = new LinkedHashMap<>();
+    private JsonObject parseObject() {
+        JsonObject map = new JsonObject();
         expect('{');
         skipWs();
         if (peek() == '}') {

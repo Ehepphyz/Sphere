@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Gdml;
 import com.sphere.core.geant4.Geometry;
@@ -259,8 +259,7 @@ final class EditorModel {
     }
 
     private static byte[] pack(String gdml) {
-        final java.util.zip.Deflater d = new java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED);
-        try {
+        try (java.util.zip.Deflater d = new java.util.zip.Deflater(java.util.zip.Deflater.BEST_SPEED)) {
             final byte[] in = gdml.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             d.setInput(in);
             d.finish();
@@ -270,14 +269,11 @@ final class EditorModel {
                 out.write(buf, 0, d.deflate(buf));
             }
             return out.toByteArray();
-        } finally {
-            d.end();
         }
     }
 
     private static String unpack(byte[] packed) {
-        final java.util.zip.Inflater f = new java.util.zip.Inflater();
-        try {
+        try (java.util.zip.Inflater f = new java.util.zip.Inflater()) {
             f.setInput(packed);
             final java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(packed.length * 8);
             final byte[] buf = new byte[1 << 16];
@@ -291,8 +287,6 @@ final class EditorModel {
             return out.toString(java.nio.charset.StandardCharsets.UTF_8);
         } catch (java.util.zip.DataFormatException e) {
             throw new IllegalStateException("undo snapshot unreadable", e);
-        } finally {
-            f.end();
         }
     }
 

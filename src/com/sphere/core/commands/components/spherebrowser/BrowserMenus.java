@@ -1,21 +1,20 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.imaging.ImagingTheme;
-import com.sphere.components.rootview.RootCanvasView;
-import com.sphere.components.rootview.RootColors;
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootFonts;
-import com.sphere.components.rootview.RootKey;
-import com.sphere.components.rootview.RootNode;
-import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
-import com.sphere.components.rootview.RootSceneJson;
-import com.sphere.components.rootview.RootStyle;
-import com.sphere.components.rootview.RootWriter;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.rootview.RootCanvasView;
+import com.sphere.core.commands.components.rootview.RootColors;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootFonts;
+import com.sphere.core.commands.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootScene;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootSceneJson;
+import com.sphere.core.commands.components.rootview.RootStyle;
+import com.sphere.core.commands.components.rootview.RootWriter;
 import com.sphere.core.rootbackend.RootBackend;
 
-import javax.imageio.ImageIO;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -318,7 +317,7 @@ final class BrowserMenus {
         if (c.getScene() == null) return;
         final RootScene s = c.getScene();
         try {
-            final String said = com.sphere.components.rootview.RootCanvasActions.save(c, path);
+            final String said = com.sphere.core.commands.components.rootview.RootCanvasActions.save(c, path);
             b.status(said);
         } catch (Exception e) {
             b.status("not saved: " + e.getMessage());
@@ -357,7 +356,7 @@ final class BrowserMenus {
             b.status("click a pad that draws something first");
             return;
         }
-        com.sphere.components.rootview.RootCanvasActions.editor(c, p.main());
+        com.sphere.core.commands.components.rootview.RootCanvasActions.editor(c, p.main());
     }
 
     private static void fitPanel(SphereBrowser b, RootCanvasView c) {
@@ -366,7 +365,7 @@ final class BrowserMenus {
             b.status("click the pad of the histogram or the graph to fit first");
             return;
         }
-        com.sphere.components.rootview.RootCanvasActions.fitPanel(c, p);
+        com.sphere.core.commands.components.rootview.RootCanvasActions.fitPanel(c, p);
     }
 
     /** Tools > Inspect ROOT: the canvas, its pads and their objects, as ROOT's TInspector lists them. */
@@ -413,7 +412,7 @@ final class BrowserMenus {
         }
         final StringBuilder b = new StringBuilder();
         for (Map.Entry<String, Integer> e : count.entrySet()) {
-            final List<String> lineage = com.sphere.components.rootview.RootMethod.lineage(e.getKey());
+            final List<String> lineage = com.sphere.core.commands.components.rootview.RootMethod.lineage(e.getKey());
             b.append(String.format(Locale.ROOT, "%-20s x%-3d %s%n", e.getKey(), e.getValue(), String.join(" : ",
                 lineage.subList(1, lineage.size()))));
         }
@@ -517,7 +516,7 @@ final class BrowserMenus {
                     final int y = 10 + ((m - 1) / 10) * 56;
                     g.setColor(ImagingTheme.surface());
                     g.fillRect(x, y, 50, 50);
-                    com.sphere.components.rootview.RootCanvasActions.marker(g, m, 2.2, ImagingTheme.text(), x + 25, y + 22);
+                    com.sphere.core.commands.components.rootview.RootCanvasActions.marker(g, m, 2.2, ImagingTheme.text(), x + 25, y + 22);
                     g.setColor(ImagingTheme.subduedText());
                     g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
                     g.drawString(Integer.toString(m), x + 3, y + 47);
@@ -593,12 +592,12 @@ final class BrowserMenus {
         new SwingWorker<String[], Void>() {
             @Override
             protected String[] doInBackground() throws Exception {
-                final Path header = com.sphere.core.bridge.Bridge.libraries().resolve("sphere_view.hpp");
-                engine.executeClingAwait("#include \"" + header.toString().replace('\\', '/') + "\"", 30_000L);
+                com.sphere.core.bridge.RootExporter.VIEW.give(engine);
                 final String printed = engine.executeClingAwait(line, 300_000L);
-                final String canvases = engine.executeClingAwait("{ TIter next(gROOT->GetListOfCanvases());"
-                    + " while (auto *c = dynamic_cast<TCanvas *>(next())) { c->Update(); std::cout << \"@@SPHERE-CANVAS@@\""
-                    + " << SphereView::Canvas(c) << \"@@SPHERE-END@@\" << std::endl; } }", 120_000L);
+                // A statement, not a block: a block is also an expression to the engine, which compiles more around one.
+                final String canvases = engine.executeClingAwait("for (auto *drawn : *gROOT->GetListOfCanvases())"
+                    + " if (auto *c = dynamic_cast<TCanvas *>(drawn)) { c->Update(); const std::string scene = SphereView::Canvas(c);"
+                    + " std::cout << \"@@SPHERE-CANVAS@@\" << scene << \"@@SPHERE-END@@\" << std::endl; }", 120_000L);
                 return new String[]{printed, canvases};
             }
 
@@ -679,7 +678,7 @@ final class BrowserMenus {
                     final String object = "SphereView::Find(" + cpp("file:" + file) + ", " + cpp(inner) + ")";
                     final String what = e.node.className + "::" + e.node.name;
                     menu.addSeparator();
-                    menu.add(com.sphere.components.rootview.RootCanvasActions.engineMenu(b, e.node.className, object, what,
+                    menu.add(com.sphere.core.commands.components.rootview.RootCanvasActions.engineMenu(b, e.node.className, object, what,
                         code -> runInEngine(b, code, what)));
                 } catch (IOException ignored) {
                     // the file's tree is unreadable: no engine menu
@@ -778,8 +777,8 @@ final class BrowserMenus {
                 k.cycle, k.seekKey, k.nbytes, k.objlen, k.compressionRatio(), k.keylen));
             if (k.written() != null) s.append("  written ").append(k.written()).append('\n');
         }
-        s.append("  inherits from ").append(String.join(" : ", com.sphere.components.rootview.RootMethod.lineage(e.node.className)
-            .subList(1, com.sphere.components.rootview.RootMethod.lineage(e.node.className).size()))).append('\n');
+        s.append("  inherits from ").append(String.join(" : ", com.sphere.core.commands.components.rootview.RootMethod.lineage(e.node.className)
+            .subList(1, com.sphere.core.commands.components.rootview.RootMethod.lineage(e.node.className).size()))).append('\n');
         return s.toString();
     }
 

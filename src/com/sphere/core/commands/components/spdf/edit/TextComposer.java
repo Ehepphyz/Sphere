@@ -1,11 +1,11 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfNumber;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfString;
-import com.sphere.components.spdf.render.Op;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfNumber;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.render.Op;
 import java.awt.geom.AffineTransform;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -375,7 +375,7 @@ public final class TextComposer {
                     }
                     ops.add(op("Tm", num(1), num(0), num(0), num(1), num(first.x), num(line.baseline)));
                     PdfArray arr = new PdfArray();
-                    com.sphere.components.spdf.cos.ByteBuf buf = new com.sphere.components.spdf.cos.ByteBuf();
+                    com.sphere.core.commands.components.spdf.cos.ByteBuf buf = new com.sphere.core.commands.components.spdf.cos.ByteBuf();
                     float x = first.x;
                     for (int k = i; k < end; k++) {
                         Placed p = gs.get(k);

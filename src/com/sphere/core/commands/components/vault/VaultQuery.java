@@ -1,7 +1,7 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.editor.FuzzyMatcher;
-import com.sphere.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.FuzzyMatcher;
+import com.sphere.core.commands.components.editor.LanguageSpec;
 
 import java.util.ArrayList;
 import java.util.Comparator;

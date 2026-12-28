@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import com.sphere.fonts.FontLoader;
 
@@ -15,6 +15,7 @@ import java.awt.Font;
  * how many, and what to do with them (apply all, go to the next, dismiss).
  */
 final class EchoBar extends EditorWidgets.Card {
+    private static final long serialVersionUID = 1L;
 
     private final JLabel text = new JLabel();
 

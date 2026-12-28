@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -10,7 +10,8 @@ import java.io.File;
 /**
  * Breadcrumb-style file system path navigation header panel.
  */
-public class FlatPathBar extends JPanel {
+public final class FlatPathBar extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final FlatFileChooserPanel chooser;
     private File currentDirectory;

@@ -1,6 +1,5 @@
 package com.sphere.core.python.jupyterlab.kernel;
 
-import com.sphere.utils.AppLogger;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -67,13 +66,11 @@ public final class SphereJupyKernel {
             return launcher;
         }
         Files.createDirectories(dir.resolve("sphere_kernel"));
-        int written = 0;
         for (String name : FILES) {
             byte[] carried = carried(name);
             Path target = dir.resolve(name);
             if (!Files.isRegularFile(target) || !Arrays.equals(Files.readAllBytes(target), carried)) {
                 Files.write(target, carried);
-                written++;
             }
         }
         /*if (written > 0) {

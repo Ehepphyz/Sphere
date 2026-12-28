@@ -1,10 +1,10 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootKey;
-import com.sphere.components.rootview.RootNode;
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.rootio.RObject;
 import com.sphere.core.rootio.RTree;
 import com.sphere.core.rootio.RootIO;
@@ -15,6 +15,7 @@ import com.sphere.core.rootlab.FileCompare;
 import com.sphere.core.rootlab.RootFsck;
 import com.sphere.core.rootlab.hist.LabHist;
 import com.sphere.utils.AppLogger;
+import com.sphere.utils.FileLists;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -65,6 +66,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * thing in the background, so the window never waits on the disk or the network.
  */
 final class LabDataView extends LabSurface {
+    private static final long serialVersionUID = 1L;
 
     private static final String LOADING = "Loading...";
     private static final long AUTO_STATS_ENTRIES = 200_000;
@@ -122,14 +124,14 @@ final class LabDataView extends LabSurface {
     private final JProgressBar progress = new JProgressBar(0, 1000);
     private final JButton stopButton = ImagingTheme.textButton("Stop", null);
     private final AtomicInteger counter = new AtomicInteger();
-    private final ExecutorService worker = Executors.newFixedThreadPool(2, r -> {
+    private final transient ExecutorService worker = Executors.newFixedThreadPool(2, r -> {
         Thread t = new Thread(r, "sphere-rootlab-data-" + counter.incrementAndGet());
         t.setDaemon(true);
         return t;
     });
     private final AtomicBoolean cancel = new AtomicBoolean();
     /** What the inspector shows, so a late answer for another selection is dropped. */
-    private volatile Object showing;
+    private transient volatile Object showing;
 
     LabDataView() {
         super(new BorderLayout(), true);
@@ -463,9 +465,8 @@ final class LabDataView extends LabSurface {
             public boolean importData(TransferSupport support) {
                 try {
                     if (support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
-                        @SuppressWarnings("unchecked")
-                        final List<File> files = (List<File>) support.getTransferable()
-                            .getTransferData(DataFlavor.javaFileListFlavor);
+                        final List<File> files = FileLists.of(support.getTransferable()
+                            .getTransferData(DataFlavor.javaFileListFlavor));
                         for (File f : files) {
                             openPath(f.toPath());
                         }
@@ -708,10 +709,15 @@ final class LabDataView extends LabSurface {
 
     private static String objectHtml(Object o) {
         if (o instanceof RObject r) {
+            final StringBuilder b = new StringBuilder();
             if (r.has("@unread")) {
-                return "<p class=warn>" + LabViews.esc(String.valueOf(r.get("@unread"))) + "</p>";
+                b.append("<p class=warn>").append(LabViews.esc(String.valueOf(r.get("@unread")))).append("</p>");
+                if (r.members.size() == 1) {
+                    return b.toString();
+                }
+                b.append("<p class=sub>The members below may be wrong.</p>");
             }
-            final StringBuilder b = new StringBuilder("<h2>Members</h2><table cellspacing=0 cellpadding=0>");
+            b.append("<h2>Members</h2><table cellspacing=0 cellpadding=0>");
             int shown = 0;
             for (var e : r.members.entrySet()) {
                 if (++shown > 40) {
@@ -742,14 +748,21 @@ final class LabDataView extends LabSurface {
         if (v instanceof long[] d) {
             return "long[" + d.length + "] " + preview(java.util.Arrays.toString(d));
         }
+        if (v instanceof short[] d) {
+            return "short[" + d.length + "] " + preview(java.util.Arrays.toString(d));
+        }
+        if (v instanceof boolean[] d) {
+            return "boolean[" + d.length + "] " + preview(java.util.Arrays.toString(d));
+        }
         if (v instanceof byte[] d) {
             return "byte[" + d.length + "]";
         }
         if (v instanceof List<?> l) {
-            return l.size() + " item(s)" + (l.isEmpty() ? "" : ": " + preview(String.valueOf(l.get(0))));
+            return l.size() + " item(s)" + (l.isEmpty() ? "" : ": " + preview(describe(l.get(0))));
         }
         if (v instanceof RObject r) {
-            return r.className + (r.has("fName") ? " " + r.string("fName") : "");
+            return r.className + (r.has("fName") ? " " + r.string("fName") : "")
+                + (r.has("@unread") ? " (could not be read)" : "");
         }
         return preview(String.valueOf(v));
     }
@@ -1033,7 +1046,7 @@ final class LabDataView extends LabSurface {
             final byte[] all = raw.readAllBytes();
             try {
                 return new java.io.ByteArrayInputStream(
-                    com.sphere.components.rootview.XzBlock.decodeAll(all, 0, all.length, Integer.MAX_VALUE - 16, null));
+                    com.sphere.core.commands.components.rootview.XzBlock.decodeAll(all, 0, all.length, Integer.MAX_VALUE - 16, null));
             } catch (java.util.zip.DataFormatException bad) {
                 throw new IOException(bad.getMessage());
             }
@@ -1072,6 +1085,8 @@ final class LabDataView extends LabSurface {
     // ---- the rows ------------------------------------------------------------------------
 
     private static final class Renderer extends DefaultTreeCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
                                                       boolean leaf, int row, boolean focus) {

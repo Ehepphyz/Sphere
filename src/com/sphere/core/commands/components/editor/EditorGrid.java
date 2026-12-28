@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -31,6 +31,7 @@ import java.util.function.Supplier;
  * comes back, and is written to a line of text and rebuilt from it.
  */
 public final class EditorGrid extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     /** Where a new group goes relative to an existing one. */
     public enum Side {
@@ -48,10 +49,10 @@ public final class EditorGrid extends JPanel {
     private static final int DIVIDER_SIZE = 5;
 
     private Component root;
-    private final Map<JComponent, Cell> cells = new IdentityHashMap<>();
+    private final transient Map<JComponent, Cell> cells = new IdentityHashMap<>();
     private JComponent maximized;
-    private Map<GridSplit, Double> beforeMaximize;
-    private Runnable onLayoutChanged = () -> { };
+    private transient Map<GridSplit, Double> beforeMaximize;
+    private transient Runnable onLayoutChanged = () -> { };
 
     public EditorGrid(JComponent first) {
         super(new BorderLayout());
@@ -450,6 +451,8 @@ public final class EditorGrid extends JPanel {
 
     /** Holds one group; small enough to fold away when another is maximized. */
     private final class Cell extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         final JComponent leaf;
 
         Cell(JComponent leaf) {
@@ -467,6 +470,8 @@ public final class EditorGrid extends JPanel {
 
     /** A split whose share is a fraction applied once it has a size, and kept through resizes. */
     private final class GridSplit extends JSplitPane {
+        private static final long serialVersionUID = 1L;
+
         private double pending = -1;
         private boolean folded;
 

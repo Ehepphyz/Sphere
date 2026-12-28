@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

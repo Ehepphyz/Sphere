@@ -1,6 +1,6 @@
 package com.sphere.core.python.jupyterlab;
 
-import com.sphere.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.EditorTheme;
 import com.sphere.fonts.FontLoader;
 
 import javax.swing.BorderFactory;

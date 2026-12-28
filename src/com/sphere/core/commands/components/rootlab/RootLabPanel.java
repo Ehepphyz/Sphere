@@ -1,6 +1,6 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 import com.sphere.core.rootlab.bench.LabCatalog;
 
 import javax.swing.SwingUtilities;
@@ -17,13 +17,14 @@ import java.nio.file.Path;
  * same list.
  */
 public final class RootLabPanel extends LabSurface {
+    private static final long serialVersionUID = 1L;
 
     private static RootLabPanel shared;
 
     private final ImagingTheme.Tabs tabs = new ImagingTheme.Tabs();
     private final LabDataView data = new LabDataView();
     private final LabTestView tests = new LabTestView();
-    private Runnable reveal;
+    private transient Runnable reveal;
 
     private RootLabPanel() {
         super(new BorderLayout(), false);
@@ -85,7 +86,7 @@ public final class RootLabPanel extends LabSurface {
 
     /** Draws a histogram of the ROOT Lab in the Plots tab (projected on x when it has more axes). */
     public static void plot(com.sphere.core.rootlab.hist.LabHist h, String caption) {
-        com.sphere.components.rootview.RootPlotsPanel.instance().showHistogram(LabViews.toRootHistogram(h), caption);
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().showHistogram(LabViews.toRootHistogram(h), caption);
     }
 
     private static void onSwing(Runnable r) {

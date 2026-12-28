@@ -3,7 +3,7 @@ package com.sphere.core.clhep.geometry;
 import com.sphere.core.clhep.CMath;
 
 /** CLHEP's HepGeom::RotateY3D: a rotation about the y axis. */
-public class RotateY3D extends Rotate3D {
+public final class RotateY3D extends Rotate3D {
 
     public RotateY3D() {
         super();

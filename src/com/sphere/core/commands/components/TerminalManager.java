@@ -1,10 +1,10 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
-import com.sphere.components.terminal.ShellInfo;
-import com.sphere.components.terminal.ShellSelector;
-import com.sphere.components.terminal.TerminalPanel;
-import com.sphere.components.terminal.TerminalWindow;
-import com.sphere.components.terminal.TerminalZoomWindow;
+import com.sphere.core.commands.components.terminal.ShellInfo;
+import com.sphere.core.commands.components.terminal.ShellSelector;
+import com.sphere.core.commands.components.terminal.TerminalPanel;
+import com.sphere.core.commands.components.terminal.TerminalWindow;
+import com.sphere.core.commands.components.terminal.TerminalZoomWindow;
 import com.sphere.utils.IconManager;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -55,7 +55,7 @@ public class TerminalManager {
 
     public TerminalPanel newTerminal(String shellCommand) {
         return newTerminal(new ShellInfo(shellCommand, shellCommand,
-            com.sphere.components.terminal.ShellSelector.interactiveArguments(shellCommand), null));
+            com.sphere.core.commands.components.terminal.ShellSelector.interactiveArguments(shellCommand), null));
     }
 
     public TerminalPanel newTerminal(ShellInfo shell) {
@@ -234,11 +234,11 @@ public class TerminalManager {
                 
                 // Unified hover state selection fill
                 if (model.isArmed() || model.isSelected()) {
-                    g2.setColor(palette != null ? palette.getButtonPressed() : palette.getPopupHoverFallback());
+                    g2.setColor(palette.getButtonPressed());
                     g2.fillRoundRect(4, 2, getWidth() - 8, getHeight() - 4, 6, 6);
                     g2.setColor(palette.getTextWhite());
                 } else {
-                    g2.setColor(palette != null ? palette.getTextPrimary() : palette.getTextLightGray());
+                    g2.setColor(palette.getTextPrimary());
                 }
                 
                 g2.setFont(FontLoader.getGlobalFont(Font.PLAIN, 12));
@@ -275,11 +275,11 @@ public class TerminalManager {
                 
                 // Unified hover state selection fill
                 if (model.isArmed() || model.isSelected()) {
-                    g2.setColor(palette != null ? palette.getButtonPressed() : palette.getPopupHoverFallback());
+                    g2.setColor(palette.getButtonPressed());
                     g2.fillRoundRect(4, 2, getWidth() - 8, getHeight() - 4, 6, 6);
                     g2.setColor(palette.getTextWhite());
                 } else {
-                    g2.setColor(palette != null ? palette.getTextPrimary() : palette.getTextLightGray());
+                    g2.setColor(palette.getTextPrimary());
                 }
                 
                 g2.setFont(FontLoader.getGlobalFont(Font.PLAIN, 12));
@@ -291,7 +291,7 @@ public class TerminalManager {
                 if (model.isArmed() || model.isSelected()) {
                     g2.setColor(palette.getTextWhite());
                 } else {
-                    g2.setColor(palette != null ? palette.getTextPrimary() : palette.getTextLightGray());
+                    g2.setColor(palette.getTextPrimary());
                 }
                 
                 int arrowSize = 4;

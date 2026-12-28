@@ -40,8 +40,8 @@ public final class NeuralNet {
     private double[] calibX, calibY;
     private double[] xMean, xStd, hlMean, hlStd;
     private int[] widths, phi, rho;
-    private int k, fc, dim, heads, layers, ffn, pair;
-    private int msg, channels, hidden;
+    private int k, dim, heads, layers;
+    private int msg, channels;
     private double coef, scale;
     private int[][] blocks;
 
@@ -83,7 +83,6 @@ public final class NeuralNet {
                 }
                 case "particlenet" -> {
                     n.k = Integer.parseInt(meta.get("K"));
-                    n.fc = Integer.parseInt(meta.get("Fc"));
                     final String[] bs = meta.get("Blocks").split(";");
                     n.blocks = new int[bs.length][];
                     for (int b = 0; b < bs.length; b++) {
@@ -94,8 +93,6 @@ public final class NeuralNet {
                     n.dim = Integer.parseInt(meta.get("Dim"));
                     n.heads = Integer.parseInt(meta.get("Heads"));
                     n.layers = Integer.parseInt(meta.get("Layers"));
-                    n.ffn = Integer.parseInt(meta.get("Ffn"));
-                    n.pair = Integer.parseInt(meta.get("Pair"));
                 }
                 case "lorentznet" -> {
                     n.dim = Integer.parseInt(meta.get("Dim"));
@@ -107,7 +104,6 @@ public final class NeuralNet {
                 case "pelican" -> {
                     n.channels = Integer.parseInt(meta.get("Channels"));
                     n.layers = Integer.parseInt(meta.get("Layers"));
-                    n.hidden = Integer.parseInt(meta.get("Hidden"));
                     n.scale = Double.parseDouble(meta.get("Scale"));
                 }
                 default -> throw new IOException("no network " + n.model + " in this Sphere (mlp, deepsets, efn,"
@@ -588,7 +584,6 @@ public final class NeuralNet {
     // Datasets
     // ------------------------------------------------------------------
 
-    /** The logits of the first rows of a dataset written by MlData or sphere_ml (all of them for rows < 0). */
     // ------------------------------------------------------------------
     // The Lorentz invariant networks: LorentzNet and PELICAN, on the jet's Minkowski products
     // ------------------------------------------------------------------
@@ -880,6 +875,7 @@ public final class NeuralNet {
         return out;
     }
 
+    /** The logits of the first rows of a dataset written by MlData or sphere_ml (all of them for rows < 0). */
     public double[][] logits(Path dataset, int rows) throws IOException {
         try (Spx.Reader r = new Spx.Reader(dataset)) {
             final Map<String, String> meta = r.meta();

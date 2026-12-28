@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.font;
+package com.sphere.core.commands.components.spdf.font;
 
 import java.nio.charset.Charset;
 import java.text.Normalizer;

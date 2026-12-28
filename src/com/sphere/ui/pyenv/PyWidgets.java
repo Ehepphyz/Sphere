@@ -72,6 +72,8 @@ public final class PyWidgets {
 
     /** A rounded badge with a word in it. */
     public static final class Badge extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private String text = "";
         private Color color;
 
@@ -113,6 +115,8 @@ public final class PyWidgets {
 
     /** The health score as a ring that fills, its color by the score. */
     public static final class Gauge extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private int score = -1;
 
         public Gauge() {
@@ -151,6 +155,8 @@ public final class PyWidgets {
 
     /** A filter chip: a rounded toggle with a count. */
     public static final class Chip extends JToggleButton {
+        private static final long serialVersionUID = 1L;
+
         private int count = -1;
 
         public Chip(String text) {
@@ -203,6 +209,8 @@ public final class PyWidgets {
 
     /** Striped rows, the selection kept; every cell of the table goes through it. */
     public static class Cell extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
             final JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, sel, false, row, col);
@@ -220,6 +228,8 @@ public final class PyWidgets {
 
     /** A cell with a colored badge drawn in it, the text on it. */
     public static final class BadgeCell extends Cell {
+        private static final long serialVersionUID = 1L;
+
         private Color badge;
 
         public void badge(Color c) {
@@ -253,6 +263,8 @@ public final class PyWidgets {
 
     /** A dot of color before the text: the state of a package at a glance. */
     public static final class DotCell extends Cell {
+        private static final long serialVersionUID = 1L;
+
         private Color dot;
 
         public void dot(Color c) {

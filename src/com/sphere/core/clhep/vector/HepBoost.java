@@ -8,7 +8,7 @@ import static com.sphere.core.clhep.CMath.sqrt;
  * CLHEP's HepBoost (Vector/Boost.h, .icc, Boost.cc): a pure Lorentz boost in any direction, kept as
  * its symmetric 4x4 matrix. Its products with other boosts and rotations are HepLorentzRotations.
  */
-public class HepBoost implements Comparable<HepBoost> {
+public final class HepBoost implements Comparable<HepBoost> {
 
     protected HepRep4x4Symmetric rep_;
 

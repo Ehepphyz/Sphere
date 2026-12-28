@@ -348,11 +348,10 @@ final class RandomTests {
         int stat = 0;
         say(output, "checkSharingDistribution with: \n", d1.name(), " using ", d1.engine().name(), " and\n", d2.name(),
             " using ", d2.engine().name(), "\n");
-        double r = 0;
-        r = d1.call();
-        r += d2.call();
-        for (int i = 0; i < n1; i++) r += d1.call();
-        for (int j = 0; j < n2; j++) r += d2.call();
+        d1.call();
+        d2.call();
+        for (int i = 0; i < n1; i++) d1.call();
+        for (int j = 0; j < n2; j++) d2.call();
         {
             final COStream os = io.file("t1_shared.save");
             d1.engine().put(os);
@@ -363,7 +362,8 @@ final class RandomTests {
         final double kv21 = d2.call();
         final double kv12 = d1.call();
         final double kv22 = d2.call();
-        r += d1.call() + d2.call();
+        d1.call();
+        d2.call();
         // A second capture will test non-cached if first tested cached case:
         {
             final COStream os = io.file("t2_shared.save");
@@ -484,12 +484,11 @@ final class RandomTests {
         int stat = 0;
         int i;
         say(output, "staticSave for distribution ", D.name(), "\n");
-        double r = 0;
         double v1;
         double v2;
         double k1;
         double k2;
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
         {
             final COStream file = io.file("ss1_distribution.save");
             D.saveFullState().apply(file);
@@ -498,12 +497,12 @@ final class RandomTests {
             v2 = D.shoot().getAsDouble();
             twenty(output, "v1 = ", v1, "  v2 = ", v2);
         }
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
         {
             final CIStream file = io.ifstream("ss1_distribution.save");
             D.restoreFullState().apply(file);
             k1 = D.shoot().getAsDouble();
-            for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+            for (i = 0; i < n; i++) D.shoot().getAsDouble();
             D.restoreFullState().apply(file);
             k2 = D.shoot().getAsDouble();
             twenty(output, "k1 = ", k1, "  k2 = ", k2);
@@ -513,7 +512,7 @@ final class RandomTests {
             say(output, "???? restoreFullState failed for ", D.name(), "\n");
             stat |= 8192;
         }
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
         {
             final COStream file = io.file("ss2_distribution.save");
             HepRandom.getTheEngine().put(D.saveDistState().apply(file));
@@ -522,12 +521,12 @@ final class RandomTests {
             v2 = D.shoot().getAsDouble();
             twenty(output, "v1 = ", v1, "  v2 = ", v2);
         }
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
         {
             final CIStream file = io.ifstream("ss2_distribution.save");
             HepRandom.getTheEngine().get(D.restoreDistState().apply(file));
             k1 = D.shoot().getAsDouble();
-            for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+            for (i = 0; i < n; i++) D.shoot().getAsDouble();
             HepRandom.getTheEngine().get(D.restoreDistState().apply(file));
             k2 = D.shoot().getAsDouble();
             twenty(output, "k1 = ", k1, "  k2 = ", k2);
@@ -554,29 +553,27 @@ final class RandomTests {
         int stat = 0;
         int i;
         say(output, "staticSaveShootBit for ", D.name(), "\n");
-        double r = 0;
-        int bit = 0;
         int v1;
         int v2;
         int k1;
         int k2;
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
-        for (i = 0; i < n; i++) bit |= D.shootBit().getAsInt();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shootBit().getAsInt();
         {
             final COStream file = io.file("ss1_distribution.save");
             D.saveFullState().apply(file);
             v1 = bits25(D);
-            for (i = 0; i < n; i++) bit |= D.shootBit().getAsInt();
+            for (i = 0; i < n; i++) D.shootBit().getAsInt();
             D.saveFullState().apply(file);
             v2 = bits25(D);
             twenty(output, "v1 = ", Integer.toHexString(v1), "  v2 = ", Integer.toHexString(v2));
         }
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
         {
             final CIStream file = io.ifstream("ss1_distribution.save");
             D.restoreFullState().apply(file);
             k1 = bits25(D);
-            for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+            for (i = 0; i < n; i++) D.shoot().getAsDouble();
             D.restoreFullState().apply(file);
             k2 = bits25(D);
             twenty(output, "k1 = ", Integer.toHexString(k1), "  k2 = ", Integer.toHexString(k2));
@@ -586,24 +583,24 @@ final class RandomTests {
             output.put("???? restoreFullState failed for D shootBit()\n");
             stat |= 32768;
         }
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
-        for (i = 0; i < n; i++) bit |= D.shootBit().getAsInt();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shootBit().getAsInt();
         {
             final COStream file = io.file("ss2_distribution.save");
             HepRandom.getTheEngine().put(D.saveDistState().apply(file));
             v1 = bits25(D);
-            for (i = 0; i < n; i++) bit |= D.shootBit().getAsInt();
+            for (i = 0; i < n; i++) D.shootBit().getAsInt();
             HepRandom.getTheEngine().put(D.saveDistState().apply(file));
             v2 = bits25(D);
             twenty(output, "v1 = ", Integer.toHexString(v1), "  v2 = ", Integer.toHexString(v2));
         }
-        for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
+        for (i = 0; i < n; i++) D.shoot().getAsDouble();
         {
             final CIStream file = io.ifstream("ss2_distribution.save");
             HepRandom.getTheEngine().get(D.restoreDistState().apply(file));
             k1 = bits25(D);
-            for (i = 0; i < n; i++) r += D.shoot().getAsDouble();
-            for (i = 0; i < n; i++) r += D.shootBit().getAsInt();
+            for (i = 0; i < n; i++) D.shoot().getAsDouble();
+            for (i = 0; i < n; i++) D.shootBit().getAsInt();
             HepRandom.getTheEngine().get(D.restoreDistState().apply(file));
             k2 = bits25(D);
             twenty(output, "k1 = ", Integer.toHexString(k1), "  k2 = ", Integer.toHexString(k2));
@@ -762,16 +759,15 @@ final class RandomTests {
         say(output, "checkEngineInstanceSave for ", e.name(), "\n");
         final int pr = output.precision();
         output.precision(20);
-        double r = 0;
-        for (int i = 0; i < 100; i++) r += e.flat();
+        for (int i = 0; i < 100; i++) e.flat();
         e.put(io.file("instance_engine.save"));
-        for (int i = 0; i < 100; i++) r += e.flat();
+        for (int i = 0; i < 100; i++) e.flat();
         final double keyValue1 = e.flat();
         final double keyValue2 = e.flat();
         say(output, keyValue1, " ", keyValue2, "\n");
         final HepRandomEngine e2 = E.make().get();
         e2.get(io.ifstream("instance_engine.save"));
-        for (int i = 0; i < 100; i++) r += e2.flat();
+        for (int i = 0; i < 100; i++) e2.flat();
         final double k1 = e2.flat();
         final double k2 = e2.flat();
         say(output, k1, " ", k2, "\n");
@@ -789,9 +785,8 @@ final class RandomTests {
                                              Function<HepRandomEngine, HepRandom> D) {
         int stat = 0;
         say(output, "checkSaveDistribution with ", d.engine().name(), ", ", d.name(), "\n");
-        double r = 0;
-        r = d.call();
-        for (int i = 0; i < nth; i++) r += d.call();
+        d.call();
+        for (int i = 0; i < nth; i++) d.call();
         {
             final COStream os = io.file("instance_distribution.save");
             d.engine().put(os);
@@ -799,7 +794,7 @@ final class RandomTests {
         }
         final double keyValue1 = d.call();
         final double keyValue2 = d.call();
-        r += d.call();
+        d.call();
         // A second capture will test non-cached if first tested cached case:
         {
             final COStream os = io.file("instance2_distribution.save");
@@ -952,8 +947,7 @@ final class RandomTests {
         } else {
             e = E.seeded().apply(12349876);
         }
-        double r = 0;
-        for (int i = 0; i < n; i++) r += e.flat();
+        for (int i = 0; i < n; i++) e.flat();
         e.put(io.file("anonymous.save"));
         for (int j = 0; j < 25; j++) v.add(e.flat());
         firstFour(output, "v", v);
@@ -1120,8 +1114,7 @@ final class RandomTests {
     private static long[] vectorRestore1(COStream output, Engine E, int n, List<Double> v) {
         say(output, "Vector restore for ", E.name(), "\n");
         final HepRandomEngine e = E == NONRANDOM ? nonRandom(aSequence(500)) : E.seeded().apply(97538466);
-        double r = 0;
-        for (int i = 0; i < n; i++) r += e.flat();
+        for (int i = 0; i < n; i++) e.flat();
         final long[] state = e.put();
         for (int j = 0; j < 25; j++) v.add(e.flat());
         firstFour(output, "v", v);
@@ -1239,8 +1232,7 @@ final class RandomTests {
     private static HepRandomEngine copyRestore1(COStream output, Engine E, int n, List<Double> v) {
         say(output, "Copy for ", E.name(), "\n");
         final HepRandomEngine e = E == NONRANDOM ? nonRandom(aSequence(500)) : E.seeded().apply(97538466);
-        double r = 0;
-        for (int i = 0; i < n; i++) r += e.flat();
+        for (int i = 0; i < n; i++) e.flat();
         final HepRandomEngine f = E.copy().apply(e);
         for (int j = 0; j < 25; j++) v.add(e.flat());
         firstFour(output, "v", v);

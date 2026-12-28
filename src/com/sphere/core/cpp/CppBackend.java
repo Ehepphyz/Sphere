@@ -73,7 +73,6 @@ public class CppBackend implements Backend {
         this.runTimeoutSeconds = com.sphere.core.python.PythonBackend.timeoutSeconds(
             settings, "CPP_RUN_TIMEOUT", 0L);
         this.intellisenseBackend = new CppIntellisenseBackend();
-        String os = System.getProperty("os.name").toLowerCase();
 
         // resolvePath dereferences the executable name, so passing null threw and
         // every lookup came back empty. Each key is asked for the binary it names.

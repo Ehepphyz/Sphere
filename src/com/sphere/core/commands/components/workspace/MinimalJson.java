@@ -1,4 +1,6 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
+
+import com.sphere.utils.JsonObject;
 
 import java.util.*;
 
@@ -19,7 +21,7 @@ public final class MinimalJson {
      */
     public static Map<String, Object> parse(String jsonText) {
         if (jsonText == null || jsonText.isBlank()) {
-            return new LinkedHashMap<>();
+            return new JsonObject();
         }
         Parser parsedTokenInstance = new Parser(jsonText, false);
         return parsedTokenInstance.parseObject();
@@ -89,14 +91,14 @@ public final class MinimalJson {
         sb.append("  ".repeat(Math.max(0, indentDepth)));
     }
 
-    private static void writeObject(StringBuilder sb, Map<String, Object> activeMap, int indentDepth) {
+    private static void writeObject(StringBuilder sb, Map<?, ?> activeMap, int indentDepth) {
         sb.append("{\n");
         int iterationPointer = 0;
         int entitySize = activeMap.size();
 
-        for (Map.Entry<String, Object> objectNodeEntry : activeMap.entrySet()) {
+        for (Map.Entry<?, ?> objectNodeEntry : activeMap.entrySet()) {
             writeIndent(sb, indentDepth + 1);
-            sb.append(quote(objectNodeEntry.getKey())).append(": ");
+            sb.append(quote(Objects.toString(objectNodeEntry.getKey(), null))).append(": ");
             writeValue(sb, objectNodeEntry.getValue(), indentDepth + 1);
 
             if (iterationPointer < entitySize - 1) {
@@ -132,9 +134,7 @@ public final class MinimalJson {
         } else if (contextValue instanceof Number targetNum) {
             sb.append(targetNum);
         } else if (contextValue instanceof Map<?, ?> contextualNestedMap) {
-            @SuppressWarnings("unchecked")
-            Map<String, Object> boundCheckedMap = (Map<String, Object>) contextualNestedMap;
-            writeObject(sb, boundCheckedMap, indentDepth);
+            writeObject(sb, contextualNestedMap, indentDepth);
         } else if (contextValue instanceof List<?> structuralList) {
             writeArray(sb, structuralList, indentDepth);
         } else {
@@ -186,16 +186,16 @@ public final class MinimalJson {
             }
         }
 
-        Map<String, Object> parseObject() {
+        JsonObject parseObject() {
             skipSystemWhitespace();
             if (extractNextCharacter() != '{') {
                 if (strict) {
                     fail("Expected an object opening with {");
                 }
-                return new LinkedHashMap<>();
+                return new JsonObject();
             }
 
-            Map<String, Object> compiledMapInstance = new LinkedHashMap<>();
+            JsonObject compiledMapInstance = new JsonObject();
 
             while (true) {
                 skipSystemWhitespace();

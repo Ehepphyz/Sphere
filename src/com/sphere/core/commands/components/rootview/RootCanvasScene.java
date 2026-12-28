@@ -1,13 +1,13 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootScene.Axis;
-import com.sphere.components.rootview.RootScene.Entry;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
-import com.sphere.components.rootview.RootScene.Pave;
+import com.sphere.core.commands.components.rootview.RootScene.Axis;
+import com.sphere.core.commands.components.rootview.RootScene.Entry;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootScene.Pave;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -113,7 +113,6 @@ public final class RootCanvasScene {
         RootCanvasContents.Primitive primitive;
         Item item;
         RootHistogram histogram;
-        RootGraph graph;
         boolean styled;
         String label;
     }
@@ -285,7 +284,6 @@ public final class RootCanvasScene {
             } else if (probe.isGraph()) {
                 final RootGraph r = RootGraph.decode(p.bytes, p.className);
                 if (!r.consistent || r.size() == 0) return null;
-                c.graph = r;
                 c.item = graph(r);
                 a = r.attributes;
             }
@@ -305,6 +303,8 @@ public final class RootCanvasScene {
      */
     private static boolean saved(Item item, RootAttributes a, String option, IntFunction<Color> colors) {
         if (option != null && !option.isBlank()) item.option = option;
+        // no option shows the errors of a histogram that keeps its own
+        else if (item instanceof Hist h && h.sumw2) item.option = "";
         if (a == null) return false;
         boolean resolved = false;
         final Color line = a.hasLine() ? colors.apply(a.lineColor) : null;
@@ -401,6 +401,8 @@ public final class RootCanvasScene {
         final Entry e = new Entry();
         e.option = option == null ? "" : option;
         e.line = item.line;
+        e.lineWidth = item.lineWidth;
+        e.lineStyle = item.lineStyle;
         e.fill = item.fill;
         e.fillStyle = item.fillStyle;
         e.marker = item.marker;
@@ -413,6 +415,8 @@ public final class RootCanvasScene {
         e.option = option == null ? "" : option;
         if (look != null) {
             e.line = look.hasLine() ? colors.apply(look.lineColor) : null;
+            e.lineWidth = Math.max(1, look.lineWidth);
+            e.lineStyle = Math.max(1, look.lineStyle);
             e.fill = look.hasFill() ? colors.apply(look.fillColor) : null;
             e.fillStyle = Math.max(0, look.fillStyle);
             e.marker = look.hasMarker() ? colors.apply(look.markerColor) : null;
@@ -463,7 +467,7 @@ public final class RootCanvasScene {
     private static void frame(Pad pad, List<Curve> curves, Pave legend, boolean authorBox, Options o,
                               List<String> notes, Rebuilt out, boolean firstPad) {
         final Item main = curves.get(0).item;
-        final double[] xr = RootPadPainter.xRange(main).clone();
+        final double[] xr = RootFrame.x(main, o.logX);
         if (o.logX && xr[0] <= 0) xr[0] = Math.max(1e-9, xr[1] * 1e-4);
         final List<Span> spans = new ArrayList<>();
         double top = Double.NEGATIVE_INFINITY;
@@ -493,7 +497,7 @@ public final class RootCanvasScene {
         double hi0;
         if (log) {
             lo = !Double.isNaN(fixedMin) && fixedMin > 0 ? fixedMin : positive * 0.5;
-            hi0 = !Double.isNaN(fixedMax) ? (histogram ? 2 * fixedMax : fixedMax) : top * 2;
+            hi0 = !Double.isNaN(fixedMax) ? fixedMax : top * 2;
         } else if (histogram) {
             lo = !Double.isNaN(fixedMin) ? fixedMin : bottom >= 0 ? 0 : bottom - 0.05 * (top - bottom);
             hi0 = !Double.isNaN(fixedMax) ? fixedMax : top + 0.05 * (top - lo);
@@ -531,7 +535,7 @@ public final class RootCanvasScene {
 
         if (!fixed) {
             if (main instanceof Hist h) {
-                h.max = log ? hi / 2 : hi;               // the painter doubles a stored top on a log scale
+                h.max = hi;
                 if (!log && lo < 0 && Double.isNaN(fixedMin)) h.min = lo;
             } else if (main instanceof Graph g) {
                 g.max = hi;
@@ -556,7 +560,7 @@ public final class RootCanvasScene {
     private static List<Span> spans(Item item) {
         final List<Span> out = new ArrayList<>();
         if (item instanceof Hist h && h.dim == 1) {
-            final boolean errors = h.opt().contains("E") && !h.opt().contains("TEXT");
+            final boolean errors = RootOption.of(h, h.opt()).errors();
             for (int i = 0; i < h.nx(); i++) {
                 final double v = h.at(i, 0);
                 final double e = errors && h.err != null && i < h.err.length ? h.error(i) : 0;
@@ -911,6 +915,9 @@ public final class RootCanvasScene {
         h.entries = r.entries;
         h.stats = true;
         if (h.dim == 1) {
+            h.sumw2 = weights;
+            h.barOffset = r.barOffset;
+            h.barWidth = r.barWidth;
             h.mean = r.mean();
             h.std = r.stdDev();
             h.option = "HIST";

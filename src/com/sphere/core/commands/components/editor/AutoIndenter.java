@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.AbstractAction;
 import javax.swing.Action;

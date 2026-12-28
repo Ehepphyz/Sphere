@@ -1,6 +1,5 @@
 package com.sphere.core.commands;
 
-import com.sphere.utils.AppLogger;
 
 /**
  * Files, caches, JSON, SQL and sockets.
@@ -405,12 +404,10 @@ public final class RootFileCommands {
     }
 
     public static void rootCompressShow(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root compress show"));
         Handlers.cling(c, "[]{ if (gFile == nullptr) { return std::string(\"ERROR: no file is current\"); } return std::string(\"level \") + std::to_string(gFile->GetCompressionLevel()) + \"  algorithm \" + std::to_string(gFile->GetCompressionAlgorithm()); }()");
     }
 
     public static void rootCompressFactor(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root compress factor"));
         Handlers.cling(c, "[]{ if (gFile == nullptr) { return std::string(\"ERROR: no file is current\"); } return std::to_string(gFile->GetCompressionFactor()); }()");
     }
 

@@ -1,16 +1,16 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfNumber;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.cos.PdfString;
-import com.sphere.components.spdf.font.PdfFont;
-import com.sphere.components.spdf.font.Type3Font;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfNumber;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.font.Type3Font;
 import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -232,7 +232,7 @@ public final class PageRenderer {
             toDisplay.concatenate(toUser);
             boolean stencil = d.getBool("ImageMask", d.getBool("IM", false));
             boolean alpha = d.has("SMask") || d.get("Mask") instanceof PdfStream || d.get("Mask") instanceof PdfArray;
-            String codec = d instanceof PdfStream s ? s.imageFilter() : com.sphere.components.spdf.cos.Filters.imageFilter(d);
+            String codec = d instanceof PdfStream s ? s.imageFilter() : com.sphere.core.commands.components.spdf.cos.Filters.imageFilter(d);
             opt.images.image(new PageImage(name, objNum, streamId, opIndex, toUser, toDisplay,
                                            d.getInt("Width", d.getInt("W", 0)), d.getInt("Height", d.getInt("H", 0)),
                                            codec, alpha, stencil, formDepth));

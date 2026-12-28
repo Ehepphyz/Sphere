@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.utils.AppLogger;
 
@@ -30,7 +30,6 @@ public class WkProjectAnalysis {
      * Preserves existing custom JSON fields and updates only the structural arrays.
      * * @param projectDirectory The root folder of the project to analyze.
      */
-    @SuppressWarnings("unchecked")
     public void analyze(File projectDirectory) {
         if (projectDirectory == null || !projectDirectory.exists() || !projectDirectory.isDirectory()) {
             AppLogger.error("Workspace Analysis failed: Invalid project directory targeting.");
@@ -55,11 +54,7 @@ public class WkProjectAnalysis {
         if (settingsFile.exists()) {
             try {
                 String jsonContent = Files.readString(settingsFile.toPath(), StandardCharsets.UTF_8);
-                Object parsedStructure = MinimalJson.parse(jsonContent);
-                
-                if (parsedStructure instanceof Map) {
-                    rootJsonObject.putAll((Map<String, Object>) parsedStructure);
-                }
+                rootJsonObject.putAll(MinimalJson.parse(jsonContent));
             } catch (Exception e) {
                 AppLogger.error("Settings parsing encountered corrupted fields. Regenerating baseline: " + e.getMessage());
             }

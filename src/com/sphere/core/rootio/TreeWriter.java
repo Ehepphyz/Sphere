@@ -28,7 +28,12 @@ import java.util.Map;
  *
  * Values are {@link RObject}s with members named as in the class description;
  * collections are {@link List}s, numbers any {@link Number}, vectors of numbers
- * Java arrays or lists, vectors of strings lists of strings.
+ * Java arrays or lists, vectors of strings lists of strings, maps lists of
+ * two-element lists (key, value).
+ *
+ * <p>The objects of a class that is not split here, one with base classes or
+ * with an array of a size that another member tells, are written whole in one
+ * branch, as ROOT does at split level 0.
  *
  * <p>The objects are written as ROOT 6.20 wrote them, with the bits it left
  * set (kIsOnHeap, kNotDeleted and the branches' own).
@@ -40,11 +45,15 @@ public final class TreeWriter {
     static final long BITS_TOP_BRANCH = 0x03420000L;
     static final long BITS_BRANCH = 0x03500000L;
     static final long BITS_LEAF = 0x03000000L;
+    /** What a branch says of its objects, that they are TObjects or not, and that none of its entries refers to an object in it. */
+    private static final long BRANCH_OBJECT = 1L << 12;
+    private static final long BRANCH_ANY = 1L << 17;
+    private static final long DO_NOT_USE_BUFFER_MAP = 1L << 22;
     public static final int DEFAULT_BASKET_SIZE = 32000;
     public static final int SPLIT_LEVEL = 99;
     private static final int DEFAULT_ENTRY_OFFSET_LEN = 1000;
 
-    private enum Kind { TOP, OBJECT, COUNT, MEMBER, ARRAY }
+    private enum Kind { TOP, OBJECT, COUNT, MEMBER, ARRAY, WHOLE }
 
     private final RFileWriter file;
     private final Streamers streamers;
@@ -85,6 +94,8 @@ public final class TreeWriter {
         boolean isRange;
         final boolean isUnsigned;
         Leaf leafCount;
+        /** The elements of a member that is an array of a size that does not change: 1 for others. */
+        int len = 1;
         final int id;
         final int type;
 
@@ -138,6 +149,8 @@ public final class TreeWriter {
         int basketSize = DEFAULT_BASKET_SIZE;
         int entryOffsetLen;
         Streamers.Element element;
+        /** The class of the objects that the branch has whole. */
+        Streamers.Info info;
         /** The members leading to the value, from the parent's value (from each element for a member of a collection). */
         String[] path = new String[0];
 
@@ -184,15 +197,20 @@ public final class TreeWriter {
                     fillBasket(b -> b.i32(n));
                     for (Branch c : children) c.fill(items);
                 }
+                case WHOLE -> {
+                    if (!(parentValue instanceof RObject o)) throw new IllegalArgumentException("branch " + name + " needs an object of class " + className);
+                    fillBasket(b -> writer.writeMembers(b, info, o));
+                }
                 case MEMBER -> {
                     final Object v = resolve(parentValue, path);
                     fillBasket(b -> writer.writeElement(b, element, v, null));
                 }
                 case ARRAY -> {
+                    // the member of all the elements, behind one header when it has any, which is there without elements too
                     final List<?> items = (List<?>) parentValue;
-                    fillBasket(b -> {
-                        for (Object o : items) writer.writeElement(b, element, resolve(o, path), null);
-                    });
+                    final List<Object> values = new ArrayList<>(items.size());
+                    for (Object o : items) values.add(resolve(o, path));
+                    fillBasket(b -> writer.writeElements(b, element, values, null));
                 }
             }
         }
@@ -207,6 +225,8 @@ public final class TreeWriter {
             ++entryNumber;
             bk.data.resetMap();
             entry.accept(bk.data);
+            // the reader has to forget the objects of an entry before the next one
+            if (!bk.data.objects.isEmpty()) bits &= ~DO_NOT_USE_BUFFER_MAP;
             final int lnew = bk.length();
             final int nbytes = lnew - lold;
             int nsize = 0;
@@ -313,7 +333,7 @@ public final class TreeWriter {
          * A basket kept inside the tree, as TBasket::Streamer reads it: its
          * buffer, and its entry offsets with room for exactly those entries.
          */
-        Basket(Branch branch, RObject kept) {
+        Basket(Branch branch, RObject kept) throws IOException {
             this.branch = branch;
             this.keylen = kept.integer("fKeylen");
             this.bufferSize = kept.integer("fBufferSize");
@@ -329,6 +349,9 @@ public final class TreeWriter {
                 this.entryOffset = new int[nevBuf + 1];
                 for (int i = 0; i < nevBuf; i++) entryOffset[i] = rel[i] + keylen;
             } else {
+                if (branch.entryOffsetLen != 0) {
+                    throw new IOException("the tree in the file does not say where the entries of " + branch.name + " begin");
+                }
                 this.nevBufSize = kept.integer("fNevBufSize");
             }
             this.header = h != null ? h : header(keylen);
@@ -408,10 +431,14 @@ public final class TreeWriter {
 
     /* ---- TTree::Branch -------------------------------------------------------------------- */
 
-    /** TTree::Branch(name, object) at split level 99: the branch and all its sub-branches, as ROOT splits the class. */
+    /**
+     * TTree::Branch(name, object) at split level 99: the branch and all its sub-branches, as ROOT splits the class; or one
+     * branch for the whole object, as at split level 0, when this writer does not split the class.
+     */
     public Branch branch(String branchName, String className) {
         final Streamers.Info info = streamers.find(className, -1);
         if (info == null) throw new IllegalArgumentException("no description of " + className);
+        if (!splits(info)) return whole(branchName, info);
         final Branch top = new Branch(Kind.TOP, branchName, null);
         describe(top, info, -2, -1, SPLIT_LEVEL);
         top.parentName = "";
@@ -422,11 +449,46 @@ public final class TreeWriter {
         final List<Streamers.Element> elements = info.elements();
         for (int i = 0; i < elements.size(); i++) {
             final Streamers.Element e = elements.get(i);
-            if (e.isBase()) throw new IllegalArgumentException(className + " has a base class, which this writer does not split");
-            topMember(top, info, i, e, e.name());
+            topMember(top, info, i, e, fullName(e));
         }
         return top;
     }
+
+    private Branch whole(String branchName, Streamers.Info info) {
+        final Branch b = new Branch(Kind.WHOLE, branchName, null);
+        describe(b, info, -1, -1, 0);
+        b.info = info;
+        b.bits = BITS_TOP_BRANCH & ~BRANCH_ANY | (isTObject(info) ? BRANCH_OBJECT : BRANCH_ANY);
+        b.entryOffsetLen = DEFAULT_ENTRY_OFFSET_LEN;
+        b.leaf = leaf(b, branchName, -1, -1);
+        branches.add(b);
+        return b;
+    }
+
+    /** Whether each member of a class gets a branch here: not when it has base classes, or an array of a size that another member tells. */
+    private static boolean splits(Streamers.Info info) {
+        if (ObjectReader.BY_HAND.contains(info.name())) return false;
+        for (Streamers.Element e : info.elements()) if (e.isBase() || !e.countName().isEmpty()) return false;
+        return true;
+    }
+
+    private boolean isTObject(Streamers.Info info) {
+        for (Streamers.Element e : info.elements()) {
+            if (!e.isBase()) continue;
+            if (e.name().equals("TObject") || e.name().equals("TNamed")) return true;
+            final Streamers.Info base = streamers.find(e.name(), e.baseVersion(), e.baseChecksum());
+            if (base != null && isTObject(base)) return true;
+        }
+        return false;
+    }
+
+    /** A member's name with its dimensions when it is an array (TStreamerElement::GetFullName). */
+    private static String fullName(Streamers.Element e) {
+        final StringBuilder s = new StringBuilder(e.name());
+        for (int k = 0; k < e.arrayDim(); k++) s.append('[').append(e.maxIndex()[k]).append(']');
+        return s.toString();
+    }
+
 
     /** What TBranchElement's constructor takes from the class description. */
     private static void describe(Branch b, Streamers.Info info, int id, int streamerType, int splitLevel) {
@@ -468,14 +530,15 @@ public final class TreeWriter {
             for (Branch c : b.children) {
                 c.branchCount = b;
                 c.leaf.leafCount = b.leaf;
-                final String last = c.name.substring(c.name.lastIndexOf('.') + 1);
+                String last = c.name.substring(c.name.lastIndexOf('.') + 1);
+                if (last.indexOf('[') > 0) last = last.substring(0, last.indexOf('['));
                 c.title = last + "[" + branchName + "_]";
                 c.leaf.title = c.title;
             }
             return;
         }
         final Streamers.Info objectInfo = isObject(e) ? streamers.find(stripPointer(e.typeName()), -1) : null;
-        if (objectInfo != null) {
+        if (objectInfo != null && splits(objectInfo)) {
             // an object member: a branch without data, a branch per member of the object
             final Branch b = new Branch(Kind.OBJECT, branchName, top);
             describe(b, info, i, streamerType(e), split);
@@ -487,7 +550,7 @@ public final class TreeWriter {
             final List<Streamers.Element> members = objectInfo.elements();
             for (int j = 0; j < members.size(); j++) {
                 final Streamers.Element m = members.get(j);
-                final Branch c = new Branch(Kind.MEMBER, branchName + "." + m.name(), b);
+                final Branch c = new Branch(Kind.MEMBER, branchName + "." + fullName(m), b);
                 describe(c, objectInfo, j, streamerType(m), 0);
                 c.parentName = objectInfo.name();
                 c.entryOffsetLen = entryOffsetLen(streamerType(m), 0);
@@ -498,7 +561,7 @@ public final class TreeWriter {
             }
             return;
         }
-        // a number, a string, a collection that cannot be split: the member as it is
+        // a number, a string, an object or a collection that is not split: the member as it is
         final Branch b = new Branch(Kind.MEMBER, branchName, top);
         describe(b, info, i, streamerType(e), cannotSplit(e) ? 0 : split);
         b.parentName = info.name();
@@ -519,15 +582,14 @@ public final class TreeWriter {
         final int[] offsets = layout(info);
         for (int j = 0; j < elements.size(); j++) {
             final Streamers.Element e = elements.get(j);
-            if (e.isBase()) throw new IllegalArgumentException(info.name() + " has a base class, which this writer does not split");
             final String[] sub = Arrays.copyOf(path, path.length + 1);
             sub[path.length] = e.name();
             final Streamers.Info objectInfo = isObject(e) ? streamers.find(stripPointer(e.typeName()), -1) : null;
-            if (objectInfo != null) {
+            if (objectInfo != null && splits(objectInfo)) {
                 unrollElements(owner, prefix + "." + e.name(), objectInfo, parentClass, sub, offset + offsets[j]);
                 continue;
             }
-            final Branch c = new Branch(Kind.ARRAY, prefix + "." + e.name(), owner);
+            final Branch c = new Branch(Kind.ARRAY, prefix + "." + fullName(e), owner);
             describe(c, info, j, streamerType(e), 0);
             c.parentName = parentClass;
             c.type = 41;
@@ -551,30 +613,32 @@ public final class TreeWriter {
         return e.type();
     }
 
+    /** A leaf; one named as an array keeps its dimensions in its title and its number of elements (the TLeaf constructor). */
     private Leaf leaf(Branch b, String leafName, int id, int type) {
-        final Leaf l = new Leaf(b, leafName, id, type);
+        final int at = leafName.indexOf('[');
+        final Leaf l = new Leaf(b, at > 0 ? leafName.substring(0, at) : leafName, id, type);
+        l.title = leafName;
+        if (at > 0) for (String d : leafName.substring(at + 1).split("[\\[\\]]+")) l.len *= Integer.parseInt(d);
         leaves.add(l);
         return l;
     }
 
-    /** The description of the elements of a collection ROOT splits (objects, not numbers or strings). */
+    /** The description of the elements of a collection ROOT splits (objects, not numbers or strings, nor what a map holds). */
     private Streamers.Info splittable(Streamers.Element e) {
-        final String inner = ObjectReader.innerType(e.typeName());
-        if (inner == null || ObjectReader.basicType(inner) != 0) return null;
-        if (inner.equals("string") || inner.equals("std::string") || inner.equals("TString") || inner.contains("<")
-            || inner.endsWith("*")) {
-            return null;
-        }
-        return streamers.find(inner, -1);
+        final ObjectReader.Cpp type = ObjectReader.Cpp.of(e.typeName());
+        if (type.sort() != ObjectReader.Cpp.Sort.SEQUENCE || type.first().sort() != ObjectReader.Cpp.Sort.OBJECT) return null;
+        final String inner = type.first().name();
+        final Streamers.Info info = inner.contains("<") ? null : streamers.find(inner, -1);
+        return info != null && splits(info) ? info : null;
     }
 
     private static boolean isObject(Streamers.Element e) {
         return (e.type() == Streamers.K_OBJECT || e.type() == Streamers.K_ANY) && !e.typeName().contains("*");
     }
 
-    /** TStreamerElement::CannotSplit, for what this writer meets: collections of numbers or strings. */
+    /** What has no branches below its own: collections of numbers or strings, and objects of classes that are not split here. */
     private boolean cannotSplit(Streamers.Element e) {
-        return e.kind().equals("TStreamerSTL") && splittable(e) == null;
+        return e.kind().equals("TStreamerSTL") ? splittable(e) == null : isObject(e);
     }
 
     private static String stripPointer(String typeName) {
@@ -690,6 +754,7 @@ public final class TreeWriter {
             b.entryOffsetLen = o.integer("fEntryOffsetLen");
             b.compress = o.integer("fCompress");
             b.maximum = o.integer("fMaximum");
+            if ((o.number("fBits") & DO_NOT_USE_BUFFER_MAP) == 0) b.bits &= ~DO_NOT_USE_BUFFER_MAP;
             final int[] bytes = o.ints("fBasketBytes");
             final long[] entry = o.longs("fBasketEntry");
             final long[] seek = o.longs("fBasketSeek");
@@ -699,8 +764,14 @@ public final class TreeWriter {
             b.basketSeek = Arrays.copyOf(seek, b.maxBaskets);
             final List<?> baskets = o.list("fBaskets");
             b.basket = null;
-            if (baskets != null && b.writeBasket < baskets.size() && baskets.get(b.writeBasket) instanceof RObject kept) {
-                b.basket = new Basket(b, kept);
+            for (int k = 0; baskets != null && k < baskets.size(); k++) {
+                // An empty one is as good as none: the next entry makes it again.
+                if (!(baskets.get(k) instanceof RObject kept) || kept.integer("fNevBuf") == 0) continue;
+                if (k == b.writeBasket) {
+                    b.basket = new Basket(b, kept);
+                } else if (k >= seek.length || seek[k] == 0) {
+                    throw new IOException("the tree in the file has full baskets of " + b.name + " inside it");
+                }
             }
             resume(b.children, o.list("fBranches"));
         }
@@ -898,7 +969,7 @@ public final class TreeWriter {
         m.put("fBits", BITS_LEAF);
         m.put("fName", l.name);
         m.put("fTitle", l.title);
-        m.put("fLen", 1);
+        m.put("fLen", l.len);
         m.put("fLenType", l.lenType);
         m.put("fOffset", 0);
         m.put("fIsRange", l.isRange);

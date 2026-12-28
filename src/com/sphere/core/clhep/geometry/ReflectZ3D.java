@@ -1,7 +1,7 @@
 package com.sphere.core.clhep.geometry;
 
 /** CLHEP's HepGeom::ReflectZ3D: the reflection in the plane z = z0 (0 by default). */
-public class ReflectZ3D extends Reflect3D {
+public final class ReflectZ3D extends Reflect3D {
 
     public ReflectZ3D() {
         this(0);

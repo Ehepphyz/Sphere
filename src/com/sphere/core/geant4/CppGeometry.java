@@ -287,8 +287,13 @@ public final class CppGeometry {
     private final Map<LogicalVolume, List<Node[]>> visStatementNodes = new IdentityHashMap<>();
     /** Each boolean's constructor and its rotation, position and transform arguments: {call, rot, pos, transform}. */
     private final Map<Solid, Node[]> booleanNodes = new IdentityHashMap<>();
-    /** Each table's arrays: {table name, the {...} of each array argument, columnOf, count argument, constructor}. */
-    private final Map<Solid, Object[]> tableNodes = new IdentityHashMap<>();
+    /** Each table's arrays. */
+    private final Map<Solid, TableNodes> tableNodes = new IdentityHashMap<>();
+
+    /** Where a table was read: its name, the {...} of each array argument, columnOf, the count argument (or null), the constructor. */
+    private record TableNodes(String table, List<Node> arrays, int[] columnOf, Node count, Node run) {
+    }
+
     /** The sensitive detectors made (by the name given them), those G4SDManager holds, and where volumes got them. */
     private final Map<Object, String> detectorNames = new IdentityHashMap<>();
     private final Map<String, Object> detectors = new HashMap<>();
@@ -566,10 +571,9 @@ public final class CppGeometry {
             }
         }
         final Map<Solid, TableText> tables = new IdentityHashMap<>();
-        for (Map.Entry<Solid, Object[]> e : tableNodes.entrySet()) {
-            final Object[] v = e.getValue();
-            @SuppressWarnings("unchecked")
-            final List<Node> arrays = (List<Node>) v[1];
+        for (Map.Entry<Solid, TableNodes> e : tableNodes.entrySet()) {
+            final TableNodes v = e.getValue();
+            final List<Node> arrays = v.arrays();
             final List<CodeText> texts = new ArrayList<>();
             for (Node b : arrays) {
                 final CodeText t = b == null ? null : text(b, b, null);
@@ -579,9 +583,8 @@ public final class CppGeometry {
                 texts.add(t);
             }
             if (texts.size() == arrays.size()) {
-                final Node run = (Node) v[4];
-                tables.put(e.getKey(), new TableText((String) v[0], texts, (int[]) v[2],
-                    v[3] == null ? null : text(run, (Node) v[3], null)));
+                tables.put(e.getKey(), new TableText(v.table(), texts, v.columnOf(),
+                    v.count() == null ? null : text(v.run(), v.count(), null)));
             }
         }
         return new Links(sites, construct == null || construct.body == null ? null : site(construct, null, -1, true),
@@ -5627,8 +5630,8 @@ public final class CppGeometry {
         for (Arr a : arrays) {
             braces.add(a.origin instanceof Braces b && b.items.size() == count && a.items.size() == count ? b : null);
         }
-        tableNodes.put(s, new Object[] {table, braces, columnOf, countArg < argNodes.size() ? argNodes.get(countArg) : null,
-            at});
+        tableNodes.put(s, new TableNodes(table, braces, columnOf, countArg < argNodes.size() ? argNodes.get(countArg) : null,
+            at));
     }
 
     /** G4ExtrudedSolid(name, polygon, halfZ, off1, scale1, off2, scale2) or (name, polygon, zsections). */

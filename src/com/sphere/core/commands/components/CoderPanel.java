@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import java.awt.Color;
 import java.nio.file.Path;

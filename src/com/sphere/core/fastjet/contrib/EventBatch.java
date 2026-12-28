@@ -36,17 +36,19 @@ public final class EventBatch {
             for (List<PseudoJet> ev : events) out.add(work.apply(ev));
             return out;
         }
-        final ForkJoinPool pool = new ForkJoinPool(threads);
-        try {
-            return pool.submit(() -> IntStream.range(0, events.size()).parallel()
-                .mapToObj(i -> work.apply(events.get(i))).toList()).get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted", e);
-        } catch (ExecutionException e) {
-            throw new IllegalStateException(e.getCause());
-        } finally {
-            pool.shutdown();
+        try (ForkJoinPool pool = new ForkJoinPool(threads)) {
+            try {
+                return pool.submit(() -> IntStream.range(0, events.size()).parallel()
+                    .mapToObj(i -> work.apply(events.get(i))).toList()).get();
+            } catch (InterruptedException e) {
+                // closing the pool waits for its tasks: they are stopped first
+                pool.shutdownNow();
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted", e);
+            } catch (ExecutionException e) {
+                pool.shutdownNow();
+                throw new IllegalStateException(e.getCause());
+            }
         }
     }
 }

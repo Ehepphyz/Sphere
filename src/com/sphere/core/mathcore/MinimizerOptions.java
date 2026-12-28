@@ -15,7 +15,7 @@ import java.io.PrintStream;
  * to the minimizer), strategy 1, print level 0. ROOT reads the default
  * minimizer from Root.Fitter in system.rootrc, which is Minuit2.
  */
-public class MinimizerOptions {
+public final class MinimizerOptions {
 
     /* ---- the defaults (ROOT::Math::Minim) ---- */
     private static String gDefaultMinimizer = "";

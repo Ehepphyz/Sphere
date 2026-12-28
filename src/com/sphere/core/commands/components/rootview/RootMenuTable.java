@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 /**
  * ROOT's context menus, as ROOT declares them: every member function of a

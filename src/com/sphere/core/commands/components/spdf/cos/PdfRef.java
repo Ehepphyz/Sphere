@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 /** An indirect reference, which knows the document it resolves in. */
 public final class PdfRef implements PdfObject {

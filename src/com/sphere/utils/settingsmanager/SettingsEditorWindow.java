@@ -11,27 +11,25 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.Map;
 
 /**
  * Top-level window component managing the settings.conf runtime lifetime.
  * Offers operational action states including history-tracked undo/redo actions.
  */
-public class SettingsEditorWindow extends JFrame {
+public final class SettingsEditorWindow extends JFrame {
+    private static final long serialVersionUID = 1L;
 
-    private final SettingsFile file;
-    private final Path settingsPath;
-    private final Deque<SettingsFile> undoStack = new ArrayDeque<>();
-    private final Deque<SettingsFile> redoStack = new ArrayDeque<>();
+    private final transient SettingsFile file;
+    private final transient Deque<SettingsFile> undoStack = new ArrayDeque<>();
+    private final transient Deque<SettingsFile> redoStack = new ArrayDeque<>();
     private boolean isDirty = false;
     private final SettingsEditorPanel panel;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     // Snapshot of SYSTEM_PATH data taken at window initialization
     private final String originalSystemPathSnapshot;
 
     public SettingsEditorWindow(Path settingsPath) throws Exception {
-        this.settingsPath = settingsPath;
         this.file = SettingsParser.parse(settingsPath);
         
         // Take an initial structural string snapshot of the SYSTEM_PATH category keys mapping
@@ -188,7 +186,7 @@ public class SettingsEditorWindow extends JFrame {
                         continue;
                     }
                     if (f.isDirectory()) {
-                        com.sphere.components.fileexplorerincludes.ContextMenuBuilder.deleteDirectoryRecursive(f);
+                        com.sphere.core.commands.components.fileexplorerincludes.ContextMenuBuilder.deleteDirectoryRecursive(f);
                     } else {
                         f.delete();
                     }

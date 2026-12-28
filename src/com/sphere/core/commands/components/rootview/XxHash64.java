@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 /**
  * XXH64, the hash ROOT stores in front of every LZ4 block it writes.

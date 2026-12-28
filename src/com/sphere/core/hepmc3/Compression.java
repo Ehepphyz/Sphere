@@ -126,7 +126,7 @@ public enum Compression {
         while (true) {
             if (guess > Integer.MAX_VALUE - 16) throw new IOException("zstd input too large to decode in memory");
             try {
-                return com.sphere.components.rootview.ZstdBlock.decode(src, at, src.length, (int) guess);
+                return com.sphere.core.commands.components.rootview.ZstdBlock.decode(src, at, src.length, (int) guess);
             } catch (IndexOutOfBoundsException tooSmall) {
                 if (known && declared > 0 && guess == declared) {
                     // several frames: the first one's size was not the whole

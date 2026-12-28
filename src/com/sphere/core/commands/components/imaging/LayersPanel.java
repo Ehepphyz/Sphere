@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -28,6 +28,7 @@ import java.awt.image.BufferedImage;
  * a stack of similar-looking layers can still be told apart.
  */
 public final class LayersPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private static final int THUMB = 34;
 
@@ -231,6 +232,8 @@ public final class LayersPanel extends JPanel {
 
     /** Draws one row: thumbnail, name, and what the layer holds. */
     private final class LayerCell extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getListCellRendererComponent(JList<?> source, Object value,
                                                       int index, boolean selected,
@@ -293,6 +296,8 @@ public final class LayersPanel extends JPanel {
 
     /** One row of the list, painted rather than left to the look and feel. */
     private static final class RowPanel extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         private final boolean selected;
 
         RowPanel(boolean selected) {
@@ -319,7 +324,9 @@ public final class LayersPanel extends JPanel {
 
     /** A small preview of the layer, on a checkerboard so alpha is visible. */
     private static final class ThumbnailIcon extends JPanel {
-        private final ImageLayer layer;
+        private static final long serialVersionUID = 1L;
+
+        private final transient ImageLayer layer;
 
         ThumbnailIcon(ImageLayer layer) {
             this.layer = layer;

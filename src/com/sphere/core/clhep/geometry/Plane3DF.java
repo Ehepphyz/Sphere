@@ -86,10 +86,10 @@ public class Plane3DF {
     public Plane3DF normalize() {
         final double ll = CMath.sqrtf(a_ * a_ + b_ * b_ + c_ * c_);
         if (ll > 0.) {
-            a_ /= ll;
-            b_ /= ll;
-            c_ /= ll;
-            d_ /= ll;
+            a_ = (float) (a_ / ll);
+            b_ = (float) (b_ / ll);
+            c_ = (float) (c_ / ll);
+            d_ = (float) (d_ / ll);
         }
         return this;
     }

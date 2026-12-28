@@ -12,8 +12,8 @@ a library of its own folder (bridge/snn/<side>/golem95, made once, the first tim
 
 The names and the order of the arguments are LoopTools' (the invariants, then the squared masses), the values those of
 Golem95's g*0i functions, every rank they compute: aa00, bb001, cc0000, dd00001 included, which Golem95 1.3.4 read cut
-short (Sphere's fix 2 to its sources). A name they do not compute, or a STOP of Golem95, raises Golem95Error instead of
-ending the Python.
+short (Sphere's fix 2 to its sources), and a hexagon's s123, s234, s345 in their place, where it had them one place off
+(fix 3). A name they do not compute, or a STOP of Golem95, raises Golem95Error instead of ending the Python.
 """
 
 import ctypes

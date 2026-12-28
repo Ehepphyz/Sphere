@@ -457,7 +457,7 @@ public abstract class MeasureDefinition {
     }
 
     /** Dimensionless default measure with a radius cutoff, NormalizedCutoffMeasure(beta, R0, Rcutoff). */
-    public static class NormalizedCutoffMeasure extends DefaultMeasure {
+    public static sealed class NormalizedCutoffMeasure extends DefaultMeasure {
         public NormalizedCutoffMeasure(double beta, double r0, double rcutoff, DefaultMeasureType type) {
             super(beta, r0, rcutoff, type);
             setTauMode(TauMode.NORMALIZED_JET_SHAPE);
@@ -483,7 +483,7 @@ public abstract class MeasureDefinition {
     }
 
     /** Dimensionless default measure, NormalizedMeasure(beta, R0): the original N-subjettiness. */
-    public static class NormalizedMeasure extends NormalizedCutoffMeasure {
+    public static final class NormalizedMeasure extends NormalizedCutoffMeasure {
         public NormalizedMeasure(double beta, double r0, DefaultMeasureType type) {
             super(beta, r0, Double.MAX_VALUE, type);
             rcutoffSq = Double.MAX_VALUE;
@@ -510,7 +510,7 @@ public abstract class MeasureDefinition {
     }
 
     /** Dimensionful default measure with a radius cutoff, UnnormalizedCutoffMeasure(beta, Rcutoff). */
-    public static class UnnormalizedCutoffMeasure extends DefaultMeasure {
+    public static sealed class UnnormalizedCutoffMeasure extends DefaultMeasure {
         public UnnormalizedCutoffMeasure(double beta, double rcutoff, DefaultMeasureType type) {
             super(beta, Double.NaN, rcutoff, type);
             setTauMode(TauMode.UNNORMALIZED_EVENT_SHAPE);
@@ -536,7 +536,7 @@ public abstract class MeasureDefinition {
     }
 
     /** Dimensionful default measure, UnnormalizedMeasure(beta): the recommended jet shape. */
-    public static class UnnormalizedMeasure extends UnnormalizedCutoffMeasure {
+    public static final class UnnormalizedMeasure extends UnnormalizedCutoffMeasure {
         public UnnormalizedMeasure(double beta, DefaultMeasureType type) {
             super(beta, Double.MAX_VALUE, type);
             rcutoffSq = Double.MAX_VALUE;
@@ -567,7 +567,7 @@ public abstract class MeasureDefinition {
     /* ================================================================== */
 
     /** ConicalMeasure(beta, Rcutoff): perfect cones in (y, phi) around light-like axes. */
-    public static class ConicalMeasure extends MeasureDefinition {
+    public static final class ConicalMeasure extends MeasureDefinition {
         protected final double beta;
         protected final double rcutoff;
         protected final double rcutoffSq;
@@ -620,7 +620,7 @@ public abstract class MeasureDefinition {
     }
 
     /** OriginalGeometricMeasure(Rcutoff): dot-product distances, no normalization. */
-    public static class OriginalGeometricMeasure extends MeasureDefinition {
+    public static final class OriginalGeometricMeasure extends MeasureDefinition {
         protected final double rcutoff;
         protected final double rcutoffSq;
 
@@ -661,7 +661,7 @@ public abstract class MeasureDefinition {
     }
 
     /** ModifiedGeometricMeasure(Rcutoff): as the original, with a beam measure that allows conical jets. */
-    public static class ModifiedGeometricMeasure extends MeasureDefinition {
+    public static final class ModifiedGeometricMeasure extends MeasureDefinition {
         protected final double rcutoff;
         protected final double rcutoffSq;
 
@@ -701,7 +701,7 @@ public abstract class MeasureDefinition {
     }
 
     /** ConicalGeometricMeasure(beta, gamma, Rcutoff): the basis of XCone. */
-    public static class ConicalGeometricMeasure extends MeasureDefinition {
+    public static sealed class ConicalGeometricMeasure extends MeasureDefinition {
         protected final double jetBeta;
         protected final double beamGamma;
         protected final double rcutoff;
@@ -765,7 +765,7 @@ public abstract class MeasureDefinition {
     }
 
     /** XConeMeasure(beta, R): the conical geometric measure with gamma = 1, XCone's. */
-    public static class XConeMeasure extends ConicalGeometricMeasure {
+    public static final class XConeMeasure extends ConicalGeometricMeasure {
         public XConeMeasure(double jetBeta, double r) {
             super(jetBeta, 1.0, r);
         }

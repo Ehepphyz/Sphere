@@ -1,6 +1,6 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 

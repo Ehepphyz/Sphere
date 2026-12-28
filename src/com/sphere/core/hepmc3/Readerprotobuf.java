@@ -11,7 +11,7 @@ import java.nio.file.Path;
  * Reads HepMC3's binary format ("hmpb"): the header and run information on
  * opening, then an event per call until the footer, where the input closes.
  */
-public class Readerprotobuf extends Reader {
+public final class Readerprotobuf extends Reader {
 
     private InputStream in;
     private boolean fromFile;

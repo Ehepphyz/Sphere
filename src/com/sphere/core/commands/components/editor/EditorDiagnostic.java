@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 /**
  * One compiler or language-server finding, positioned in the buffer. Kept free of

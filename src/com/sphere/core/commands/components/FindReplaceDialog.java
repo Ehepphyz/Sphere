@@ -1,27 +1,28 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import javax.swing.*;
 import javax.swing.text.*;
 import java.awt.*;
 import java.util.ArrayList;
 
-public class FindReplaceDialog extends JDialog {
+public final class FindReplaceDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
+
     private JTextField findField = new JTextField(15);
     private JLabel countLabel = new JLabel("0/0");
     private JTextComponent editor; // Changed from JTextArea to JTextComponent for universal support
     
     // Painter for all matches (Light Blue)
-    private final Highlighter.HighlightPainter painter = 
+    private final transient Highlighter.HighlightPainter painter = 
         new DefaultHighlighter.DefaultHighlightPainter(new Color(153, 204, 255));
     // Painter for the currently selected focus match (Orange)
-    private final Highlighter.HighlightPainter focusPainter = 
+    private final transient Highlighter.HighlightPainter focusPainter = 
         new DefaultHighlighter.DefaultHighlightPainter(new Color(255, 165, 0, 200));
     private JCheckBox caseCheck = new JCheckBox("Aa"); 
     private JCheckBox wholeWordCheck = new JCheckBox("[ab]");
 
     private JPanel replacePanel = new JPanel();
     private JTextField replaceField = new JTextField(15);
-    private JCheckBox replaceAllCheck = new JCheckBox("All");
 
     public FindReplaceDialog(Frame parent, JTextComponent editor) { // Accepts any JTextComponent
         super(parent, "Find and Replace", false);

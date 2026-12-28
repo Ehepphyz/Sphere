@@ -1,8 +1,8 @@
 package com.sphere.core.exec;
 
-import com.sphere.components.variables.VariableSources;
-import com.sphere.components.variables.VariableStore;
-import com.sphere.components.variables.VariablesPanel;
+import com.sphere.core.commands.components.variables.VariableSources;
+import com.sphere.core.commands.components.variables.VariableStore;
+import com.sphere.core.commands.components.variables.VariablesPanel;
 import com.sphere.core.python.jupyterlab.kernel.PythonKernelProcess;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
@@ -140,7 +140,7 @@ public final class ConsolePython implements PythonKernelProcess.Listener,
         if (png != null) {
             try {
                 final byte[] bytes = java.util.Base64.getMimeDecoder().decode(String.valueOf(png));
-                final java.io.File kept = com.sphere.components.rootview.RootPlotsPanel.showEncoded(
+                final java.io.File kept = com.sphere.core.commands.components.rootview.RootPlotsPanel.showEncoded(
                     bytes, "python_fig" + (++figures));
                 if (kept != null) {
                     AppLogger.info("Figure shown in the Plots tab (" + kept.getName() + ").");

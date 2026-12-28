@@ -57,7 +57,6 @@ final class OutputRenderer {
     /** Above this many lines at once, a console's document is filled off its pane. */
     private static final int BULK_LINES = 200;
 
-    private final ThemePalette palette;
     private final JPanel panel = new JPanel();
     private final Font mono = FontLoader.getTerminalFont(Font.PLAIN, 12);
     private final Color background;
@@ -71,7 +70,6 @@ final class OutputRenderer {
     private int maxLines = MAX_LINES;
 
     OutputRenderer(ThemePalette palette) {
-        this.palette = palette;
         this.background = palette.getTerminalBackground();
         this.foreground = Contrast.readable(palette.getTerminalForeground(), background, Contrast.AA);
         Color error = palette.getError();

@@ -10,7 +10,7 @@ import com.sphere.core.hepmc3.cxx.StdStreams;
  * vectors and transforms normals; Rotate3D, Translate3D, Reflect3D, Scale3D and their X, Y, Z forms make
  * the usual ones.
  */
-public class Transform3D {
+public sealed class Transform3D permits Reflect3D, Rotate3D, Scale3D, Translate3D {
 
     protected double xx_, xy_, xz_, dx_,
         yx_, yy_, yz_, dy_,

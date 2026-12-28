@@ -103,7 +103,7 @@ public final class HepJamesRandom extends HepRandomEngine {
                 k = mm;
                 l = (53 * l + 1) % 169;
                 if ((l * mm % 64) >= 32) s += t;
-                t *= 0.5;
+                t = (float) (t * 0.5);
             }
             u[n - 1] = s;
         }

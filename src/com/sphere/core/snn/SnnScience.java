@@ -1,6 +1,6 @@
 package com.sphere.core.snn;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +13,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;

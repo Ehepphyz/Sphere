@@ -190,8 +190,8 @@ public final class NotebookExecutor implements PythonKernelProcess.Listener {
      * rather than waiting for the notebook to show it.
      */
     private void registerVariables() {
-        com.sphere.components.variables.VariableSources.register(
-            new com.sphere.components.variables.VariableSources.Source() {
+        com.sphere.core.commands.components.variables.VariableSources.register(
+            new com.sphere.core.commands.components.variables.VariableSources.Source() {
                 @Override
                 public String name() {
                     return SOURCE;
@@ -318,8 +318,8 @@ public final class NotebookExecutor implements PythonKernelProcess.Listener {
 
     /** The variables went with the interpreter; the Variables tab must not keep showing them. */
     private void forgetNamespace() {
-        com.sphere.components.variables.VariableSources.unregister(SOURCE);
-        com.sphere.components.variables.VariableStore.clear(SOURCE);
+        com.sphere.core.commands.components.variables.VariableSources.unregister(SOURCE);
+        com.sphere.core.commands.components.variables.VariableStore.clear(SOURCE);
     }
 
     private void clearRuns() {
@@ -550,7 +550,7 @@ public final class NotebookExecutor implements PythonKernelProcess.Listener {
         try {
             final byte[] bytes = java.util.Base64.getMimeDecoder().decode(NotebookIO.joinLines(png));
             final int figure = figuresOf.merge(execId, 1, Integer::sum);
-            com.sphere.components.rootview.RootPlotsPanel.showEncoded(bytes,
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.showEncoded(bytes,
                 "notebook_run" + execId + "_fig" + figure);
         } catch (IllegalArgumentException undecodable) {
             // The cell shows what it can; the tab just goes without.
@@ -673,12 +673,12 @@ public final class NotebookExecutor implements PythonKernelProcess.Listener {
 
     /** Hands the namespace to the Variables tab as well as to the notebook. */
     private void publish(List<Map<String, Object>> items) {
-        List<com.sphere.components.variables.VariableStore.Variable> variables = new ArrayList<>();
+        List<com.sphere.core.commands.components.variables.VariableStore.Variable> variables = new ArrayList<>();
         for (Map<String, Object> item : items) {
-            variables.add(new com.sphere.components.variables.VariableStore.Variable(
+            variables.add(new com.sphere.core.commands.components.variables.VariableStore.Variable(
                 SOURCE, text(item.get("name")), text(item.get("type")), text(item.get("info"))));
         }
-        com.sphere.components.variables.VariableStore.publish(SOURCE, variables);
+        com.sphere.core.commands.components.variables.VariableStore.publish(SOURCE, variables);
     }
 
     private static String text(Object value) {

@@ -1,6 +1,6 @@
 package com.sphere.core.rootio;
 
-import com.sphere.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootKey;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -14,9 +14,13 @@ import java.util.Map;
  *
  * <p>Plain branches (TBranch with TLeafI, TLeafD, ... and variable arrays
  * counted by another leaf) and the branches ROOT makes of objects
- * (TBranchElement) are read: members of a split object, the counts and the
- * members of split STL collections (types 3, 4, 31, 41), STL vectors, strings
- * and whole unsplit objects.
+ * (TBranchElement, and TBranchObject before it) are read: members of a split
+ * object, the counts and the members of split collections (types 3, 4, 31,
+ * 41), STL collections, strings and whole unsplit objects.
+ *
+ * <p>The bytes of an entry are those of its value and no others. A value whose
+ * reading does not end where its entry ends was not read for what it is, and
+ * is refused rather than given.
  */
 public final class RTree {
 
@@ -90,7 +94,13 @@ public final class RTree {
     }
 
     RBranch ofLeaf(RObject leaf) {
-        return leaf == null ? null : byLeaf.get(leaf);
+        final RBranch b = leaf == null ? null : byLeaf.get(leaf);
+        if (b != null || leaf == null) return b;
+        // a copy of the leaf, as of a branch whose own is written elsewhere
+        for (Map.Entry<RObject, RBranch> e : byLeaf.entrySet()) {
+            if (e.getKey().string("fName").equals(leaf.string("fName"))) return e.getValue();
+        }
+        return null;
     }
 
     RootIO io() {
@@ -120,6 +130,8 @@ public final class RTree {
         private int fixedSize;
         /** The key header in front of the basket's data: ROOT's buffer positions count it. */
         private int basketKeylen;
+        /** Whether the numbers are 64-bit ones without a sign; null as long as nobody asked. */
+        private Boolean unsigned64;
 
         RBranch(RTree tree, RObject b, RBranch parent) {
             this.tree = tree;
@@ -201,6 +213,7 @@ public final class RTree {
                 final List<RObject> ls = leaves();
                 if (ls.isEmpty()) return "";
                 final RObject leaf = ls.get(0);
+                if (leaf.className.equals("TLeafObject")) return b.string("fClassName");
                 final String cls = leaf.className.replace("TLeaf", "");
                 final RObject count = leaf.object("fLeafCount");
                 final int len = leaf.integer("fLen");
@@ -215,11 +228,15 @@ public final class RTree {
 
         /** The description of the member this branch holds, when it holds one. */
         public Streamers.Element element() {
+            final Streamers.Info info = info();
+            return info == null ? null : info.element(id());
+        }
+
+        /** The description of the class whose objects the branch has, or whose member: the version it was written with. */
+        public Streamers.Info info() {
+            if (!isElement()) return null;
             try {
-                final Streamers s = tree.io().streamers();
-                final Streamers.Info info = s.find(elementClass(), b.integer("fClassVersion"));
-                if (info == null) return null;
-                return info.element(id());
+                return tree.io().streamers().find(elementClass(), b.integer("fClassVersion"), b.number("fCheckSum"));
             } catch (IOException e) {
                 return null;
             }
@@ -281,8 +298,7 @@ public final class RTree {
                 data = (byte[]) bk.embedded().get("data");
                 offsets = (int[]) bk.embedded().get("offsets");
                 basketKeylen = bk.embedded().integer("fKeylen");
-                final int nev = bk.embedded().integer("fNevBuf");
-                fixedSize = offsets == null && nev > 0 ? data.length / nev : 0;
+                place(bk.first(), bk.embedded().integer("fNevBuf"));
                 return;
             }
             final RootKey k = tree.io().file().keyAt(bk.seek());
@@ -308,15 +324,45 @@ public final class RTree {
             data = border == payload.length ? payload : java.util.Arrays.copyOf(payload, Math.max(0, border));
             if (border != payload.length && border >= 0) {
                 final RBuffer o = new RBuffer(payload, border, payload.length, 0);
-                final int n = o.i32();
-                offsets = new int[nevBuf + 1];
-                for (int i = 0; i < nevBuf && i < n; i++) offsets[i] = o.i32() - k.keylen;
-                offsets[nevBuf] = border;
-                fixedSize = 0;
+                if (o.i32() < nevBuf) throw new IOException(name() + ": the places of the entries of a basket are damaged");
+                final int[] at = new int[nevBuf + 1];
+                for (int i = 0; i < nevBuf; i++) at[i] = o.i32();
+                // A place counts the key in front, so it is never 0. When the first one is, what is there are the sizes
+                // of the entries, each with the one that follows it (TBasket's kGenerateOffsetMap).
+                final boolean sizes = nevBuf > 0 && at[0] == 0;
+                for (int i = 0; i < nevBuf; i++) at[i] = !sizes ? at[i] - k.keylen : i == 0 ? 0 : at[i - 1] + at[i];
+                at[nevBuf] = border;
+                offsets = at;
             } else {
                 offsets = null;
-                fixedSize = nevBuf > 0 ? data.length / nevBuf : 0;
             }
+            place(bk.first(), nevBuf);
+        }
+
+        /**
+         * Where the entries of a basket begin that does not say it. All take the same number of bytes, unless a leaf counts
+         * their elements: then each element does, and ROOT left the places out because they follow from the counts.
+         */
+        private void place(long first, int n) throws IOException {
+            fixedSize = 0;
+            if (offsets != null || n <= 0) return;
+            final List<RObject> ls = leaves();
+            final RObject count = ls.size() == 1 ? ls.get(0).object("fLeafCount") : null;
+            final long[] many = new long[n];
+            long all = 0;
+            for (int i = 0; i < n; i++) all += many[i] = count == null ? 1 : countOf(count, first + i, null);
+            if (all == 0 ? data.length != 0 : data.length % all != 0) {
+                throw new IOException(name() + ": nothing says where the " + n + " entries in the " + data.length
+                    + " bytes of a basket begin");
+            }
+            final int size = all == 0 ? 0 : (int) (data.length / all);
+            if (count == null) {
+                fixedSize = size;
+                return;
+            }
+            final int[] at = new int[n + 1];
+            for (int i = 0; i < n; i++) at[i + 1] = (int) (at[i] + many[i] * size);
+            offsets = at;
         }
 
         /** The bytes of one entry, as a buffer positioned on them. */
@@ -339,53 +385,49 @@ public final class RTree {
 
         /** The same, the entry's bytes taken from a store rather than from the baskets (null: the baskets). */
         public Object value(long entry, Entries from) throws IOException {
+            if (b.has("@unread")) throw new IOException(name() + ": " + b.string("@unread"));
             final RBuffer e = from == null ? entry(entry) : from.entry(this, entry);
+            final int bytes = e.remaining();
+            final Object v = decoded(e, entry, from);
+            if (e.remaining() != 0) {
+                throw new IOException(name() + ", entry " + entry + ": "
+                    + ObjectReader.explained(typeName(), bytes - e.remaining(), bytes));
+            }
+            return v;
+        }
+
+        private Object decoded(RBuffer e, long entry, Entries from) throws IOException {
             final ObjectReader r = tree.io().reader();
             if (!isElement()) return leafValues(e, entry, r, from);
             final int t = type();
             final int st = streamerType();
             if (t == 3 || t == 4) return e.i32();
+            if (t <= 0 && id() < 0) return r.readWhole(e, elementClass(), b.integer("fClassVersion"), b.number("fCheckSum"));
+            final Streamers.Element el = element();
+            final boolean number = st > 0 && st < Streamers.K_OFFSET_L && st != Streamers.K_CHARSTAR;
             if (t == 31 || t == 41) {
+                // the same member of all the elements of a collection, one after the other
                 final int n = countAt(entry, from);
-                if (st > 0 && st < Streamers.K_OFFSET_L) return r.readBasicArray(e, st, n, "");
+                if (number) return r.readBasicArray(e, st, n, el == null ? "" : el.title());
+                if (n == 0) {
+                    // nothing, or the header of a member that no object has
+                    e.position(e.limit());
+                    return new ArrayList<Object>();
+                }
+                if (el != null) return r.readElements(e, el, n, owners(el, n, entry, from));
                 if (st == Streamers.K_TSTRING) {
                     final List<Object> out = new ArrayList<>(n);
                     for (int i = 0; i < n; i++) out.add(e.tstring());
                     return out;
                 }
-                final Streamers.Element el = element();
-                final List<Object> out = new ArrayList<>(n);
-                for (int i = 0; i < n; i++) out.add(el == null ? null : r.readElement(e, el, null));
-                return out;
+            } else if (number) {
+                return r.readBasic(e, st, el == null ? "" : el.title());
+            } else if (el != null) {
+                final List<RObject> owner = owners(el, 1, entry, from);
+                return r.readElement(e, el, owner == null ? null : owner.get(0));
+            } else if (st == Streamers.K_TSTRING) {
+                return e.tstring();
             }
-            if (t <= 0 && id() < 0) {
-                // TString and std::string stream themselves: a length, then the
-                // characters. Some files carry a class description of TString
-                // that lists no members, and read through it a branch of file
-                // names came back as an empty object.
-                final String cls = elementClass();
-                if (cls.equals("TString") || cls.equals("string") || cls.equals("std::string")) return e.tstring();
-                // A whole object, not split. TBranchElement::ReadLeavesMember
-                // streams it through its class description with no header of
-                // its own; only a class with a custom Streamer writes one
-                // (ReadLeavesCustomStreamer). The first word says which: a byte
-                // count has bit 30 set and fits in the entry.
-                final int start = e.position();
-                final long first = e.remaining() >= 4 ? e.u32() : 0;
-                e.position(start);
-                final boolean counted = (first & 0x40000000L) != 0
-                    && (first & ~0x40000000L) + 4 <= e.remaining();
-                if (counted) return r.readClass(e, elementClass());
-                final Streamers.Info info = tree.io().streamers().find(elementClass(), b.integer("fClassVersion"));
-                if (info == null) return r.readClass(e, elementClass());
-                final RObject o = new RObject(elementClass(), info.version());
-                r.readMembers(e, info, o);
-                return o;
-            }
-            final Streamers.Element el = element();
-            if (st > 0 && st < Streamers.K_OFFSET_L) return r.readBasic(e, st, el == null ? "" : el.title());
-            if (el != null) return r.readElement(e, el, null);
-            if (st == Streamers.K_TSTRING) return e.tstring();
             throw new IOException(name() + ": a branch of type " + t + "/" + st + " is not read by this reader");
         }
 
@@ -396,6 +438,44 @@ public final class RTree {
             return ((Number) count.value(entry, from)).intValue();
         }
 
+        /**
+         * What reading an array of a size told by another member takes: that member of each of the n objects, which has a
+         * branch of its own. Null when the member is no such array.
+         */
+        private List<RObject> owners(Streamers.Element el, int n, long entry, Entries from) throws IOException {
+            if (el.countName().isEmpty()) return null;
+            final RBranch c = sizes();
+            final double[] many = c == null ? new double[0] : c.numbers(entry, from);
+            if (many.length < n) throw new IOException(name() + ": the branch of its size, " + el.countName() + ", is missing");
+            final List<RObject> owners = new ArrayList<>(n);
+            for (int i = 0; i < n; i++) {
+                final RObject o = new RObject(elementClass(), 0);
+                o.members.put(el.countName(), (int) many[i]);
+                owners.add(o);
+            }
+            return owners;
+        }
+
+        /** The branch of the member that says how many elements the arrays have that this one holds; null when there is none. */
+        public RBranch sizes() {
+            final Streamers.Element el = isElement() && id() >= 0 ? element() : null;
+            if (el == null || el.countName().isEmpty()) return null;
+            for (String of : new String[]{"fBranchCount2", "fBranchCount"}) {
+                final RBranch c = tree.of(b.object(of));
+                if (c != null && c.holds(el)) return c;
+            }
+            for (RBranch c : parent == null ? tree.top : parent.children) if (c.holds(el)) return c;
+            return null;
+        }
+
+        /** Whether this is the branch of the member that says the size of an array. */
+        private boolean holds(Streamers.Element array) {
+            if (!isElement() || id() < 0 || type() == 3 || type() == 4) return false;
+            final Streamers.Element el = element();
+            return el != null && el.name().equals(array.countName())
+                && (array.countClass().isEmpty() || elementClass().equals(array.countClass()));
+        }
+
         private Object leafValues(RBuffer e, long entry, ObjectReader r, Entries from) throws IOException {
             final List<RObject> ls = leaves();
             final List<Object> values = new ArrayList<>(ls.size());
@@ -403,26 +483,51 @@ public final class RTree {
                 int n = Math.max(1, leaf.integer("fLen"));
                 final RObject countLeaf = leaf.object("fLeafCount");
                 if (countLeaf != null) {
-                    final RBranch cb = tree.ofLeaf(countLeaf);
-                    final Object c = cb == null ? null : cb.value(entry, from);
-                    final long count = c instanceof Number num ? num.longValue()
-                        : c instanceof List<?> l && !l.isEmpty() && l.get(0) instanceof Number num2 ? num2.longValue() : 0;
-                    n *= (int) count;
-                    values.add(readLeaf(e, leaf, n, r, true));
-                } else {
-                    values.add(readLeaf(e, leaf, n, r, leaf.integer("fLen") > 1));
+                    // the leaf that counts may be one of this very branch, read just before
+                    final int here = ls.indexOf(countLeaf);
+                    if (here >= values.size()) throw new IOException(name() + ": the count of a leaf comes behind it");
+                    n *= here >= 0 ? ((Number) values.get(here)).intValue() : countOf(countLeaf, entry, from);
                 }
+                values.add(readLeaf(e, leaf, n, r, countLeaf != null || leaf.integer("fLen") > 1));
             }
             return values.size() == 1 ? values.get(0) : values;
         }
 
-        private static Object readLeaf(RBuffer e, RObject leaf, int n, ObjectReader r, boolean array) {
+        /** The number that a leaf counting the elements of others has at an entry. */
+        private int countOf(RObject leaf, long entry, Entries from) throws IOException {
+            final RBranch c = tree.ofLeaf(leaf);
+            if (c == null || c == this) {
+                throw new IOException(name() + ": the leaf that counts its elements, " + leaf.string("fName") + ", is missing");
+            }
+            Object v = c.value(entry, from);
+            if (v instanceof List<?> several) {
+                final List<RObject> ls = c.leaves();
+                int at = 0;
+                while (at < ls.size() - 1 && !ls.get(at).string("fName").equals(leaf.string("fName"))) at++;
+                v = several.get(at);
+            }
+            if (!(v instanceof Number k)) throw new IOException(name() + ": " + leaf.string("fName") + " is no count");
+            return k.intValue();
+        }
+
+        private Object readLeaf(RBuffer e, RObject leaf, int n, ObjectReader r, boolean array) {
+            // what is not known of it cannot be taken for what is usual
+            if (leaf.has("@unread")) throw new IllegalStateException(leaf.string("@unread"));
+            if (leaf.className.equals("TLeafObject")) {
+                // TLeafObject::FillBasket: the name of the class of the object, unless all are of the same, and the object
+                String cls = b.string("fClassName");
+                if (!leaf.has("fVirtual") || leaf.number("fVirtual") != 0) {
+                    e.u8();
+                    cls = e.cstring();
+                }
+                return r.readClass(e, cls);
+            }
             final boolean unsigned = leaf.number("fIsUnsigned") != 0;
             final int type = switch (leaf.className) {
                 case "TLeafB" -> unsigned ? Streamers.K_UCHAR : Streamers.K_CHAR;
                 case "TLeafS" -> unsigned ? Streamers.K_USHORT : Streamers.K_SHORT;
                 case "TLeafI" -> unsigned ? Streamers.K_UINT : Streamers.K_INT;
-                case "TLeafL", "TLeafG" -> Streamers.K_LONG64;
+                case "TLeafL", "TLeafG" -> unsigned ? Streamers.K_ULONG64 : Streamers.K_LONG64;
                 case "TLeafF" -> Streamers.K_FLOAT;
                 case "TLeafD" -> Streamers.K_DOUBLE;
                 case "TLeafO" -> Streamers.K_BOOL;
@@ -444,7 +549,23 @@ public final class RTree {
 
         /** The same, from a store (null: the baskets). */
         public double[] numbers(long entry, Entries from) throws IOException {
-            return flatten(value(entry, from));
+            final double[] out = flatten(value(entry, from));
+            // A long cannot hold the upper half of the 64-bit numbers without a sign, so these come as negative ones.
+            if (unsigned64()) for (int i = 0; i < out.length; i++) if (out[i] < 0) out[i] += 0x1p64;
+            return out;
+        }
+
+        private boolean unsigned64() {
+            if (unsigned64 == null) {
+                final List<RObject> ls = leaves();
+                final int st = isElement() ? streamerType() : 0;
+                final int bare = st > 0 && st < Streamers.K_OBJECT ? st % Streamers.K_OFFSET_L
+                    : st == 0 ? 0 : ObjectReader.basicType(ObjectReader.innerType(typeName().replace("[]", "")));
+                unsigned64 = bare == Streamers.K_ULONG || bare == Streamers.K_ULONG64
+                    || !isElement() && ls.size() == 1 && ls.get(0).className.matches("TLeaf[LG]")
+                    && ls.get(0).number("fIsUnsigned") != 0;
+            }
+            return unsigned64;
         }
 
         public static double[] flatten(Object v) {

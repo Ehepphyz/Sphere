@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.BorderFactory;
 import javax.swing.JTextArea;
@@ -35,8 +35,9 @@ import java.util.function.Function;
  * bracket facing the caret and snippet placeholders.
  */
 public final class CodeTextPane extends JTextArea {
+    private static final long serialVersionUID = 1L;
 
-    private final List<EditorDiagnostic> diagnostics = new ArrayList<>();
+    private final transient List<EditorDiagnostic> diagnostics = new ArrayList<>();
     private int bracketA = -1;
     private int bracketB = -1;
     private int executionLine = -1;
@@ -45,10 +46,10 @@ public final class CodeTextPane extends JTextArea {
     private boolean occurrences = true;
     private boolean scrollBeyondLastLine = true;
 
-    private SyntaxHighlighter syntax;
-    private LanguageSpec language = LanguageSpec.NONE;
+    private transient SyntaxHighlighter syntax;
+    private transient LanguageSpec language = LanguageSpec.NONE;
     /** Rebuilt by CodeTextUI.Styles whenever the font, theme or language moves. */
-    CodeTextUI.Styles styleCache;
+    transient CodeTextUI.Styles styleCache;
 
     private int[] findStarts = new int[0];
     private int[] findEnds = new int[0];
@@ -58,17 +59,17 @@ public final class CodeTextPane extends JTextArea {
     private int linkStart = -1;
     private int linkEnd = -1;
 
-    private List<int[]> placeholders = List.of();
+    private transient List<int[]> placeholders = List.of();
     private int activePlaceholder = -1;
 
     private int rightReserve;
-    private List<String[]> watermark = List.of();
+    private transient List<String[]> watermark = List.of();
     /** Text shown past the end of lines, by 1-based line: what the code computes there, say. */
-    private Map<Integer, String> inlays = Map.of();
+    private transient Map<Integer, String> inlays = Map.of();
     /** The lines the text had when the inlays were given: a line typed in or taken out moves them off theirs. */
     private int inlayLines = -1;
-    private Function<MouseEvent, String> tooltipProvider;
-    private Consumer<Runnable> atomicRunner = Runnable::run;
+    private transient Function<MouseEvent, String> tooltipProvider;
+    private transient Consumer<Runnable> atomicRunner = Runnable::run;
 
     /**
      * A change offered to a line (Edit Echo): [start, end) is the text it replaces,
@@ -77,9 +78,9 @@ public final class CodeTextPane extends JTextArea {
     public record Ghost(int start, int end, String preview) {
     }
 
-    private List<Ghost> ghosts = List.of();
+    private transient List<Ghost> ghosts = List.of();
     /** Where each ghost's preview was last painted, by 0-based line: what a click on it hits. */
-    private final Map<Integer, Rectangle> ghostPills = new java.util.HashMap<>();
+    private final transient Map<Integer, Rectangle> ghostPills = new java.util.HashMap<>();
 
     public CodeTextPane() {
         super();
@@ -214,7 +215,7 @@ public final class CodeTextPane extends JTextArea {
     }
 
     /** The occurrences of one resolved symbol, {start, end, 1 for a binding}: shown instead of the textual ones. */
-    private List<int[]> symbolMarks = List.of();
+    private transient List<int[]> symbolMarks = List.of();
 
     /**
      * Marks the occurrences of a symbol, as a scope analysis found them (the same
@@ -760,7 +761,8 @@ public final class CodeTextPane extends JTextArea {
     private void paintIndentGuides(Graphics2D g2, int[] lines) {
         int tab = Math.max(1, getTabSize());
         FontMetrics fm = getFontMetrics(getFont());
-        int space = fm.charWidth(' ');
+        // the advance the view places the text with: a fraction of a pixel on a scaled screen, as the glyphs are
+        float space = (float) getFont().getStringBounds(" ", fm.getFontRenderContext()).getWidth();
         Insets in = getInsets();
         int first = lines[0];
         int last = lines[1];
@@ -862,7 +864,7 @@ public final class CodeTextPane extends JTextArea {
                     break;
                 }
                 boolean isActive = j == activeLevel && k >= activeFrom && k <= activeTo;
-                int x = in.left + col * space;
+                int x = in.left + Math.round(col * space);
                 g2.setColor(isActive ? active : normal);
                 g2.drawLine(x, r.y, x, r.y + r.height - 1);
             }

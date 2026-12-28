@@ -109,23 +109,23 @@ final class RootTests {
             }
         }
         final double[] h2 = new double[1002];
-        final ReaderRootTree inputA = new ReaderRootTree("inputIO4.root");
-        if (inputA.failed()) return 10002;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
-            }
-            for (GenParticle p : evt.particles()) {
-                if (Math.abs(p.status()) == 1 && (Math.abs(p.pdgId()) == 211 || Math.abs(p.pdgId()) == 11)) {
-                    fill(h2, p.momentum().perp());
+        try (ReaderRootTree inputA = new ReaderRootTree("inputIO4.root")) {
+            if (inputA.failed()) return 10002;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
                 }
+                for (GenParticle p : evt.particles()) {
+                    if (Math.abs(p.status()) == 1 && (Math.abs(p.pdgId()) == 211 || Math.abs(p.pdgId()) == 11)) {
+                        fill(h2, p.momentum().perp());
+                    }
+                }
+                evt.clear();
             }
-            evt.clear();
         }
-        inputA.close();
         int diff = 0;
         for (int i = 0; i < 1000; i++) {
             final double eps = Math.abs(h1[i] - h2[i]);
@@ -153,32 +153,32 @@ final class RootTests {
     static int testReaderFactory2(TestContext c) {
         final Reader input = ReaderFactory.deduceReader("inputReaderFactory2.hepmc");
         if (input == null || input.failed()) return 1;
-        final WriterAscii outputA = new WriterAscii("frominputReaderFactory2.hepmc3");
-        final WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("frominputReaderFactory2.hepmc2");
-        final WriterHEPEVT outputC = new WriterHEPEVT("frominputReaderFactory2.hepevt");
-        final WriterRootTree outputD = new WriterRootTree("frominputReaderFactory2.root");
-        if (outputA.failed()) return 2;
-        if (outputB.failed()) return 3;
-        if (outputC.failed()) return 4;
-        if (outputD.failed()) return 5;
-        while (!input.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            input.readEvent(evt);
-            if (input.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (WriterAscii outputA = new WriterAscii("frominputReaderFactory2.hepmc3")) {
+            try (WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("frominputReaderFactory2.hepmc2")) {
+                try (WriterHEPEVT outputC = new WriterHEPEVT("frominputReaderFactory2.hepevt")) {
+                    try (WriterRootTree outputD = new WriterRootTree("frominputReaderFactory2.root")) {
+                        if (outputA.failed()) return 2;
+                        if (outputB.failed()) return 3;
+                        if (outputC.failed()) return 4;
+                        if (outputD.failed()) return 5;
+                        while (!input.failed()) {
+                            final GenEvent evt = new GenEvent(GEV, MM);
+                            input.readEvent(evt);
+                            if (input.failed()) {
+                                c.printf("End of file reached. Exit.\n");
+                                break;
+                            }
+                            outputA.writeEvent(evt);
+                            outputB.writeEvent(evt);
+                            outputC.writeEvent(evt);
+                            outputD.writeEvent(evt);
+                            evt.clear();
+                        }
+                        input.close();
+                    }
+                }
             }
-            outputA.writeEvent(evt);
-            outputB.writeEvent(evt);
-            outputC.writeEvent(evt);
-            outputD.writeEvent(evt);
-            evt.clear();
         }
-        input.close();
-        outputA.close();
-        outputB.close();
-        outputC.close();
-        outputD.close();
         final List<Reader> inputv = new ArrayList<>();
         inputv.add(ReaderFactory.deduceReader("frominputReaderFactory2.hepmc3"));
         inputv.add(ReaderFactory.deduceReader("frominputReaderFactory2.hepmc2"));
@@ -209,39 +209,39 @@ final class RootTests {
 
     /** The objects of a ROOT file written by HepMC3 3.0's WriterRoot: 1200 particles. */
     static int testRoot300(TestContext c) {
-        final ReaderRoot inputA = new ReaderRoot("inputRoot300.root");
-        if (inputA.failed()) return 1;
         int particles = 0;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderRoot inputA = new ReaderRoot("inputRoot300.root")) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                particles += evt.particles().size();
+                evt.clear();
             }
-            particles += evt.particles().size();
-            evt.clear();
         }
-        inputA.close();
         return particles != 1200 ? 1 : 0;
     }
 
     /** The tree of a ROOT file written by HepMC3 3.0's WriterRootTree: 1200 particles. */
     static int testRootTree300(TestContext c) {
-        final ReaderRootTree inputA = new ReaderRootTree("inputRootTree300.root");
-        if (inputA.failed()) return 1;
         int particles = 0;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderRootTree inputA = new ReaderRootTree("inputRootTree300.root")) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                particles += evt.particles().size();
+                evt.clear();
             }
-            particles += evt.particles().size();
-            evt.clear();
         }
-        inputA.close();
         return particles != 1200 ? 1 : 0;
     }
 }

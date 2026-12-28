@@ -1,4 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
+
+import com.sphere.core.hepstats.Tabulated;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -106,6 +108,12 @@ public final class RootScene {
             return 0.5 * (edge(i) + edge(i + 1));
         }
 
+        public double[] centers() {
+            final double[] c = new double[Math.max(0, n)];
+            for (int i = 0; i < c.length; i++) c[i] = center(i);
+            return c;
+        }
+
         /** The bin holding x, 0-based, or -1 outside. */
         public int bin(double x) {
             if (n <= 0 || x < edge(0) || x >= edge(n)) return -1;
@@ -149,9 +157,9 @@ public final class RootScene {
         /** Removed from its pad by TObject::Delete, kept for an undo. */
         public boolean deleted;
 
-        /** The option in capitals, "SAME" taken out: what the painter reads. */
+        /** The option in capitals, without what says where to draw or asks for colors, which are known by now. */
         public String opt() {
-            return option == null ? "" : option.toUpperCase(Locale.ROOT).replace("SAME", "").strip();
+            return option == null ? "" : option.toUpperCase(Locale.ROOT).replaceAll("SAME[S0]?|PFC|PLC|PMC", "").strip();
         }
 
         public boolean hasFill() {
@@ -185,16 +193,64 @@ public final class RootScene {
         public String formula;
         /** A function's parameters, in the order of its formula's [0], [1]...; null when not sent. */
         public double[] parameters;
+        /** Their names, as ROOT numbers them, which is not the order a formula cites them in; null when not sent. */
+        public String[] parameterNames;
+        /** What is known of a function that is code, or whose formula may not be read here; null for the others. */
+        public Known known;
         public final List<Hist> fits = new ArrayList<>();
         /** TProfile::SetErrorOption: "" error of the mean, "s" spread, "i" integer, "g" Gaussian. */
         public String errorOption = "";
-        /** The fit results shown in the statistics box (TPaveStats::SetOptFit): name, value, error. */
+        /** The fit results shown in the statistics box (TPaveStats::SetOptFit): name, value, error; a fitted function has its own. */
         public final List<String[]> fitResults = new ArrayList<>();
         /** A profile's entries in each bin (TProfile::GetBinEntries), null when not sent. */
         public double[] binEntries;
+        /** TH1::Sumw2: it keeps errors of its own, and ROOT draws them when no option says how to draw it. */
+        public boolean sumw2;
+        /** TH1::SetBarOffset, SetBarWidth: where the bars of a chart begin in their bins, and how much of them they take. */
+        public double barOffset;
+        public double barWidth = 1;
 
         public boolean isFunction() {
             return formula != null;
+        }
+
+        /**
+         * An option of nothing but spaces is one all the same: it names no way to draw a histogram of one dimension, of which
+         * ROOT then draws the axes alone, and the errors it keeps. TPad::DrawFrame draws its frame so.
+         */
+        @Override
+        public String opt() {
+            final boolean spaces = dim == 1 && !isFunction() && option != null && !option.isEmpty() && option.isBlank();
+            return spaces ? sumw2 ? "E" : "AXIS" : super.opt();
+        }
+
+        /** A function by its values, at the points ROOT asked it for, or else at those it is drawn with; null when they are too few. */
+        public Tabulated byValues() {
+            final Known values = known != null ? known : drawn();
+            return values == null ? null : values.function();
+        }
+
+        /** Whether another function is drawn with the same values at the same places, to the digits a surface keeps of them. */
+        boolean drawnAs(Hist o) {
+            if (dim > 2 || dim != o.dim || v.length != o.v.length || !same(x.centers(), o.x.centers(), 1e-6 * (x.hi - x.lo))
+                || dim == 2 && !same(y.centers(), o.y.centers(), 1e-6 * (y.hi - y.lo))) return false;
+            double top = 0;
+            for (double value : v) if (Double.isFinite(value)) top = Math.max(top, Math.abs(value));
+            return same(v, o.v, 1e-6 * top);
+        }
+
+        private static boolean same(double[] a, double[] b, double within) {
+            if (a.length != b.length) return false;
+            for (int i = 0; i < a.length; i++) {
+                if (Double.isFinite(a[i]) ? !(Math.abs(a[i] - b[i]) <= within) : Double.isFinite(b[i])) return false;
+            }
+            return true;
+        }
+
+        /** The points a function of x, or of x and y, is drawn with; null for the others. */
+        public Known drawn() {
+            return dim > 2 || x == null || dim == 2 && y == null ? null
+                : new Known(x.centers(), dim == 2 ? y.centers() : null, v, false, null);
         }
 
         public int nx() {
@@ -224,30 +280,55 @@ public final class RootScene {
             return Math.sqrt(Math.abs(at(ix, 0)));
         }
 
-        /** Whether the errors say more than the square root of the contents. */
+        /** Whether the errors say more than the square root of the contents, both known with nine digits. */
         public boolean weighted() {
             if (err == null) return false;
             for (int i = 0; i < err.length && i < v.length; i++) {
-                if (Math.abs(err[i] - Math.sqrt(Math.abs(v[i]))) > 1e-9 * (1 + Math.abs(err[i]))) return true;
+                final double root = Math.sqrt(Math.abs(v[i]));
+                if (Math.abs(err[i] - root) > 2e-8 * Math.max(Math.abs(err[i]), root)) return true;
             }
             return false;
         }
     }
 
-    public static final class Graph extends Item {
+    /**
+     * A function by its values, at points along x, or on the lines of a grid in x and y (y is null for a function of x), x
+     * the fastest; a value that is not a number says that it has none there. Values told are the function's to their digits,
+     * but for the scatter given at each x (null: none); the others say themselves how far they are from it.
+     */
+    public record Known(double[] x, double[] y, double[] values, boolean told, double[] scatter) {
+
+        /** The function that has these values; null when they are too few. */
+        public Tabulated function() {
+            return y != null ? Tabulated.of(x, y, values, told)
+                : Tabulated.of(x, values, !told ? null : scatter != null ? scatter : new double[x.length]);
+        }
+    }
+
+    /** What ROOT draws in a frame it makes for it, whose axes are the frame's own: a graph, a stack, a multigraph. */
+    public abstract static class Framed extends Item {
+        public String xTitle = "";
+        public String yTitle = "";
+        /** SetMinimum, SetMaximum; not a number when ROOT chooses them. */
+        public double min = Double.NaN;
+        public double max = Double.NaN;
+        /** The range its axis in x was given (TAxis::SetLimits, SetRangeUser); not a number when ROOT chooses it. */
+        public double lo = Double.NaN;
+        public double hi = Double.NaN;
+        /** The functions fitted to it (Fit), and their results. */
+        public final List<Hist> fits = new ArrayList<>();
+        public final List<String[]> fitResults = new ArrayList<>();
+        /** The range ROOT left in its frame, in x and then in y, until RootFrame has seen what of it was asked for. */
+        double[] frame;
+    }
+
+    public static final class Graph extends Framed {
         public double[] x = new double[0];
         public double[] y = new double[0];
         public double[] exl;
         public double[] exh;
         public double[] eyl;
         public double[] eyh;
-        public String xTitle = "";
-        public String yTitle = "";
-        public double min = Double.NaN;
-        public double max = Double.NaN;
-        /** The functions fitted to the graph (TGraph::Fit), and their results. */
-        public final List<Hist> fits = new ArrayList<>();
-        public final List<String[]> fitResults = new ArrayList<>();
     }
 
     public static final class Graph2D extends Item {
@@ -269,11 +350,8 @@ public final class RootScene {
     }
 
     /** A THStack or a TMultiGraph: members drawn together. */
-    public static final class Group extends Item {
+    public static final class Group extends Framed {
         public final List<Item> items = new ArrayList<>();
-        /** THStack::SetMaximum, SetMinimum. */
-        public double min = Double.NaN;
-        public double max = Double.NaN;
     }
 
     public static final class Text extends Item {
@@ -297,6 +375,8 @@ public final class RootScene {
         public Color line;
         public Color fill;
         public Color marker;
+        public double lineWidth = 1;
+        public int lineStyle = 1;
         public int fillStyle;
         public int markerStyle = 1;
         /** TPaveText::InsertLine: a line drawn across the pave rather than a text. */
@@ -581,8 +661,44 @@ public final class RootScene {
             scene.pad.lm = 0.12;
             scene.pad.rm = item instanceof Hist h && h.dim == 2 ? 0.14 : 0.06;
             if (item != null) scene.pad.items.add(item);
+            RootFrame.learn(scene.pad);
         }
         return scene;
+    }
+
+    /**
+     * Gives back what was known of them to the functions ROOT returns as they were sent to it. Those that are code went there
+     * by their values, of which ROOT can say no more: not how far they may be from the code's, nor what its text was.
+     */
+    void recognize(RootScene sent) {
+        final List<Hist> before = sent.functions();
+        for (Hist f : functions()) {
+            for (Hist b : before) {
+                if (!b.name.equals(f.name) || !b.drawnAs(f)) continue;
+                f.known = b.known;
+                if (f.formula.isBlank()) {
+                    f.formula = b.formula;
+                    f.parameterNames = b.parameterNames;
+                }
+                break;
+            }
+        }
+    }
+
+    /** Every function of the canvas: drawn alone, in a group, or fitted to what is. */
+    private List<Hist> functions() {
+        final List<Hist> out = new ArrayList<>();
+        for (Pad p : pad.flatten()) for (Item i : p.items) functions(i, out);
+        return out;
+    }
+
+    static void functions(Item i, List<Hist> out) {
+        if (i instanceof Group g) for (Item member : g.items) functions(member, out);
+        if (i instanceof Framed f) out.addAll(f.fits);
+        if (i instanceof Hist h) {
+            if (h.isFunction()) out.add(h);
+            out.addAll(h.fits);
+        }
     }
 
     /** Reads a scene file written by sphere_view3d.hpp: one JSON line, which may be large. */
@@ -709,6 +825,7 @@ public final class RootScene {
             if (item != null) p.items.add(item);
         }
         for (Object s : Json.list(o, "pads")) p.pads.add(pad(s));
+        RootFrame.learn(p);
         return p;
     }
 
@@ -800,8 +917,21 @@ public final class RootScene {
         h.errorOption = Json.text(o, "eo", "");
         final List<Object> be = Json.list(o, "be");
         if (!be.isEmpty()) h.binEntries = numbers(be);
+        h.sumw2 = bool(o, "w2");
+        final double[] bar = optional(o, "bar");
+        if (bar != null && bar.length == 2) {
+            h.barOffset = bar[0];
+            h.barWidth = bar[1];
+        }
         final List<Object> par = Json.list(o, "par");
         if (!par.isEmpty()) h.parameters = numbers(par);
+        final List<Object> pn = Json.list(o, "pn");
+        if (!pn.isEmpty()) h.parameterNames = pn.stream().map(String::valueOf).toArray(String[]::new);
+        final Object known = Json.get(o, "known");
+        if (known != null) {
+            h.known = new Known(numbers(Json.list(known, "x")), optional(known, "y"), numbers(Json.list(known, "v")),
+                bool(known, "told"), optional(known, "e"));
+        }
         for (Object r : Json.list(o, "fr")) {
             if (r instanceof List<?> l) {
                 final String[] row = new String[l.size()];
@@ -823,10 +953,19 @@ public final class RootScene {
         g.exh = optional(o, "exh");
         g.eyl = optional(o, "eyl");
         g.eyh = optional(o, "eyh");
+        framed(o, g);
+        return g;
+    }
+
+    /** What a graph, a stack and a multigraph have for their frame, and the functions fitted to them. */
+    private static void framed(Object o, Framed g) {
         g.xTitle = Json.text(o, "xt", "");
         g.yTitle = Json.text(o, "yt", "");
         g.min = num(o, "min", Double.NaN);
         g.max = num(o, "max", Double.NaN);
+        g.lo = num(o, "lo", Double.NaN);
+        g.hi = num(o, "hi", Double.NaN);
+        g.frame = optional(o, "frame");
         for (Object r : Json.list(o, "fr")) {
             if (r instanceof List<?> l) {
                 final String[] row = new String[l.size()];
@@ -837,7 +976,6 @@ public final class RootScene {
         for (Object f : Json.list(o, "fits")) {
             if (item(f) instanceof Hist fit) g.fits.add(fit);
         }
-        return g;
     }
 
     private static Graph2D graph2d(Object o) {
@@ -860,8 +998,7 @@ public final class RootScene {
 
     private static Group group(Object o) {
         final Group g = new Group();
-        g.min = num(o, "min", Double.NaN);
-        g.max = num(o, "max", Double.NaN);
+        framed(o, g);
         for (Object i : Json.list(o, "items")) {
             final Item member = item(i);
             if (member != null) g.items.add(member);
@@ -909,6 +1046,8 @@ public final class RootScene {
             e.line = color(Json.get(l, "lc"), null);
             e.fill = color(Json.get(l, "fc"), null);
             e.marker = color(Json.get(l, "mc"), null);
+            e.lineWidth = num(l, "lw", 1);
+            e.lineStyle = (int) num(l, "ls", 1);
             e.fillStyle = (int) num(l, "fs", 0);
             e.markerStyle = (int) num(l, "mst", 1);
             e.separator = bool(l, "sep");

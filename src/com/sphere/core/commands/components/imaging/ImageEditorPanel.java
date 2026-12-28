@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -27,7 +27,6 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
-import java.awt.event.KeyEvent;
 import java.awt.geom.Point2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -40,6 +39,7 @@ import java.util.Locale;
  * panels around it only read and command.
  */
 public final class ImageEditorPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final ImageCanvas canvas = new ImageCanvas();
     private final LayersPanel layers;
@@ -54,7 +54,7 @@ public final class ImageEditorPanel extends JPanel {
     private final ColorWell strokeWell = new ColorWell(true);
     private final ColorWell fillWell = new ColorWell(false);
 
-    private Runnable titleListener;
+    private transient Runnable titleListener;
 
     /**
      * Where a picture opened from another document goes back: a picture of a
@@ -82,7 +82,7 @@ public final class ImageEditorPanel extends JPanel {
         }
     }
 
-    private Link link;
+    private transient Link link;
     private String linkedName;
     private final JLabel linkLabel = new JLabel();
     private JComponent linkBar;
@@ -799,6 +799,8 @@ public final class ImageEditorPanel extends JPanel {
 
     /** A swatch that opens the color chooser. Fill can also be turned off. */
     private final class ColorWell extends JButton {
+        private static final long serialVersionUID = 1L;
+
         private final boolean strokeSlot;
 
         ColorWell(boolean strokeSlot) {
@@ -866,6 +868,8 @@ public final class ImageEditorPanel extends JPanel {
 
     /** A ruler graduated in image pixels, whose ticks follow the zoom. */
     private static final class Ruler extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private static final int THICKNESS = 20;
         private final ImageCanvas canvas;
         private final boolean vertical;

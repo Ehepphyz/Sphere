@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.text.BadLocationException;
 import javax.swing.text.Document;
@@ -581,13 +581,16 @@ public final class EditorActions {
         c.moveCaretPosition(top[1]);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Deque<int[]> stack(CodeTextPane c) {
-        Object o = c.getClientProperty(SELECTION_STACK);
-        if (o instanceof Deque<?> d) {
-            return (Deque<int[]>) d;
+    /** The selections grown from one another in a pane, the last one first. */
+    private static final class Selections extends ArrayDeque<int[]> {
+        private static final long serialVersionUID = 1L;
+    }
+
+    private static Selections stack(CodeTextPane c) {
+        if (c.getClientProperty(SELECTION_STACK) instanceof Selections d) {
+            return d;
         }
-        Deque<int[]> d = new ArrayDeque<>();
+        Selections d = new Selections();
         c.putClientProperty(SELECTION_STACK, d);
         return d;
     }

@@ -1,10 +1,10 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.SyntaxTokenizer;
-import com.sphere.components.vault.VaultAnalysis.Issue;
-import com.sphere.components.vault.VaultRunner.Mode;
-import com.sphere.components.vault.VaultRunner.Request;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.SyntaxTokenizer;
+import com.sphere.core.commands.components.vault.VaultAnalysis.Issue;
+import com.sphere.core.commands.components.vault.VaultRunner.Mode;
+import com.sphere.core.commands.components.vault.VaultRunner.Request;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -61,6 +61,7 @@ import java.util.Map;
  * the last one left off.
  */
 final class VaultDetail extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     interface Actions {
         void run(VaultItem item, Request request);
@@ -91,7 +92,7 @@ final class VaultDetail extends JPanel {
     private static final String[] TABS = {"Run", "Code", "Info"};
     private static final int CODE_LINES = 2500;
 
-    private final Actions actions;
+    private final transient Actions actions;
     /** What each form holds this session, shared by the tab and the Code Vault window. */
     private static final Map<String, Request> DRAFTS = new HashMap<>();
 
@@ -106,8 +107,8 @@ final class VaultDetail extends JPanel {
     private final JPanel body = VaultLook.transparent(new JPanel(new BorderLayout()));
 
     private final JScrollPane runScroll;
-    private VaultItem item;
-    private Request request;
+    private transient VaultItem item;
+    private transient Request request;
     private JTextArea preview;
     private JLabel problem;
     private VaultLook.FlatButton runButton;
@@ -583,7 +584,7 @@ final class VaultDetail extends JPanel {
         final VaultLook.FlatButton copy = VaultLook.button("Copy", null, "Copy the line", false);
         copy.setFont(VaultLook.ui(Font.PLAIN, 10.5f));
         copy.addActionListener(e -> {
-            if (preview != null) com.sphere.components.ClipboardBridge.write(preview.getText());
+            if (preview != null) com.sphere.core.commands.components.ClipboardBridge.write(preview.getText());
         });
         final VaultLook.FlatButton reset = VaultLook.button("Reset", null, "Back to the defaults the source declares", false);
         reset.setFont(VaultLook.ui(Font.PLAIN, 10.5f));
@@ -679,10 +680,10 @@ final class VaultDetail extends JPanel {
                 final VaultLook.FlatButton browse = VaultLook.button("", "folder", "Choose a file", false);
                 browse.addActionListener(e -> {
                     final java.awt.Window window = SwingUtilities.getWindowAncestor(this);
-                    final com.sphere.components.fileexplorerincludes.FlatFileChooser chooser =
-                        new com.sphere.components.fileexplorerincludes.FlatFileChooser(window,
+                    final com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser chooser =
+                        new com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser(window,
                             new java.io.File(System.getProperty("user.dir")));
-                    if (chooser.showDialog() == com.sphere.components.fileexplorerincludes.FlatFileChooser.APPROVE_OPTION) {
+                    if (chooser.showDialog() == com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser.APPROVE_OPTION) {
                         final List<java.io.File> chosen = chooser.getSelectedFiles();
                         if (chosen != null && !chosen.isEmpty()) {
                             field.setText(chosen.get(0).getAbsolutePath().replace('\\', '/'));
@@ -798,7 +799,7 @@ final class VaultDetail extends JPanel {
                 if (color == null) continue;
                 final SimpleAttributeSet style = new SimpleAttributeSet();
                 StyleConstants.setForeground(style, color);
-                if (span.kind == com.sphere.components.editor.TokenKind.COMMENT) StyleConstants.setItalic(style, true);
+                if (span.kind == com.sphere.core.commands.components.editor.TokenKind.COMMENT) StyleConstants.setItalic(style, true);
                 doc.setCharacterAttributes(span.start, Math.max(0, span.end - span.start), style, false);
             }
             code.setCaretPosition(0);
@@ -809,6 +810,8 @@ final class VaultDetail extends JPanel {
 
     /** Code shown as the editor shows it, its lines not wrapped. */
     private static final class CodeView extends JTextPane {
+        private static final long serialVersionUID = 1L;
+
         CodeView() {
             setEditable(false);
             setFont(VaultLook.mono(11.5f));
@@ -933,6 +936,8 @@ final class VaultDetail extends JPanel {
     // ---- the tab strip -------------------------------------------------------------------------
 
     private final class TabStrip extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         TabStrip() {
             setPreferredSize(new Dimension(10, 26));
             addMouseListener(new MouseAdapter() {
@@ -988,6 +993,8 @@ final class VaultDetail extends JPanel {
 
     /** The family badge, at the size of the header. */
     private static final class Badge extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private final String family;
 
         Badge(String family) {

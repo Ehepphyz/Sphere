@@ -9,7 +9,7 @@ import java.util.Locale;
  * fastjet::JetDefinition, with one addition, the {@link Precision} the
  * clustering is carried out in.
  */
-public class JetDefinition {
+public final class JetDefinition {
 
     /** The largest R accepted, beyond which the tiling would make no sense. */
     public static final double MAX_ALLOWABLE_R = 1000.0;

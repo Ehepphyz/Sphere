@@ -2,7 +2,6 @@ package com.sphere.utils;
 
 import java.io.*;
 import java.nio.file.*;
-import java.util.*;
 
 public class SecurityManager {
     private static final String CONFIG_DIR = "config";

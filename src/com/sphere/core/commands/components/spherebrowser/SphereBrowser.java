@@ -1,18 +1,19 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.imaging.ImagingTheme;
-import com.sphere.components.rootview.RootCanvasView;
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootGraph;
-import com.sphere.components.rootview.RootGraph2D;
-import com.sphere.components.rootview.RootHistogram;
-import com.sphere.components.rootview.RootHost;
-import com.sphere.components.rootview.RootNode;
-import com.sphere.components.rootview.RootPlotsPanel;
-import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.rootview.RootCanvasView;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootGraph;
+import com.sphere.core.commands.components.rootview.RootGraph2D;
+import com.sphere.core.commands.components.rootview.RootHistogram;
+import com.sphere.core.commands.components.rootview.RootHost;
+import com.sphere.core.commands.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootScene;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.utils.FileLists;
 
 import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
@@ -97,6 +98,7 @@ import java.util.stream.Stream;
  * its PNG by sphere_view3d.hpp) and opens live: the PNG is only the fallback.
  */
 public final class SphereBrowser extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     private static SphereBrowser instance;
     /** What the toolbar's "ROOT demos" button opens; set by the command layer. */
@@ -112,11 +114,11 @@ public final class SphereBrowser extends JFrame {
     private final JTabbedPane tabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
     private final JLabel status = new JLabel(" ");
     private final JTextField filter = new JTextField(14);
-    private final Map<Path, RootFile> openFiles = new LinkedHashMap<>();
-    private final Map<Path, ImageIcon> thumbs = new ConcurrentHashMap<>();
+    private final transient Map<Path, RootFile> openFiles = new LinkedHashMap<>();
+    private final transient Map<Path, ImageIcon> thumbs = new ConcurrentHashMap<>();
     private final Timer watch;
     private long plotsStamp;
-    private final BrowserHost host = new BrowserHost();
+    private final transient BrowserHost host = new BrowserHost();
 
     /* ------------------------------------------------------------------ */
     /* Entry points                                                        */
@@ -322,11 +324,10 @@ public final class SphereBrowser extends JFrame {
             }
 
             @Override
-            @SuppressWarnings("unchecked")
             public boolean importData(TransferSupport support) {
                 try {
-                    final List<File> dropped = (List<File>) support.getTransferable()
-                        .getTransferData(DataFlavor.javaFileListFlavor);
+                    final List<File> dropped = FileLists.of(support.getTransferable()
+                        .getTransferData(DataFlavor.javaFileListFlavor));
                     for (File f : dropped) openPath(f.toPath());
                     return true;
                 } catch (Exception e) {
@@ -450,7 +451,7 @@ public final class SphereBrowser extends JFrame {
     /** Browser > Clone: the canvas of the tab shown, as it is now, in a tab of its own. */
     void cloneSelectedTab() {
         if (tabs.getSelectedComponent() instanceof SceneDoc d && d.canvas.getScene() != null) {
-            host.open(com.sphere.components.rootview.RootSceneJson.copy(d.canvas.getScene()), d.title + " (clone)");
+            host.open(com.sphere.core.commands.components.rootview.RootSceneJson.copy(d.canvas.getScene()), d.title + " (clone)");
         } else {
             status("Clone copies a canvas: show one first");
         }
@@ -460,7 +461,7 @@ public final class SphereBrowser extends JFrame {
     void newEditor() {
         int n = 1;
         while (hasTab("Editor " + n)) n++;
-        addTab("Editor " + n, new com.sphere.components.rootview.RootMacroPane(), "a macro for ROOT's engine");
+        addTab("Editor " + n, new com.sphere.core.commands.components.rootview.RootMacroPane(), "a macro for ROOT's engine");
     }
 
     void expandEntry(Entry e) {
@@ -527,7 +528,7 @@ public final class SphereBrowser extends JFrame {
                 for (Pad p : d.canvas.getScene().pad.flatten()) {
                     for (Item it : p.items) {
                         final String cls = it.className == null || it.className.isBlank() ? "TObject" : it.className;
-                        if (com.sphere.components.rootview.RootMethod.inherits(cls, baseClass)) {
+                        if (com.sphere.core.commands.components.rootview.RootMethod.inherits(cls, baseClass)) {
                             out.put(cls + "::" + it.name + "  [" + tabs.getTitleAt(i) + "]", it);
                         }
                     }
@@ -797,6 +798,8 @@ public final class SphereBrowser extends JFrame {
 
     /** Icons drawn, and pictures shown as their own thumbnails. */
     private final class Renderer extends DefaultTreeCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         Renderer() {
             setBorderSelectionColor(null);
         }
@@ -1033,8 +1036,8 @@ public final class SphereBrowser extends JFrame {
             @Override
             protected Object[] doInBackground() throws Exception {
                 if (p.toString().toLowerCase(Locale.ROOT).endsWith(".svg")) {
-                    final com.sphere.components.imaging.svg.SvgDocument svg =
-                        com.sphere.components.imaging.svg.SvgDocument.load(p.toFile());
+                    final com.sphere.core.commands.components.imaging.svg.SvgDocument svg =
+                        com.sphere.core.commands.components.imaging.svg.SvgDocument.load(p.toFile());
                     return new Object[]{svg.rasterize(1.0), svg};
                 }
                 return new Object[]{ImageIO.read(p.toFile()), null};
@@ -1048,8 +1051,8 @@ public final class SphereBrowser extends JFrame {
                         status("not a picture Java can read: " + p);
                         return;
                     }
-                    final com.sphere.components.imaging.svg.SvgDocument svg =
-                        (com.sphere.components.imaging.svg.SvgDocument) r[1];
+                    final com.sphere.core.commands.components.imaging.svg.SvgDocument svg =
+                        (com.sphere.core.commands.components.imaging.svg.SvgDocument) r[1];
                     addTab(title, new PictureDoc((BufferedImage) r[0], svg == null ? null : svg::rasterize, title),
                         p.toString());
                 } catch (Exception e) {
@@ -1107,19 +1110,19 @@ public final class SphereBrowser extends JFrame {
         final String title = n.name;
         if (select(title)) return;
         final RootFile file = e.file;
-        new SwingWorker<com.sphere.components.rootview.RootCanvasScene.Rebuilt, Void>() {
+        new SwingWorker<com.sphere.core.commands.components.rootview.RootCanvasScene.Rebuilt, Void>() {
             @Override
-            protected com.sphere.components.rootview.RootCanvasScene.Rebuilt doInBackground() {
-                final com.sphere.components.rootview.RootCanvasContents.Contents read =
-                    com.sphere.components.rootview.RootCanvasContents.readContents(file, n);
-                return com.sphere.components.rootview.RootCanvasScene.build(n.name, n.title, read,
-                    new com.sphere.components.rootview.RootCanvasScene.Colors(file, read),
-                    new com.sphere.components.rootview.RootCanvasScene.Options());
+            protected com.sphere.core.commands.components.rootview.RootCanvasScene.Rebuilt doInBackground() {
+                final com.sphere.core.commands.components.rootview.RootCanvasContents.Contents read =
+                    com.sphere.core.commands.components.rootview.RootCanvasContents.readContents(file, n);
+                return com.sphere.core.commands.components.rootview.RootCanvasScene.build(n.name, n.title, read,
+                    new com.sphere.core.commands.components.rootview.RootCanvasScene.Colors(file, read),
+                    new com.sphere.core.commands.components.rootview.RootCanvasScene.Options());
             }
 
             @Override
             protected void done() {
-                com.sphere.components.rootview.RootCanvasScene.Rebuilt rebuilt = null;
+                com.sphere.core.commands.components.rootview.RootCanvasScene.Rebuilt rebuilt = null;
                 try {
                     rebuilt = get();
                 } catch (Exception unreadable) {
@@ -1274,13 +1277,15 @@ public final class SphereBrowser extends JFrame {
 
     /** A strip of view buttons over a card layout. */
     private abstract class Doc extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         final CardLayout cards = new CardLayout();
         final JPanel deck = ImagingTheme.panelOf(cards);
         final JPanel strip = ImagingTheme.panelOf(new FlowLayout(FlowLayout.LEFT, 4, 4));
         final javax.swing.ButtonGroup group = new javax.swing.ButtonGroup();
-        final Map<String, java.util.function.Supplier<JComponent>> lazy = new LinkedHashMap<>();
-        final Map<String, JComponent> made = new LinkedHashMap<>();
-        final Map<String, JToggleButton> buttons = new LinkedHashMap<>();
+        final transient Map<String, java.util.function.Supplier<JComponent>> lazy = new LinkedHashMap<>();
+        final transient Map<String, JComponent> made = new LinkedHashMap<>();
+        final transient Map<String, JToggleButton> buttons = new LinkedHashMap<>();
 
         Doc() {
             super(new BorderLayout());
@@ -1322,11 +1327,13 @@ public final class SphereBrowser extends JFrame {
 
     /** A canvas: live, in 3D, analyzed, as its picture, as its bins. */
     private final class SceneDoc extends Doc implements BrowserMenus.CanvasDoc {
-        RootScene scene;
+        private static final long serialVersionUID = 1L;
+
+        transient RootScene scene;
         final RootCanvasView canvas = new RootCanvasView();
         final String title;
         javax.swing.JMenuBar menuBar;
-        Pad spacePad;
+        transient Pad spacePad;
 
         SceneDoc(RootScene scene, String title, Path picture) {
             this.scene = scene;
@@ -1455,6 +1462,8 @@ public final class SphereBrowser extends JFrame {
 
     /** What a function printed (Dump, Print, Map, a fit's result), as ROOT prints it in its terminal. */
     private final class TextDoc extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         TextDoc(String title, String text) {
             super(new BorderLayout());
             final javax.swing.JTextArea area = new javax.swing.JTextArea(text);
@@ -1484,6 +1493,8 @@ public final class SphereBrowser extends JFrame {
 
     /** A picture: zoom, turn, loupe; and the same picture as a relief in 3D. */
     private final class PictureDoc extends Doc {
+        private static final long serialVersionUID = 1L;
+
         PictureDoc(BufferedImage img, java.util.function.DoubleFunction<BufferedImage> vector, String title) {
             view("Picture", "Zoom, turn, mirror, loupe, pixel probe", () -> new PictureView(img, vector,
                 SphereBrowser.this::status));
@@ -1498,8 +1509,10 @@ public final class SphereBrowser extends JFrame {
 
     /** The bins of a histogram or the points of a graph, as a table. */
     private static final class ItemTable extends AbstractTableModel {
+        private static final long serialVersionUID = 1L;
+
         private final String[] columns;
-        private final List<Object[]> rows = new ArrayList<>();
+        private final transient List<Object[]> rows = new ArrayList<>();
 
         ItemTable(Item item) {
             if (item instanceof Hist h && h.dim == 1) {

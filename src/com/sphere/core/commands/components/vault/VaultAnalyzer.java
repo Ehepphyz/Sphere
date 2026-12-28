@@ -1,10 +1,10 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.vault.VaultAnalysis.Fix;
-import com.sphere.components.vault.VaultAnalysis.Issue;
-import com.sphere.components.vault.VaultAnalysis.Severity;
-import com.sphere.components.vault.VaultAnalysis.Style;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.vault.VaultAnalysis.Fix;
+import com.sphere.core.commands.components.vault.VaultAnalysis.Issue;
+import com.sphere.core.commands.components.vault.VaultAnalysis.Severity;
+import com.sphere.core.commands.components.vault.VaultAnalysis.Style;
 
 import java.io.File;
 import java.nio.file.Path;

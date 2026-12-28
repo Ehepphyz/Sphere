@@ -176,7 +176,6 @@ public final class RootTreeCommands {
 
     public static void rootNtupleList(String i, CommandExecutionContext c) {
         final String a = Handlers.args(i, ":root ntuple list");
-        final String[] w = Handlers.words(a);
         Handlers.send(c, com.sphere.core.rootbackend.RootBackend.CMD_NTUPLE_LIST,
              0, Handlers.head(a));
     }
@@ -465,7 +464,7 @@ public final class RootTreeCommands {
         if (nt != null) {
             final double[] values = NativeTrees.column(nt, Handlers.tail(a));
             if (values == null) return;
-            com.sphere.components.rootview.RootPlotsPanel.instance().showColumn(Handlers.tail(a), values);
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().showColumn(Handlers.tail(a), values);
             AppLogger.result(Handlers.summarize(Handlers.tail(a), values));
             return;
         }
@@ -479,7 +478,7 @@ public final class RootTreeCommands {
             AppLogger.error(Handlers.whyNoColumn(b, Handlers.asInt(Handlers.head(a), 0), branch));
             return;
         }
-        com.sphere.components.rootview.RootPlotsPanel.instance()
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance()
             .showColumn(branch, values);
         AppLogger.result(Handlers.summarize(branch, values));
     }
@@ -580,7 +579,7 @@ public final class RootTreeCommands {
                     x, y, xv.length, yv.length));
                 return;
             }
-            com.sphere.components.rootview.RootPlotsPanel.instance().showCurve(x, y, xv, yv);
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().showCurve(x, y, xv, yv);
             AppLogger.result(String.format(java.util.Locale.ROOT, "%s vs %s drawn in the Plots tab, %d points", y, x, xv.length));
             return;
         }
@@ -598,7 +597,7 @@ public final class RootTreeCommands {
                 xValues.length == 0 ? xName : yName));
             return;
         }
-        com.sphere.components.rootview.RootPlotsPanel.instance()
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance()
             .showCurve(xName, yName, xValues, yValues);
         AppLogger.result(String.format(java.util.Locale.ROOT,
             "%s vs %s drawn in the Plots tab, %d points",

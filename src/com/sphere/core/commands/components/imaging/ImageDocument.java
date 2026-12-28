@@ -1,6 +1,6 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
-import com.sphere.components.imaging.svg.SvgDocument;
+import com.sphere.core.commands.components.imaging.svg.SvgDocument;
 
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;

@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.BBox;
 import com.sphere.core.geant4.Budget;
@@ -1307,7 +1307,7 @@ final class Tools {
                 if (len > 0) {
                     report = Budget.ray(vp.model.geometry, a, b.sub(a), false);
                     // Keep only the part between the points
-                    double x0 = 0, path = 0;
+                    double x0 = 0;
                     for (var seg : report.segments()) {
                         final double from = Math.max(0, seg.from()), to = Math.min(len, seg.to());
                         if (to > from) {
@@ -1315,7 +1315,6 @@ final class Tools {
                             if (m != null) {
                                 x0 += (to - from) / m.radiationLength();
                             }
-                            path += to - from;
                         }
                     }
                     vp.model.log("measure " + vp.model.len(a.x()) + " " + vp.model.len(a.y()) + " " + vp.model.len(a.z())

@@ -168,8 +168,13 @@ final class NativeTrees {
         if (v instanceof int[] a) return java.util.Arrays.toString(a.length > 12 ? java.util.Arrays.copyOf(a, 12) : a) + more(a.length);
         if (v instanceof long[] a) return java.util.Arrays.toString(a.length > 12 ? java.util.Arrays.copyOf(a, 12) : a) + more(a.length);
         if (v instanceof boolean[] a) return java.util.Arrays.toString(a.length > 12 ? java.util.Arrays.copyOf(a, 12) : a) + more(a.length);
+        if (v instanceof short[] a) return java.util.Arrays.toString(a.length > 12 ? java.util.Arrays.copyOf(a, 12) : a) + more(a.length);
         if (v instanceof byte[] a) return java.util.Arrays.toString(a.length > 12 ? java.util.Arrays.copyOf(a, 12) : a) + more(a.length);
-        if (v instanceof List<?> l) return (l.size() > 12 ? l.subList(0, 12) : l) + more(l.size());
+        if (v instanceof List<?> l) {
+            final StringBuilder s = new StringBuilder("[");
+            for (int i = 0; i < Math.min(12, l.size()); i++) s.append(i > 0 ? ", " : "").append(show(l.get(i)));
+            return s.append(']') + more(l.size());
+        }
         if (v instanceof RObject r) return r.className + " " + r.members.keySet();
         return String.valueOf(v);
     }

@@ -1,11 +1,12 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.vault.VaultQuery.Hit;
-import com.sphere.components.vault.VaultQuery.Lens;
-import com.sphere.components.vault.VaultQuery.Sort;
-import com.sphere.components.vault.VaultRunner.Request;
+import com.sphere.core.commands.components.vault.VaultQuery.Hit;
+import com.sphere.core.commands.components.vault.VaultQuery.Lens;
+import com.sphere.core.commands.components.vault.VaultQuery.Sort;
+import com.sphere.core.commands.components.vault.VaultRunner.Request;
 import com.sphere.ui.SphereCoderFrame;
 import com.sphere.utils.AppLogger;
+import com.sphere.utils.FileLists;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -39,8 +40,8 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.datatransfer.DataFlavor;
-import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.ActionEvent;
@@ -79,10 +80,11 @@ import java.util.Set;
  * runs that has not been read first, its code, its checks and its history.
  */
 public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener, VaultDetail.Actions, VaultList.Host {
+    private static final long serialVersionUID = 1L;
 
     private final JTextField console;
     private final SphereCoderFrame editor;
-    private final VaultIndex index = VaultIndex.shared();
+    private final transient VaultIndex index = VaultIndex.shared();
 
     private final VaultLook.Field search = new VaultLook.Field("Search · #tag lang:py uses:TH1F is:twin");
     private final LensBar lensBar = new LensBar();
@@ -113,14 +115,14 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
 
     private Lens lens = Lens.ALL;
     private Sort sort = Sort.SMART;
-    private final Set<String> families = new LinkedHashSet<>();
+    private final transient Set<String> families = new LinkedHashSet<>();
     private boolean onlyPinned;
     private boolean onlyIssues;
     private boolean onlyTwins;
     private boolean inProject;
-    private VaultQuery query = VaultQuery.parse("");
-    private Path pendingSelection;
-    private VaultFiles.Trashed trashed;
+    private transient VaultQuery query = VaultQuery.parse("");
+    private transient Path pendingSelection;
+    private transient VaultFiles.Trashed trashed;
     private final Timer undoTimer = new Timer(12_000, e -> hideUndo());
     private String chipSignature = "";
 
@@ -146,13 +148,13 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
         listScroll.setMinimumSize(new Dimension(0, VaultList.ROW));
 
         final java.util.prefs.Preferences prefs =
-            java.util.prefs.Preferences.userNodeForPackage(CodeVaultPanel.class);
+            com.sphere.utils.KeptSettings.of(CodeVaultPanel.class);
         // What the first versions wrote for a detail under the list, which is gone.
         prefs.remove("vault.split");
         prefs.remove("vault.list.px");
         if (mode == Mode.FULL) {
             // Only a hand on the divider moves it for good (PersistentSplitPane).
-            final com.sphere.components.PersistentSplitPane split = new com.sphere.components.PersistentSplitPane(
+            final com.sphere.core.commands.components.PersistentSplitPane split = new com.sphere.core.commands.components.PersistentSplitPane(
                 JSplitPane.HORIZONTAL_SPLIT, listScroll, detail, prefs, "vault.manager", 0.36);
             split.setBorder(BorderFactory.createEmptyBorder());
             split.setDividerSize(5);
@@ -299,7 +301,7 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
     /** Where the manager was left, or beside the main window the first time. */
     private void placeManager(java.awt.Window owner) {
         final java.util.prefs.Preferences prefs =
-            java.util.prefs.Preferences.userNodeForPackage(CodeVaultPanel.class);
+            com.sphere.utils.KeptSettings.of(CodeVaultPanel.class);
         final int w = prefs.getInt("vault.manager.w", 980);
         final int h = prefs.getInt("vault.manager.h", 640);
         manager.setSize(Math.max(520, w), Math.max(360, h));
@@ -317,7 +319,7 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
     private void keepManagerBounds() {
         if (manager == null || !manager.isShowing()) return;
         final java.util.prefs.Preferences prefs =
-            java.util.prefs.Preferences.userNodeForPackage(CodeVaultPanel.class);
+            com.sphere.utils.KeptSettings.of(CodeVaultPanel.class);
         prefs.putInt("vault.manager.x", manager.getX());
         prefs.putInt("vault.manager.y", manager.getY());
         prefs.putInt("vault.manager.w", manager.getWidth());
@@ -471,6 +473,12 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
         return hit == null ? null : hit.item();
     }
 
+    /** The row under a point of the list, -1 where there is none. */
+    private int rowAt(Point p) {
+        final int i = list.locationToIndex(p);
+        return i >= 0 && list.getCellBounds(i, i) != null && list.getCellBounds(i, i).contains(p) ? i : -1;
+    }
+
     private void installList() {
         list.addListSelectionListener(e -> {
             if (e.getValueIsAdjusting()) return;
@@ -485,18 +493,30 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
         list.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
-                final int i = list.locationToIndex(e.getPoint());
-                final boolean onRow = i >= 0 && list.getCellBounds(i, i) != null
-                    && list.getCellBounds(i, i).contains(e.getPoint());
+                final int i = rowAt(e.getPoint());
                 if (SwingUtilities.isRightMouseButton(e)) {
-                    if (onRow) {
-                        list.setSelectedIndex(i);
-                        more(model.get(i).item(), list, e.getX(), e.getY());
-                    } else {
-                        showCreateMenuAt(list, e.getX(), e.getY());
-                    }
-                } else if (!onRow) {
+                    if (i >= 0) list.setSelectedIndex(i);
+                } else if (i < 0) {
                     list.clearSelection();
+                }
+            }
+
+            /*
+             * The menus open when the button comes up, never while it is down. This tab sits
+             * at the bottom of the screen, where a menu does not fit below the pointer and is
+             * moved up, under it: letting the button go then chose whatever entry lay there,
+             * and the menu was gone before it could be read.
+             */
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                if (e.getButton() != MouseEvent.BUTTON3 || !list.getVisibleRect().contains(e.getPoint())) return;
+                final int i = rowAt(e.getPoint());
+                if (i >= 0) {
+                    // Closing an open menu takes the press for itself: the row is chosen here too.
+                    list.setSelectedIndex(i);
+                    more(model.get(i).item(), list, e.getX(), e.getY());
+                } else {
+                    showCreateMenuAt(list, e.getX(), e.getY());
                 }
             }
 
@@ -619,9 +639,8 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
             public boolean importData(TransferSupport support) {
                 if (!canImport(support)) return false;
                 try {
-                    @SuppressWarnings("unchecked")
-                    final List<File> files = (List<File>) support.getTransferable()
-                        .getTransferData(DataFlavor.javaFileListFlavor);
+                    final List<File> files = FileLists.of(support.getTransferable()
+                        .getTransferData(DataFlavor.javaFileListFlavor));
                     importFiles(files);
                     return true;
                 } catch (UnsupportedFlavorException | IOException | ClassCastException failed) {
@@ -903,9 +922,9 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
         menu.addSeparator();
         menu.add(entry("Open in the editor", "ctrl E", () -> edit(item)));
         menu.add(entry("Show in its folder", null, () -> reveal(item.path)));
-        menu.add(entry("Copy the path", null, () -> com.sphere.components.ClipboardBridge.write(item.path.toString())));
+        menu.add(entry("Copy the path", null, () -> com.sphere.core.commands.components.ClipboardBridge.write(item.path.toString())));
         final String command = VaultRunner.command(item, r, project());
-        if (command != null) menu.add(entry("Copy the line", null, () -> com.sphere.components.ClipboardBridge.write(command)));
+        if (command != null) menu.add(entry("Copy the line", null, () -> com.sphere.core.commands.components.ClipboardBridge.write(command)));
         menu.addSeparator();
         final boolean pinned = index.state().pinned(item.key());
         menu.add(entry(pinned ? "Unpin" : "Pin to the top", null, () -> togglePin(item)));
@@ -1231,6 +1250,8 @@ public final class CodeVaultPanel extends JPanel implements VaultIndex.Listener,
 
     /** All, Snippets, Macros, each with its count, as one segmented control. */
     private final class LensBar extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         LensBar() {
             setPreferredSize(new Dimension(100, 24));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));

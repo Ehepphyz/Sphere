@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import java.awt.geom.Point2D;
 import java.util.ArrayList;

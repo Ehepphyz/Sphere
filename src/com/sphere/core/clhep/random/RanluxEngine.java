@@ -171,7 +171,7 @@ public final class RanluxEngine extends HepRandomEngine {
     private float step() {
         float uni = float_seed_table[j_lag] - float_seed_table[i_lag] - carry;
         if (uni < 0.) {
-            uni += 1.0;
+            uni = (float) (uni + 1.0);
             carry = (float) mantissa_bit_24();
         } else {
             carry = 0.0f;
@@ -188,7 +188,7 @@ public final class RanluxEngine extends HepRandomEngine {
     public double flat() {
         float uni = step();
         if (uni < mantissa_bit_12()) {
-            uni += mantissa_bit_24() * float_seed_table[j_lag];
+            uni = (float) (uni + mantissa_bit_24() * float_seed_table[j_lag]);
             if (uni == 0) uni = (float) (mantissa_bit_24() * mantissa_bit_24());
         }
         final float next_random = uni;

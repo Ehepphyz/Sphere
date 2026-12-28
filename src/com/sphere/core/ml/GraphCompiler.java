@@ -469,14 +469,13 @@ public final class GraphCompiler {
         final int[][] inShapes;
         final Map<String, Integer> kind = new HashMap<>();
         final Map<String, Object> value = new HashMap<>();   // runtime values: View, or Object[] / List of View
-        final Map<String, Storage> constStorage = new HashMap<>();
         final IdentityHashMap<double[], Storage> constByArray = new IdentityHashMap<>();
         final Map<String, List<Integer>> users = new HashMap<>();
         final Set<String> outputs;
         final List<Storage> storages = new ArrayList<>();
         final List<Instr> instrs = new ArrayList<>();
         final Map<String, Integer> folded = new TreeMap<>(), fallbacks = new TreeMap<>();
-        int views, fusedNodes, matmuls, nodes, softmaxes, norms, convs;
+        int views, matmuls, nodes, softmaxes, norms, convs;
         Group open;
 
         Builder(NeuralGraph g, boolean fold, GraphAutograd.Frame frame, int[][] inShapes) {
@@ -627,7 +626,6 @@ public final class GraphCompiler {
                     operands.add(nd.args()[p] instanceof Ref r ? r.name() : a[p]);
                 }
                 fuse(t, nd.name(), NeuralGraph.tensor(st.out()).shape, specs, operands);
-                fusedNodes++;
                 return;
             }
             // what reads the open group's values needs them written first
@@ -762,7 +760,6 @@ public final class GraphCompiler {
             open.nodes.add(t);
             final int[] outShape = NeuralGraph.tensor(out).shape;
             value.put(nd.name(), new View(s, 0, outShape.clone(), NeuralGraph.strides(outShape)));
-            fusedNodes++;
         }
 
         /** Batch normalization in evaluation as elementwise operations: its statistics broadcast along dim 1. */
@@ -783,7 +780,6 @@ public final class GraphCompiler {
             final Storage empty = constant(new double[0]);
             final View none = View.contiguous(empty, new int[] {0});
             value.put(nd.name(), new Object[] {new MemberRef(m), none, none});
-            fusedNodes++;
         }
 
         /** A per-channel tensor [C] seen as [C, 1, ..., 1]: broadcast along dim 1 of a tensor of rank r. */
@@ -1759,9 +1755,6 @@ public final class GraphCompiler {
         public final int batch;
         final int[][] inShapes;
         private final int[] inputSlots;
-        private final double[][] template;
-        private final int kernelBase;
-        private final int[] kernelSizes;
         private final Fallback[] fallbacks;
         final List<Object> outs;
         private final MethodHandle run;
@@ -1776,9 +1769,6 @@ public final class GraphCompiler {
             this.batch = batch;
             this.inShapes = inShapes;
             this.inputSlots = inputSlots;
-            this.template = template;
-            this.kernelBase = kernelBase;
-            this.kernelSizes = kernelSizes;
             this.fallbacks = fallbacks;
             this.outs = outs;
             this.run = run;

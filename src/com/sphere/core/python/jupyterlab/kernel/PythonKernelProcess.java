@@ -8,13 +8,13 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import com.sphere.core.rootbackend.RootBackend;
+import com.sphere.utils.JsonObject;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -159,8 +159,7 @@ public final class PythonKernelProcess implements KernelClient {
         // on; plt.show() must leave them to it rather than take them first.
         builder.environment().put("SPHERE_MPL_KEEP", "1");
         process = builder.start();
-        toKernel = new BufferedWriter(new OutputStreamWriter(
-            process.getOutputStream(), StandardCharsets.UTF_8));
+        toKernel = process.outputWriter(StandardCharsets.UTF_8);
         running = true;
         busyWith = -1;
 
@@ -323,16 +322,14 @@ public final class PythonKernelProcess implements KernelClient {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void dispatch(String line) {
-        Map<String, Object> message;
+        final JsonObject message;
         try {
-            Object parsed = new JupylabXedParser(line).parse();
-            if (!(parsed instanceof Map)) {
-                return;
-            }
-            message = (Map<String, Object>) parsed;
+            message = JsonObject.of(new JupylabXedParser(line).parse());
         } catch (RuntimeException ex) {
+            return;
+        }
+        if (message == null) {
             return;
         }
         String kind = String.valueOf(message.get("t"));
@@ -410,9 +407,8 @@ public final class PythonKernelProcess implements KernelClient {
         return value instanceof Number n ? n.intValue() : fallback;
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> mapOf(Object value) {
-        return value instanceof Map ? (Map<String, Object>) value : new LinkedHashMap<>();
+        return JsonObject.orNew(value);
     }
 
     private static List<String> stringsOf(Object value) {
@@ -425,13 +421,13 @@ public final class PythonKernelProcess implements KernelClient {
         return out;
     }
 
-    @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> itemsOf(Object value) {
         List<Map<String, Object>> out = new ArrayList<>();
         if (value instanceof List<?> list) {
             for (Object item : list) {
-                if (item instanceof Map) {
-                    out.add((Map<String, Object>) item);
+                final JsonObject entry = JsonObject.of(item);
+                if (entry != null) {
+                    out.add(entry);
                 }
             }
         }

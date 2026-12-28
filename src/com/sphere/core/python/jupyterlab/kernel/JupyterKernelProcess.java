@@ -2,6 +2,7 @@ package com.sphere.core.python.jupyterlab.kernel;
 
 import com.sphere.core.rootbackend.RootBackend;
 import com.sphere.utils.AppLogger;
+import com.sphere.utils.JsonObject;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -688,12 +689,12 @@ public final class JupyterKernelProcess implements KernelClient {
         return text.startsWith("[") ? text : "[]";
     }
 
-    @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> items(List<Object> list) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Object o : list) {
-            if (o instanceof Map) {
-                out.add((Map<String, Object>) o);
+            final JsonObject item = JsonObject.of(o);
+            if (item != null) {
+                out.add(item);
             }
         }
         return out;

@@ -20,10 +20,10 @@ import java.util.zip.Inflater;
  * classes HepMC3::GenEventData, GenParticleData, GenVertexData, FourVector and
  * GenRunInfoData. Sphere's writers store it as it is, behind a key of 64 bytes.
  */
-final class RootStreamerInfo {
+public final class RootStreamerInfo {
 
     /** The length of the key the list was written behind; its tags count from there. */
-    static final int KEYLEN = 64;
+    public static final int KEYLEN = 64;
     /** The ROOT version the files are written as (TFile's fVersion), the one these descriptions come from. */
     static final int FILE_VERSION = com.sphere.Sphere.ROOT_FILE_VERSION;
     /** ROOT's default compression then: zlib, level 1. */
@@ -111,11 +111,10 @@ final class RootStreamerInfo {
     /** The TList as ROOT wrote it, uncompressed. */
     static synchronized byte[] list() {
         if (list == null) {
-            final Inflater inflater = new Inflater();
-            inflater.setInput(Base64.getDecoder().decode(DEFLATED_BASE64));
             final ByteArrayOutputStream out = new ByteArrayOutputStream(SIZE);
             final byte[] buf = new byte[8192];
-            try {
+            try (Inflater inflater = new Inflater()) {
+                inflater.setInput(Base64.getDecoder().decode(DEFLATED_BASE64));
                 while (!inflater.finished()) {
                     final int n = inflater.inflate(buf);
                     if (n == 0 && inflater.needsInput()) break;
@@ -123,8 +122,6 @@ final class RootStreamerInfo {
                 }
             } catch (DataFormatException e) {
                 throw new IllegalStateException("the embedded ROOT class descriptions are damaged", e);
-            } finally {
-                inflater.end();
             }
             list = out.toByteArray();
         }
@@ -145,7 +142,7 @@ final class RootStreamerInfo {
      * The list of only those classes, in that order, as ROOT writes it for a
      * file holding just them (WriterRoot's files: no tree, no rules).
      */
-    static byte[] list(String... classNames) {
+    public static byte[] list(String... classNames) {
         final java.util.List<Object> items = new java.util.ArrayList<>();
         for (String name : classNames) {
             for (Object o : streamers().items()) {

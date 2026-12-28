@@ -1,30 +1,32 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import javax.swing.*;
 import javax.swing.text.*;
 import java.awt.*;
 import java.nio.file.*;
 import java.util.*;
-import com.sphere.theme.ThemeManager;
 import com.sphere.fonts.FontLoader;
 import com.sphere.utils.AppLogger;
+import com.sphere.utils.JsonObject;
 
-public class TerminalView extends JPanel implements TerminalEngine.OutputListener {
+public final class TerminalView extends JPanel implements TerminalEngine.OutputListener {
+    private static final long serialVersionUID = 1L;
 
     private final JTextPane output;
     private final SimpleAttributeSet currentAttrs = new SimpleAttributeSet();
 
-    private final Map<String, Color> ansiColors = new HashMap<>();
-    private boolean themeSupportsTrueColor = false;
+    private final transient Map<String, Color> ansiColors = new HashMap<>();
     private static final char ESCAPE = '\u001B';
     private static final char BELL = '\u0007';
     /** An escape sequence cut between two blocks waits here. */
     private final StringBuilder carry = new StringBuilder();
     /** The theme actually read, or null when none was found. */
-    private Path themeFile;
+    private transient Path themeFile;
     private int maxLines = 5000;
 
     private static class NoWrapTextPane extends JTextPane {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public boolean getScrollableTracksViewportWidth() {
             
@@ -315,20 +317,14 @@ public class TerminalView extends JPanel implements TerminalEngine.OutputListene
                 output.setFont(new Font(fontName, Font.PLAIN, fontSize));
             }
 
-            Object ansiObj = json.get("ansi");
-            if (ansiObj instanceof Map<?, ?>) {
-                @SuppressWarnings("unchecked")
-                Map<String, Object> ansi = (Map<String, Object>) ansiObj;
+            if (json.get("ansi") instanceof JsonObject ansi) {
                 ansiColors.clear();
-                for (String key : ansi.keySet()) {
-                    Object colorVal = ansi.get(key);
-                    if (colorVal instanceof String) {
-                        ansiColors.put(key, Color.decode((String) colorVal));
+                for (Map.Entry<String, Object> color : ansi.entrySet()) {
+                    if (color.getValue() instanceof String code) {
+                        ansiColors.put(color.getKey(), Color.decode(code));
                     }
                 }
             }
-
-            themeSupportsTrueColor = Boolean.TRUE.equals(json.get("truecolor"));
 
         } catch (Exception e) {
             AppLogger.error("Terminal theme " + path + " could not be read: " + e.getMessage());

@@ -1,9 +1,9 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfNull;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfNull;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;

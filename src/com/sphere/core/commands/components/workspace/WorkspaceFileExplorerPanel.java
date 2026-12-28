@@ -1,8 +1,7 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.IconManager;
-import com.sphere.components.SphereCoder;
 import com.sphere.ui.SphereCoderFrame;
 import com.sphere.fonts.FontLoader;
 import com.sphere.theme.ThemeManager;
@@ -26,12 +25,12 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.List;
 import java.util.concurrent.*;
-import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 
-public class WorkspaceFileExplorerPanel extends JPanel {
+public final class WorkspaceFileExplorerPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private Path projectDirectory;
+    private transient Path projectDirectory;
     private File settingsFile;
 
     private JTree projectTree;
@@ -40,15 +39,15 @@ public class WorkspaceFileExplorerPanel extends JPanel {
     private JScrollPane scrollPane;
 
     private SphereCoderFrame editorFrame;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     // Map from relative path to tree node
-    private final Map<String, DefaultMutableTreeNode> pathNodeMap = new HashMap<>();
+    private final transient Map<String, DefaultMutableTreeNode> pathNodeMap = new HashMap<>();
     // Last known set of paths
-    private final Set<String> lastKnownPaths = new HashSet<>();
+    private final transient Set<String> lastKnownPaths = new HashSet<>();
     // JSON cache
     private long lastSettingsReadTime = 0;
-    private List<String> cachedJsonPaths = new ArrayList<>();
+    private transient List<String> cachedJsonPaths = new ArrayList<>();
 
     // Clipboard
     private static File clipboardSourceFile = null;
@@ -60,31 +59,27 @@ public class WorkspaceFileExplorerPanel extends JPanel {
     private volatile long lastUserInteractionTime = 0;
     private static final long USER_INTERACTION_PROTECTION_MS = 350;
     // Polling watcher
-    private Thread pollingWatcherThread;
+    private transient Thread pollingWatcherThread;
     private volatile boolean pollingWatcherRunning = false;
     private long lastDirectorySnapshot = 0;
     // Linux WatchService
-    private WatchService watchService;
-    private Thread watchServiceThread;
+    private transient WatchService watchService;
+    private transient Thread watchServiceThread;
     private volatile boolean watchServiceRunning = false;
     // Scheduled executor
-    private final ScheduledExecutorService scheduledExecutor =
+    private final transient ScheduledExecutorService scheduledExecutor =
             Executors.newSingleThreadScheduledExecutor();
     private volatile boolean pendingRefresh = false;
     private static final long PENDING_REFRESH_DELAY_MS = 400;
     // Sync queue
     private final LinkedBlockingQueue<String> syncQueue = new LinkedBlockingQueue<>();
-    private Thread syncWorkerThread;
+    private transient Thread syncWorkerThread;
     private volatile boolean syncWorkerRunning = false;
     // OS detection
-    private final boolean isWindows;
-    private final boolean isMac;
     private final boolean isLinux;
 
     public WorkspaceFileExplorerPanel() {
         String os = System.getProperty("os.name").toLowerCase();
-        isWindows = os.contains("win");
-        isMac = os.contains("mac");
         isLinux = os.contains("nux");
 
         setLayout(new BorderLayout());
@@ -606,7 +601,6 @@ public class WorkspaceFileExplorerPanel extends JPanel {
             int idx = oldRel.lastIndexOf('/');
             if (idx != -1) oldParent = oldRel.substring(0, idx);
 
-            boolean matched = false;
             for (String newRel : added) {
                 String newParent = "";
                 int j = newRel.lastIndexOf('/');
@@ -617,7 +611,6 @@ public class WorkspaceFileExplorerPanel extends JPanel {
                 File newFile = projectDirectory.resolve(newRel).toFile();
                 if (oldFile.isDirectory() == newFile.isDirectory()) {
                     renameMap.put(oldRel, newRel);
-                    matched = true;
                     break;
                 }
             }
@@ -692,9 +685,6 @@ public class WorkspaceFileExplorerPanel extends JPanel {
     /* ---------------------------------------------------------------------
     * Node operations
     */
-    private DefaultMutableTreeNode findNodeByRelativePath(String relativePath) {
-        return pathNodeMap.get(relativePath);
-    }
 
     private void insertNodeForRelativePath(String relativePath) {
         if (relativePath == null || relativePath.isEmpty()) return;
@@ -836,6 +826,11 @@ public class WorkspaceFileExplorerPanel extends JPanel {
             JOptionPane.showMessageDialog(this, 
                 "The selected item is not a valid file.", 
                 "Invalid Resource", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
+
+        // A text goes to sedit
+        if (com.sphere.core.commands.components.sedit.SeditFrame.showText(targetFile)) {
             return;
         }
 
@@ -1231,8 +1226,9 @@ public class WorkspaceFileExplorerPanel extends JPanel {
     }
 
     private void copyFileChannel(File src, File dest) throws IOException {
-        try (FileChannel in = new FileInputStream(src).getChannel();
-             FileChannel out = new FileOutputStream(dest).getChannel()) {
+        try (FileChannel in = FileChannel.open(src.toPath(), StandardOpenOption.READ);
+             FileChannel out = FileChannel.open(dest.toPath(), StandardOpenOption.CREATE, StandardOpenOption.WRITE,
+                                                StandardOpenOption.TRUNCATE_EXISTING)) {
             long size = in.size();
             long pos = 0;
             while (pos < size) {

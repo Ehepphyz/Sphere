@@ -1,6 +1,6 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
 import java.awt.Shape;
 
 /**

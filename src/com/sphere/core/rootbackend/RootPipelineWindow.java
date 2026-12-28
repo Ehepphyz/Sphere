@@ -1,11 +1,11 @@
 package com.sphere.core.rootbackend;
 
-import com.sphere.components.TextLineNumber;
+import com.sphere.core.commands.components.TextLineNumber;
 import com.sphere.core.bridge.Toolchain;
-import com.sphere.components.editor.CodeTextPane;
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.editor.SyntaxHighlighter;
+import com.sphere.core.commands.components.editor.CodeTextPane;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.SyntaxHighlighter;
 import com.sphere.theme.AnimProgressBar;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
  * answering and the watchdog stays quiet.
  */
 public final class RootPipelineWindow extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     /** One pipeline as the list shows it. */
     private record Entry(RootPipelineManifest manifest, Path source, Path library,
@@ -53,14 +54,14 @@ public final class RootPipelineWindow extends JFrame {
 
     private static RootPipelineWindow open;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     /** Sphere's own controls and fonts, compact: a field, a list and a button at one height. */
-    private final RootForgeStyle style = new RootForgeStyle(palette);
+    private final transient RootForgeStyle style = new RootForgeStyle(palette);
 
     /** What the Inspect tab found, drawn: a walk's curve, a call's values, a sweep's answers. */
     private final RootPipelinePlot inspectPicture = new RootPipelinePlot(palette);
-    private final RootBackend engine;
+    private final transient RootBackend engine;
     private final String activeProject;
 
     private final DefaultListModel<Entry> model = new DefaultListModel<>();
@@ -78,7 +79,7 @@ public final class RootPipelineWindow extends JFrame {
     private final JTable inputTable = new JTable(inputModel);
 
     /** One box per part of ROOT, which decides both the includes and the -l flags. */
-    private final java.util.Map<RootPipelineModules, JCheckBox> moduleBoxes =
+    private final transient java.util.Map<RootPipelineModules, JCheckBox> moduleBoxes =
         new java.util.EnumMap<>(RootPipelineModules.class);
 
     private final DefaultComboBoxModel<RootPipelineRecipes.Recipe> recipeModel =
@@ -92,13 +93,13 @@ public final class RootPipelineWindow extends JFrame {
     private final JButton fromMacroButton = new JButton("Macro…");
     /** What the pipeline's name points to, offered rather than imposed. */
     private final JButton suggestion = new JButton();
-    private RootPipelineRecipes.Recipe suggested;
+    private transient RootPipelineRecipes.Recipe suggested;
 
     /**
      * The recipe the form was last filled from. The box may be showing a search
      * result the user has not picked yet, so the generator never reads the box.
      */
-    private RootPipelineRecipes.Recipe applied;
+    private transient RootPipelineRecipes.Recipe applied;
 
     /**
      * The name the last start put in the form. Like the description, the name
@@ -131,10 +132,10 @@ public final class RootPipelineWindow extends JFrame {
     private final JButton extrasAction = new JButton(" ");
     private final java.awt.CardLayout extrasCards = new java.awt.CardLayout();
     private final JPanel extrasActionCard = new JPanel(extrasCards);
-    private RootPipelineExtras.Suggestion extrasSuggested;
+    private transient RootPipelineExtras.Suggestion extrasSuggested;
 
     private final CodeTextPane sourceArea = new CodeTextPane();
-    private final SyntaxHighlighter highlighter =
+    private final transient SyntaxHighlighter highlighter =
         new SyntaxHighlighter(sourceArea, LanguageSpec.CPP);
     private final JTextArea logArea = new JTextArea();
 
@@ -200,7 +201,7 @@ public final class RootPipelineWindow extends JFrame {
     private int formPreferredHeight = 400;
 
     /** The pipeline the form is showing, or null for one that is not written yet. */
-    private Entry current;
+    private transient Entry current;
     private boolean filling;
 
     // -------------------------------------------------------------------------
@@ -660,6 +661,7 @@ public final class RootPipelineWindow extends JFrame {
         JScrollPane sourceScroll = new JScrollPane(sourceArea);
         sourceScroll.getViewport().setBackground(EditorTheme.background());
         TextLineNumber numbers = new TextLineNumber(sourceArea);
+        numbers.attach();
         sourceScroll.setRowHeaderView(numbers);
 
         logArea.setEditable(false);
@@ -3126,7 +3128,6 @@ public final class RootPipelineWindow extends JFrame {
         nameField.requestFocusInWindow();
     }
 
-    /** Fills the form from the pipeline the list has selected. */
     /** The Open button: the pipeline chosen in the list, or why there is none. */
     private void openChosen() {
         if (pipelines.getSelectedValue() == null) {
@@ -3137,6 +3138,7 @@ public final class RootPipelineWindow extends JFrame {
         openSelected();
     }
 
+    /** Fills the form from the pipeline the list has selected. */
     private void openSelected() {
         Entry entry = pipelines.getSelectedValue();
         if (entry == null) {
@@ -3464,7 +3466,7 @@ public final class RootPipelineWindow extends JFrame {
      */
     private void showFindings(Entry entry, List<String> lines) {
         final java.io.File file = entry.source.toFile();
-        final List<com.sphere.components.editor.EditorDiagnostic> findings = new ArrayList<>();
+        final List<com.sphere.core.commands.components.editor.EditorDiagnostic> findings = new ArrayList<>();
         for (String line : lines) {
             Matcher match = FINDING.matcher(line);
             if (!match.matches()) {
@@ -3473,10 +3475,10 @@ public final class RootPipelineWindow extends JFrame {
             if (!match.group(1).endsWith(file.getName())) {
                 continue;
             }
-            findings.add(new com.sphere.components.editor.EditorDiagnostic(
+            findings.add(new com.sphere.core.commands.components.editor.EditorDiagnostic(
                 Integer.parseInt(match.group(2)),
                 match.group(3) == null ? 0 : Integer.parseInt(match.group(3)),
-                com.sphere.components.editor.EditorDiagnostic.severityOf(match.group(4)),
+                com.sphere.core.commands.components.editor.EditorDiagnostic.severityOf(match.group(4)),
                 "", match.group(5)));
         }
         if (findings.isEmpty()) {
@@ -3611,9 +3613,11 @@ public final class RootPipelineWindow extends JFrame {
      * as they light it.
      */
     private final class RecipeRenderer extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         /** Where SPComboBoxUI's open list keeps the item under the pointer. */
         private static final String HOVER = "popupHoverIndex";
-        private final javax.swing.border.Border padding = new EmptyBorder(6, 12, 6, 12);
+        private final transient javax.swing.border.Border padding = new EmptyBorder(6, 12, 6, 12);
 
         @Override
         public Component getListCellRendererComponent(JList<?> list, Object value, int index,
@@ -3664,6 +3668,8 @@ public final class RootPipelineWindow extends JFrame {
 
     /** Name, kind and layer, then where the pipeline stands, as a colored dot and words. */
     private final class Renderer extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getListCellRendererComponent(JList<?> list, Object value, int index,
                                                       boolean selected, boolean focused) {

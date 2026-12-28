@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.JComponent;
 import java.awt.Dimension;
@@ -22,7 +22,7 @@ public final class SemanticLegend extends JComponent {
     private record Row(String header, String sample, int sem, String meaning) {
     }
 
-    private final List<Row> rows = new ArrayList<>();
+    private final transient List<Row> rows = new ArrayList<>();
 
     public SemanticLegend() {
         header("What a name is (its hue)");

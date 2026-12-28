@@ -1,10 +1,10 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.cos.ByteBuf;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfSerializer;
+import com.sphere.core.commands.components.spdf.cos.ByteBuf;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfSerializer;
 
 /** One operation of a content stream: its operator and operands (and an inline image's data). */
 public final class Op {
@@ -49,7 +49,7 @@ public final class Op {
     }
 
     public float f(int i) {
-        return i < args.length && args[i] instanceof com.sphere.components.spdf.cos.PdfNumber n ? n.floatValue() : 0f;
+        return i < args.length && args[i] instanceof com.sphere.core.commands.components.spdf.cos.PdfNumber n ? n.floatValue() : 0f;
     }
 
     public String nameArg(int i) {

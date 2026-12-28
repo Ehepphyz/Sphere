@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 /**
  * TAttLine, TAttFill and TAttMarker of an object read from a file: the colors

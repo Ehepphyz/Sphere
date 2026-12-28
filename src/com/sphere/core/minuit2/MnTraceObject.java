@@ -26,7 +26,7 @@ public class MnTraceObject {
         final MnPrint print = new MnPrint("MnTraceObject");
         print.debug(new MnPrint.Oneline(state, iter));
         if (userState == null) return;
-        print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+        print.debug((MnPrint.Printable) os -> {
             os.put("\n\t").setw(12).put("  ").put("  ").setw(12).put(" ext value ").put("  ").setw(12).put(" int value ")
                 .put("  ").setw(12).put(" gradient  ");
             int firstPar = 0;

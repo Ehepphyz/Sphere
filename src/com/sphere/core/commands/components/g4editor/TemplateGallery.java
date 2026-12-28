@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.BeamPhysics;
 import com.sphere.core.geant4.Geometry;
@@ -34,7 +34,6 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
-import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -96,14 +95,14 @@ final class TemplateGallery extends JDialog {
         "my", "i", "want", "need", "some", "that", "this", "from", "by", "detector", "design", "make", "build", "template");
 
     private final boolean dark;
-    private final SphereCreo.Palette pal;
-    private final ExecutorService painter = Executors.newSingleThreadExecutor(r -> {
+    private final transient SphereCreo.Palette pal;
+    private final transient ExecutorService painter = Executors.newSingleThreadExecutor(r -> {
         final Thread t = new Thread(r, "template-gallery");
         t.setDaemon(true);
         return t;
     });
-    final Map<String, BufferedImage> thumbs = new HashMap<>();
-    private final List<Card> cards = new ArrayList<>();
+    final transient Map<String, BufferedImage> thumbs = new HashMap<>();
+    private final transient List<Card> cards = new ArrayList<>();
     final JTextField search = new JTextField();
     final JLabel heard = new JLabel(" ");
     private final DefaultListModel<String> fields = new DefaultListModel<>();
@@ -115,7 +114,7 @@ final class TemplateGallery extends JDialog {
     final JComboBox<String> particle = new JComboBox<>(PARTICLES);
     final JTextField energy = new JTextField(8);
     private final JCheckBox setBeam = new JCheckBox("Make it the design's beam", true);
-    private final List<String> keys = new ArrayList<>();
+    private final transient List<String> keys = new ArrayList<>();
     final DefaultTableModel params = new DefaultTableModel(new Object[] {"Parameter", "Value"}, 0) {
         private static final long serialVersionUID = 1L;
 
@@ -135,9 +134,9 @@ final class TemplateGallery extends JDialog {
     private final JButton seek = new JButton("Seek");
     private final AtomicLong generation = new AtomicLong();
     private final Timer redraw = new Timer(300, e -> renderPreview());
-    Templates.Template current;
-    Preview last;
-    private Choice chosen;
+    transient Templates.Template current;
+    transient Preview last;
+    private transient Choice chosen;
     private boolean filling;
 
     /** Shows the gallery and waits: the template chosen, or null. */
@@ -523,7 +522,7 @@ final class TemplateGallery extends JDialog {
     /** A template on the grid: its 3D picture, its name, its field, its beam. */
     private final class Card extends JComponent {
         private static final long serialVersionUID = 1L;
-        final Templates.Template t;
+        final transient Templates.Template t;
         int score;
 
         Card(Templates.Template t) {

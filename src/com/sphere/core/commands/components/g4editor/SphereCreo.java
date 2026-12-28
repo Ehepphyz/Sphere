@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -33,13 +33,13 @@ import java.util.function.BooleanSupplier;
  * runs its light theme. Everything here paints itself: Sphere's theme, which restyles every button of
  * every window when it changes, leaves it as it is.
  */
-final class SphereCreo {
+public final class SphereCreo {
 
     private SphereCreo() {
     }
 
     /** The colors of the interface and of the graphics area. */
-    record Palette(boolean dark, Color window, Color title, Color titleText, Color tabRow, Color tabText, Color tabTextOn,
+    public record Palette(boolean dark, Color window, Color title, Color titleText, Color tabRow, Color tabText, Color tabTextOn,
                    Color tabOn, Color tabHover, Color file, Color fileText, Color ribbonTop, Color ribbonBottom,
                    Color groupLine, Color groupTitle, Color text, Color textDim, Color hover, Color hoverLine, Color press,
                    Color pressLine, Color accent, Color context, Color navBg, Color navHeader, Color line, Color statusBg,
@@ -47,7 +47,7 @@ final class SphereCreo {
                    int preselect, int edge, int datum) {
     }
 
-    static final Palette DARK = new Palette(true,
+    public static final Palette DARK = new Palette(true,
         new Color(30, 33, 39), new Color(23, 25, 30), new Color(206, 211, 219),
         new Color(32, 36, 42), new Color(170, 178, 190), new Color(244, 246, 249), new Color(46, 51, 59), new Color(52, 58, 68),
         new Color(70, 146, 54), Color.WHITE,
@@ -61,7 +61,7 @@ final class SphereCreo {
         0xFF475262, 0xFF181C22, 0xFF3DDC6A, 0xFF29B6F6, 0xFF0C0E11, 0xFFD69D5B);
 
     /** Creo's classic colors, for Sphere's light theme. */
-    static final Palette LIGHT = new Palette(false,
+    public static final Palette LIGHT = new Palette(false,
         new Color(232, 235, 239), new Color(246, 247, 249), new Color(40, 44, 52),
         new Color(236, 238, 241), new Color(60, 66, 76), new Color(18, 22, 28), Color.WHITE, new Color(224, 229, 236),
         new Color(78, 158, 52), Color.WHITE,
@@ -75,13 +75,13 @@ final class SphereCreo {
         0xFFC3CFDF, 0xFFFCFDFE, 0xFF22B14C, 0xFF00A2E8, 0xFF1A1C20, 0xFFB07A40);
 
     /** The palette of the moment: Sphere's theme decides (dark unless Sphere runs light). */
-    static Palette palette() {
+    public static Palette palette() {
         final Color c = UIManager.getColor("Panel.background");
         return c == null || (c.getRed() + c.getGreen() + c.getBlue()) / 3 < 110 ? DARK : LIGHT;
     }
 
     // Creo's interface font is Segoe UI on Windows; the logical font elsewhere
-    static final Font UI = font(Font.PLAIN, 12), UI_BOLD = font(Font.BOLD, 12), SMALL = font(Font.PLAIN, 11),
+    public static final Font UI = font(Font.PLAIN, 12), UI_BOLD = font(Font.BOLD, 12), SMALL = font(Font.PLAIN, 11),
         TITLE = font(Font.BOLD, 13), BIG = font(Font.BOLD, 15);
 
     private static Font font(int style, int size) {
@@ -89,7 +89,7 @@ final class SphereCreo {
         return "Segoe UI".equals(f.getFamily()) ? f : new Font(Font.SANS_SERIF, style, size);
     }
 
-    static Graphics2D smooth(Graphics g0) {
+    public static Graphics2D smooth(Graphics g0) {
         final Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -97,7 +97,7 @@ final class SphereCreo {
         return g;
     }
 
-    static Color alpha(Color c, int a) {
+    public static Color alpha(Color c, int a) {
         return new Color(c.getRed(), c.getGreen(), c.getBlue(), a);
     }
 
@@ -106,23 +106,23 @@ final class SphereCreo {
     // ------------------------------------------------------------------
 
     /** The sizes of a button: a ribbon's large one, a small one with its label, an icon alone. */
-    enum Size { LARGE, SMALL, ICON }
+    public enum Size { LARGE, SMALL, ICON }
 
     /**
      * A button of the ribbon, of the navigator, of the quick access bar: flat until the mouse is over it,
      * lit while what it switches is on (a tool at work, a view option), with a small arrow when it opens a
      * menu.
      */
-    static class Button extends JButton {
+    public static final class Button extends JButton {
         private static final long serialVersionUID = 1L;
         final Size size;
-        private final Icon icon;
+        private final transient Icon icon;
         private final String[] lines;
         private final String label;
-        private BooleanSupplier on = () -> false;
+        private transient BooleanSupplier on = () -> false;
         private boolean menu;
 
-        Button(Size size, Icon icon, String label, String tip, Runnable action) {
+        public Button(Size size, Icon icon, String label, String tip, Runnable action) {
             this.size = size;
             this.icon = icon;
             this.label = label == null ? "" : label;
@@ -135,18 +135,18 @@ final class SphereCreo {
         }
 
         /** Lit while this holds (a tool at work, an option on). */
-        Button on(BooleanSupplier s) {
+        public Button on(BooleanSupplier s) {
             on = s == null ? () -> false : s;
             return this;
         }
 
         /** Shows the small arrow of a button that opens a menu. */
-        Button menu() {
+        public Button menu() {
             menu = true;
             return this;
         }
 
-        String label() {
+        public String label() {
             return label;
         }
 
@@ -261,7 +261,7 @@ final class SphereCreo {
     }
 
     /** The small downward arrow of a menu button. */
-    static void caret(Graphics2D g, int x, int y, Color c) {
+    public static void caret(Graphics2D g, int x, int y, Color c) {
         g.setColor(c);
         g.fillPolygon(new int[] {x - 3, x + 3, x}, new int[] {y - 1, y - 1, y + 3}, 3);
     }
@@ -275,7 +275,7 @@ final class SphereCreo {
      * window is too narrow for the whole ribbon, a group folds into one button named after it, which opens it under
      * itself, as Creo's groups do.
      */
-    static final class Group extends JPanel {
+    public static final class Group extends JPanel {
         private static final long serialVersionUID = 1L;
         private final String title;
         private final JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 0));
@@ -283,9 +283,9 @@ final class SphereCreo {
         private Button fold;
         /** The folded group, opened under its button; null when closed. */
         private javax.swing.JWindow open;
-        private java.awt.event.AWTEventListener closer;
+        private transient java.awt.event.AWTEventListener closer;
 
-        Group(String title) {
+        public Group(String title) {
             super(new BorderLayout());
             this.title = title;
             setOpaque(false);
@@ -447,13 +447,13 @@ final class SphereCreo {
         }
 
         /** Adds a large button, a stack, any component. */
-        Group add(JComponent c) {
+        public Group add(JComponent c) {
             row.add(c);
             return this;
         }
 
         /** Up to three small things stacked in a column. */
-        Group stack(JComponent... cs) {
+        public Group stack(JComponent... cs) {
             final JPanel col = new JPanel(new GridLayout(3, 1, 0, 1));
             col.setOpaque(false);
             for (int i = 0; i < 3; i++) {
@@ -559,7 +559,7 @@ final class SphereCreo {
     }
 
     /** A small labeled field of a group: "Material [G4_Al]". */
-    static JComponent labeled(String label, JComponent c, int width) {
+    public static JComponent labeled(String label, JComponent c, int width) {
         final JPanel p = new JPanel(new BorderLayout(6, 0)) {
             private static final long serialVersionUID = 1L;
 
@@ -598,15 +598,15 @@ final class SphereCreo {
     // ------------------------------------------------------------------
 
     /** The navigator, left: a row of icon tabs (model tree, materials, variables), the page's name, the page. */
-    static final class Navigator extends JPanel {
+    public static final class Navigator extends JPanel {
         private static final long serialVersionUID = 1L;
         private final CardLayout cards = new CardLayout();
         private final JPanel pages = new JPanel(cards);
-        private final List<String> titles = new ArrayList<>();
+        private final transient List<String> titles = new ArrayList<>();
         private int shown;
         private final JComponent header;
 
-        Navigator() {
+        public Navigator() {
             super(new BorderLayout());
             final JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 3)) {
                 private static final long serialVersionUID = 1L;
@@ -654,7 +654,7 @@ final class SphereCreo {
         private final JPanel tabs;
 
         /** Adds a page, its tab an icon. */
-        Navigator page(String title, Icon icon, Component content) {
+        public Navigator page(String title, Icon icon, Component content) {
             final int index = titles.size();
             titles.add(title);
             pages.add(content, title);
@@ -664,7 +664,7 @@ final class SphereCreo {
             return this;
         }
 
-        void show(int index) {
+        public void show(int index) {
             shown = index;
             cards.show(pages, titles.get(index));
             header.repaint();
@@ -672,7 +672,7 @@ final class SphereCreo {
         }
 
         /** Shows the page of that name, if there is one. */
-        void show(String title) {
+        public void show(String title) {
             final int i = titles.indexOf(title);
             if (i >= 0) {
                 show(i);
@@ -685,10 +685,10 @@ final class SphereCreo {
     // ------------------------------------------------------------------
 
     /** The message area at the bottom, Creo's: a sign, what the editor says, and what is under the mouse. */
-    static final class StatusBar extends JPanel {
+    public static final class StatusBar extends JPanel {
         private static final long serialVersionUID = 1L;
 
-        StatusBar(JLabel message, JLabel hover) {
+        public StatusBar(JLabel message, JLabel hover) {
             super(new BorderLayout(10, 0));
             setBorder(BorderFactory.createEmptyBorder(3, 28, 3, 10));
             message.setFont(UI);
@@ -720,7 +720,7 @@ final class SphereCreo {
     }
 
     /** Fills a panel with the ribbon's gradient. */
-    static void ribbonBackground(Graphics g0, JComponent c) {
+    public static void ribbonBackground(Graphics g0, JComponent c) {
         final Palette p = palette();
         final Graphics2D g = (Graphics2D) g0.create();
         g.setPaint(new GradientPaint(0, 0, p.ribbonTop(), 0, c.getHeight(), p.ribbonBottom()));
@@ -731,12 +731,12 @@ final class SphereCreo {
     }
 
     /** A thin line in the palette's line color, as a component (between panes). */
-    static void outline(Graphics g, JComponent c) {
+    public static void outline(Graphics g, JComponent c) {
         g.setColor(palette().line());
         g.drawRect(0, 0, c.getWidth() - 1, c.getHeight() - 1);
     }
 
-    static BasicStroke stroke(float w) {
+    public static BasicStroke stroke(float w) {
         return new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     }
 
@@ -749,9 +749,9 @@ final class SphereCreo {
      * then the groups of the tab chosen. A tool at work gets a tab of its own (Creo's dashboard), taken
      * back when the tool ends. A double click on a tab folds the ribbon away, another unfolds it.
      */
-    static final class Ribbon extends JPanel {
+    public static final class Ribbon extends JPanel {
         private static final long serialVersionUID = 1L;
-        private final java.util.function.Supplier<String> title;
+        private final transient java.util.function.Supplier<String> title;
         private final JPanel quick = new JPanel(new FlowLayout(FlowLayout.LEFT, 1, 1));
         private final JPanel trailing = new JPanel(new FlowLayout(FlowLayout.RIGHT, 1, 1));
         private final CardLayout cards = new CardLayout();
@@ -763,16 +763,16 @@ final class SphereCreo {
                 ribbonBackground(g, this);
             }
         };
-        private final List<String> tabs = new ArrayList<>();
-        private final List<java.awt.Rectangle> tabBoxes = new ArrayList<>();
+        private final transient List<String> tabs = new ArrayList<>();
+        private final transient List<java.awt.Rectangle> tabBoxes = new ArrayList<>();
         private java.awt.Rectangle fileBox = new java.awt.Rectangle();
         private String selected, beforeContext, context;
         private int hoverTab = -2;
         private boolean collapsed;
-        private java.util.function.BiConsumer<JComponent, java.awt.Rectangle> file = (c, r) -> { };
+        private transient java.util.function.BiConsumer<JComponent, java.awt.Rectangle> file = (c, r) -> { };
         private final javax.swing.Timer refresh;
 
-        Ribbon(java.util.function.Supplier<String> title) {
+        public Ribbon(java.util.function.Supplier<String> title) {
             super(new BorderLayout());
             this.title = title;
             final JPanel top = new JPanel(new BorderLayout()) {
@@ -807,14 +807,49 @@ final class SphereCreo {
             head.add(row, BorderLayout.SOUTH);
             add(head, BorderLayout.NORTH);
             add(content, BorderLayout.CENTER);
-            // what the ribbon shows lit (tools, options) also changes from the keyboard: kept current
+            // what the ribbon shows lit (tools, options) and its title also change from the keyboard: kept current.
+            // Only what changed is painted again: the whole ribbon four times a second kept the screen busy (every
+            // icon drawn again, a formula laid out for each) and fed the flicker of what is painted beside it.
             refresh = new javax.swing.Timer(250, e -> {
-                if (isShowing()) {
-                    content.repaint();
-                    row.repaint();
+                if (!isShowing()) {
+                    return;
+                }
+                final String t = Ribbon.this.title.get();
+                if (!t.equals(shownTitle)) {
+                    shownTitle = t;
                     top.repaint();
                 }
+                final java.util.BitSet now = lit();
+                if (!now.equals(shownLit)) {
+                    shownLit = now;
+                    content.repaint();
+                    quick.repaint();
+                    row.repaint();
+                }
             });
+        }
+
+        private String shownTitle;
+        private java.util.BitSet shownLit;
+
+        /** Which buttons are lit, in the order they stand. */
+        private java.util.BitSet lit() {
+            final java.util.BitSet b = new java.util.BitSet();
+            final int[] k = {0};
+            lit(content, b, k);
+            lit(quick, b, k);
+            return b;
+        }
+
+        private static void lit(Component c, java.util.BitSet b, int[] k) {
+            if (c instanceof Button x) {
+                b.set(k[0]++, x.on.getAsBoolean());
+            }
+            if (c instanceof java.awt.Container p) {
+                for (Component d : p.getComponents()) {
+                    lit(d, b, k);
+                }
+            }
         }
 
         @Override
@@ -830,22 +865,22 @@ final class SphereCreo {
         }
 
         /** What the File tab does: open the file menu below its box (in the row of tabs given). */
-        void onFile(java.util.function.BiConsumer<JComponent, java.awt.Rectangle> f) {
+        public void onFile(java.util.function.BiConsumer<JComponent, java.awt.Rectangle> f) {
             file = f;
         }
 
         /** A button of the quick access bar, top left. */
-        void quick(JComponent c) {
+        public void quick(JComponent c) {
             quick.add(c);
         }
 
         /** A button top right (help). */
-        void trailing(JComponent c) {
+        public void trailing(JComponent c) {
             trailing.add(c);
         }
 
         /** A new tab; its groups go into the panel returned. */
-        JPanel tab(String name) {
+        public JPanel tab(String name) {
             final JPanel page = new JPanel(new FoldLayout());
             page.setOpaque(false);
             tabs.add(name);
@@ -856,7 +891,7 @@ final class SphereCreo {
             return page;
         }
 
-        void select(String name) {
+        public void select(String name) {
             selected = name;
             cards.show(content, name);
             if (collapsed) {
@@ -866,16 +901,16 @@ final class SphereCreo {
         }
 
         /** The tabs' names, in order (the context tab not counted). */
-        List<String> tabNames() {
+        public List<String> tabNames() {
             return List.copyOf(tabs);
         }
 
-        String selected() {
+        public String selected() {
             return selected;
         }
 
         /** Shows a tool's own tab, its dashboard, and goes to it. */
-        void showContext(String name, JComponent page) {
+        public void showContext(String name, JComponent page) {
             if (context != null) {
                 content.remove(content.getComponent(content.getComponentCount() - 1));
             } else {
@@ -890,7 +925,7 @@ final class SphereCreo {
         }
 
         /** Takes the tool's tab away, back to the tab shown before it. */
-        void hideContext() {
+        public void hideContext() {
             if (context == null) {
                 return;
             }
@@ -1053,7 +1088,7 @@ final class SphereCreo {
     static final class Dashboard extends JPanel {
         private static final long serialVersionUID = 1L;
         private final Viewport vp;
-        private final java.util.function.Function<Tools.Tool, Icon> icons;
+        private final transient java.util.function.Function<Tools.Tool, Icon> icons;
         private final javax.swing.Timer refresh;
 
         Dashboard(Viewport vp, java.util.function.Function<Tools.Tool, Icon> icons) {

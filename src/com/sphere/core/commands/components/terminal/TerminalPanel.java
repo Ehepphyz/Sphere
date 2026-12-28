@@ -1,4 +1,4 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import com.sphere.fonts.FontLoader;
 import com.sphere.utils.AppLogger;
@@ -35,17 +35,18 @@ import java.util.Locale;
  * taking the shell with it, and Tab completes a path against the directory the
  * shell is actually in.
  */
-public class TerminalPanel extends JPanel {
+public final class TerminalPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private static final int HISTORY_LIMIT = 500;
 
-    private final TerminalEngine engine;
+    private final transient TerminalEngine engine;
     private final TerminalView view;
     private final JTextField input;
     /** Shown only when something is going on: reverse search, or a dead shell. */
     private final JLabel notice;
-    private final List<String> history = new ArrayList<>();
-    private final Path historyFile;
+    private final transient List<String> history = new ArrayList<>();
+    private final transient Path historyFile;
 
     private int historyIndex;
     private String draft = "";
@@ -291,7 +292,7 @@ public class TerminalPanel extends JPanel {
     }
 
     private void paste() {
-        com.sphere.components.ClipboardBridge.read(text -> {
+        com.sphere.core.commands.components.ClipboardBridge.read(text -> {
             if (!text.contains("\n")) {
                 input.replaceSelection(text);
                 return;

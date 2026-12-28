@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.JPanel;
 import java.awt.Graphics;
@@ -15,6 +15,7 @@ import java.awt.LayoutManager;
  * viewer the same shade as the rest of Sphere.
  */
 class ViewSurface extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final boolean raised;
 

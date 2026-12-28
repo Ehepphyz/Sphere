@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.vault.VaultConsole;
+import com.sphere.core.commands.components.vault.VaultConsole;
 
 /**
  * :vault, the Code Vault from the console: snippets/ and user_scripts/ searched,

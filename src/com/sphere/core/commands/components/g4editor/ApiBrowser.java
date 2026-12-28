@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Geant4Api;
 
@@ -55,8 +55,8 @@ final class ApiBrowser extends JPanel {
     private final JList<Object> list = new JList<>(results);
     private final JEditorPane page = new JEditorPane();
     private final JLabel info = new JLabel(" ");
-    private final Consumer<String> insert;
-    private Geant4Api api;
+    private final transient Consumer<String> insert;
+    private transient Geant4Api api;
 
     /** @param insert writes text at the caret of the code being edited */
     ApiBrowser(Consumer<String> insert) {

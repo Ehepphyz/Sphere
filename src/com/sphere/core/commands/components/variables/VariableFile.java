@@ -1,6 +1,6 @@
-package com.sphere.components.variables;
+package com.sphere.core.commands.components.variables;
 
-import com.sphere.components.variables.VariableStore.Variable;
+import com.sphere.core.commands.components.variables.VariableStore.Variable;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

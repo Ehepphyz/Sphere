@@ -1,8 +1,7 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
@@ -26,9 +25,10 @@ import java.awt.image.BufferedImage;
  * a large image; the full-size pass runs once, when the change is applied.
  */
 public final class AdjustmentsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final ImageCanvas canvas;
-    private final ImageAdjustments settings = new ImageAdjustments();
+    private final transient ImageAdjustments settings = new ImageAdjustments();
     private final Histogram histogram = new Histogram();
 
     private final JSlider brightness = slider(-100, 100, 0);
@@ -40,8 +40,8 @@ public final class AdjustmentsPanel extends JPanel {
     private final JCheckBox grayscale = check("Grayscale");
     private final JCheckBox invert = check("Invert");
 
-    private BufferedImage original;
-    private BufferedImage preview;
+    private transient BufferedImage original;
+    private transient BufferedImage preview;
     private boolean updating;
 
     public AdjustmentsPanel(ImageCanvas canvas) {
@@ -254,6 +254,8 @@ public final class AdjustmentsPanel extends JPanel {
 
     /** Red, green, blue and luma counts, plus the tone curve on top. */
     private static final class Histogram extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private int[][] bins = new int[4][256];
         private int[] curve;
 

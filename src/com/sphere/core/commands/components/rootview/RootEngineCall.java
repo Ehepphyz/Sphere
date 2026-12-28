@@ -1,11 +1,11 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootPadPainter.AxisRef;
-import com.sphere.components.rootview.RootPadPainter.PaletteRef;
-import com.sphere.components.rootview.RootPadPainter.StatsRef;
-import com.sphere.components.rootview.RootPadPainter.TitleRef;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootPadPainter.AxisRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.PaletteRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.StatsRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.TitleRef;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
 import com.sphere.core.rootbackend.RootBackend;
 
 import javax.swing.BorderFactory;
@@ -28,7 +28,6 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.StringSelection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -86,8 +85,7 @@ final class RootEngineCall {
         new SwingWorker<String, Void>() {
             @Override
             protected String doInBackground() throws Exception {
-                final Path header = com.sphere.core.bridge.Bridge.libraries().resolve("sphere_view.hpp");
-                engine.executeClingAwait("#include \"" + header.toString().replace('\\', '/') + "\"", 30_000L);
+                com.sphere.core.bridge.RootExporter.VIEW.give(engine);
                 return engine.executeClingAwait(code.toString(), TIMEOUT_MS);
             }
 
@@ -136,7 +134,7 @@ final class RootEngineCall {
         code.append(macro.code());
         String call = null;
         if (target == null) {
-            code.append("/* ").append(t.title()).append(" is not rebuilt by Sphere: call ").append(m.name)
+            code.append("/* ").append(RootMacro.plain(t.title())).append(" is not rebuilt by Sphere: call ").append(m.name)
                 .append(" on it in your own session */\n");
         } else {
             final StringBuilder argList = new StringBuilder();
@@ -158,11 +156,14 @@ final class RootEngineCall {
             code.append("TObject *sphere_result = sphere_invoke([&]() { return ").append(call).append("; });\n");
             code.append("for (auto *sphere_pad : *c_sphere->GetListOfPrimitives()) if (auto *p = dynamic_cast<TPad *>(sphere_pad)) p->Modified();\n");
             code.append("c_sphere->Modified();\nc_sphere->Update();\n");
-            code.append("std::cout << \"\\n").append(CANVAS).append("\" << SphereView::Canvas(c_sphere) << \"").append(END)
+            // The scene first, then the marks around it: what a function of the canvas prints must not come between them.
+            code.append("const std::string sphere_scene = SphereView::Canvas(c_sphere);\n");
+            code.append("std::cout << \"\\n").append(CANVAS).append("\" << sphere_scene << \"").append(END)
                 .append("\" << std::endl;\n");
-            code.append("if (sphere_result != nullptr && (void *)sphere_result != (void *)(").append(target).append(")) std::cout << \"")
-                .append(RESULT).append("\" << SphereView::Single(sphere_result, sphere_result->GetOption()) << \"").append(END)
-                .append("\" << std::endl;\n");
+            code.append("if (sphere_result != nullptr && (void *)sphere_result != (void *)(").append(target).append(")) {\n")
+                .append("const std::string sphere_other = SphereView::Single(sphere_result, sphere_result->GetOption());\n")
+                .append("std::cout << \"").append(RESULT).append("\" << sphere_other << \"").append(END)
+                .append("\" << std::endl;\n}\n");
         }
         code.append("gROOT->SetBatch(sphere_batch);\ndelete c_sphere;\n}\n");
         return new Built(code.toString(), call, target);
@@ -182,6 +183,7 @@ final class RootEngineCall {
         }
         scene.name = t.scene.name;
         scene.title = t.scene.title;
+        scene.recognize(t.scene);
         t.canvas.checkpoint();
         t.canvas.replaceScene(scene);
         final String result = between(answer, RESULT);

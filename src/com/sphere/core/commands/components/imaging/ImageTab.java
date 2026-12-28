@@ -1,6 +1,6 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
-import com.sphere.components.CoderPanel;
+import com.sphere.core.commands.components.CoderPanel;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -13,6 +13,7 @@ import javax.swing.JPanel;
  * document a picture comes from (a PDF), or on a picture file of its own.
  */
 public final class ImageTab extends JPanel implements CoderPanel {
+    private static final long serialVersionUID = 1L;
 
     private final ImageEditorPanel editor = new ImageEditorPanel();
 

@@ -1,7 +1,7 @@
 package com.sphere.core.python.jupyterlab;
 
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.SemanticStyle;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.SemanticStyle;
 import com.sphere.fonts.FontLoader;
 
 import javax.swing.JComponent;
@@ -60,7 +60,6 @@ final class DataflowMap extends JComponent implements Scrollable {
         void runDownstream(int codeIndex);
     }
 
-    private final transient Actions actions;
     private transient NotebookDataflow.Graph graph = NotebookDataflow.Graph.EMPTY;
     private transient List<String> labels = List.of();
     private int hover = -1;
@@ -71,7 +70,6 @@ final class DataflowMap extends JComponent implements Scrollable {
     private float phase;
 
     DataflowMap(Actions actions) {
-        this.actions = actions;
         setOpaque(true);
         ToolTipManager.sharedInstance().registerComponent(this);
         animation = new Timer(40, e -> {

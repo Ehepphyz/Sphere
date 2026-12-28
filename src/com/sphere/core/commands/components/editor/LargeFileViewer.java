@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import com.sphere.fonts.FontLoader;
 import com.sphere.utils.AppLogger;
@@ -87,9 +87,9 @@ public final class LargeFileViewer extends JFrame {
     });
 
     private final File file;
-    private final FileChannel channel;
+    private final transient FileChannel channel;
     private final long size;
-    private final Charset charset;
+    private final transient Charset charset;
     private final long start;   // past a UTF-8 byte order mark
     private volatile boolean closed;
 
@@ -114,8 +114,8 @@ public final class LargeFileViewer extends JFrame {
     private long scale = 1;
     // The lines last read, for repaints that show the same ones
     private long cacheFirst = -1;
-    private List<String> cache = List.of();
-    private final LineReader screenReader = new LineReader();
+    private transient List<String> cache = List.of();
+    private final transient LineReader screenReader = new LineReader();
 
     // Find
     private final JPanel findBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
@@ -313,7 +313,7 @@ public final class LargeFileViewer extends JFrame {
                 while (i < len && a[i] != '\n') {
                     i++;
                 }
-                final int take = (int) Math.min(i - at, MAX_LINE_BYTES - kept);
+                final int take = Math.min(i - at, MAX_LINE_BYTES - kept);
                 if (take > 0) {
                     if (kept + take > line.length) {
                         line = Arrays.copyOf(line, Math.max(kept + take, line.length * 2));

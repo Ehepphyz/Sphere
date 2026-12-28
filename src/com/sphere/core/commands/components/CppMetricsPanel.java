@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import com.sphere.core.telemetry.RunLog;
 import com.sphere.core.telemetry.RunRecord;
@@ -27,13 +27,14 @@ import java.util.Locale;
  * Every figure here is measured. The panel used to show four numbers written
  * into the source, which looked like a dashboard and reported nothing.
  */
-public class CppMetricsPanel extends JPanel implements RunLog.Listener {
+public final class CppMetricsPanel extends JPanel implements RunLog.Listener {
+    private static final long serialVersionUID = 1L;
 
     /** Every language that can appear, so the choice says what is covered. */
     private static final List<String> LANGUAGES =
         List.of("all", "cpp", "python", "fortran", "julia", "shell");
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
     private final Model model = new Model();
     private final JTable table = new JTable(model);
     private final JComboBox<String> languageChoice = new JComboBox<>();
@@ -217,12 +218,13 @@ public class CppMetricsPanel extends JPanel implements RunLog.Listener {
 
     /** One line per compilation or run, with what makes it comparable. */
     private final class Model extends AbstractTableModel {
+        private static final long serialVersionUID = 1L;
 
         private static final String[] COLUMNS =
             {"Time", "Language", "What", "Source", "Tool", "Took", "vs usual",
              "Peak memory", "Produced", "Warn", "Err"};
 
-        private List<RunRecord> rows = new ArrayList<>();
+        private transient List<RunRecord> rows = new ArrayList<>();
 
         void replace(List<RunRecord> shown) {
             rows = shown;
@@ -269,8 +271,9 @@ public class CppMetricsPanel extends JPanel implements RunLog.Listener {
 
     /** A failure reads red, a slow build reads amber, the rest stays quiet. */
     private static final class Cell extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
 
-        private final ThemePalette palette;
+        private final transient ThemePalette palette;
 
         Cell(ThemePalette palette) {
             this.palette = palette;

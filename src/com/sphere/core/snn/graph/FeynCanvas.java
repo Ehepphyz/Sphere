@@ -94,10 +94,10 @@ final class FeynCanvas extends JComponent {
         void toolChanged();
     }
 
-    private final Listener listener;
-    private FeynDiagram diagram = new FeynDiagram();
-    private FeynGeometry geo = FeynGeometry.of(diagram);
-    FeynGeometry.Options options = new FeynGeometry.Options(true, false, false, 1.0, null);
+    private final transient Listener listener;
+    private transient FeynDiagram diagram = new FeynDiagram();
+    private transient FeynGeometry geo = FeynGeometry.of(diagram);
+    transient FeynGeometry.Options options = new FeynGeometry.Options(true, false, false, 1.0, null);
 
     Tool tool = Tool.SELECT;
     Style lineStyle = Style.FERMION;
@@ -110,9 +110,9 @@ final class FeynCanvas extends JComponent {
     boolean paper = true;
     boolean badges = true;
 
-    final Set<String> selected = new LinkedHashSet<>();
+    final transient Set<String> selected = new LinkedHashSet<>();
     private String hover;
-    private final Map<String, FeynCheck.Item> problems = new LinkedHashMap<>();
+    private final transient Map<String, FeynCheck.Item> problems = new LinkedHashMap<>();
 
     // the view: one unit of the diagram is 'scale' pixels; its (0, 0) at (ox, oy)
     private double scale = 120;
@@ -127,7 +127,7 @@ final class FeynCanvas extends JComponent {
     private Point press;
     private Point mouse;
     private boolean changed;
-    private final Map<String, double[]> startXY = new LinkedHashMap<>();
+    private final transient Map<String, double[]> startXY = new LinkedHashMap<>();
     private String bendLine;
     private String lead;              // the vertex a move is led by (it lands on the grid), or null
     private String lineFrom;          // the vertex a line being drawn leaves (null: a point in the empty or on a line)
@@ -1357,7 +1357,7 @@ final class FeynCanvas extends JComponent {
 
     // ---- what a program changed, lit a moment
     private static final int FLASH_MS = 1700;
-    private final Set<String> flashed = new LinkedHashSet<>();
+    private final transient Set<String> flashed = new LinkedHashSet<>();
     private long flashStart;
     private final javax.swing.Timer flashTimer = new javax.swing.Timer(40, e -> {
         if (System.currentTimeMillis() - flashStart > FLASH_MS) {

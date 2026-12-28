@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -26,7 +26,8 @@ import com.sphere.utils.AppLogger;
 import com.sphere.utils.IconManager;
 import com.sphere.ui.SphereCoderFrame;
 
-public class SnippetsPanel extends JPanel {
+public final class SnippetsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private JList<String> snippetList;
     private DefaultListModel<String> listModel;
@@ -35,16 +36,16 @@ public class SnippetsPanel extends JPanel {
     private JTextField targetField;
     private SphereCoderFrame editorFrame;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
-    private final Path rootPath = Paths.get("snippets").toAbsolutePath().normalize();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient Path rootPath = Paths.get("snippets").toAbsolutePath().normalize();
 
-    private WatchService watchService;
-    private Thread watchThread;
+    private transient WatchService watchService;
+    private transient Thread watchThread;
     private long lastRefreshTime = 0L;
     private final long REFRESH_DEBOUNCE_MS = 150L;
 
-    private SnippetNode rootNode;
-    private SnippetNode currentNode;
+    private transient SnippetNode rootNode;
+    private transient SnippetNode currentNode;
 
     /**
      * Represents a virtual file system node for snippets hierarchy.
@@ -73,6 +74,8 @@ public class SnippetsPanel extends JPanel {
      * Custom renderer to display appropriate icons and styles for files and folders.
      */
     private static class SnippetCellRenderer extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         static int hoverIndex = -1;
 
         @Override
@@ -739,12 +742,12 @@ public class SnippetsPanel extends JPanel {
             
             // Instantiate your custom modern file chooser component
             Window parentWindow = SwingUtilities.getWindowAncestor(this);
-            com.sphere.components.fileexplorerincludes.FlatFileChooser chooser = 
-                new com.sphere.components.fileexplorerincludes.FlatFileChooser(parentWindow, new File("."));
+            com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser chooser = 
+                new com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser(parentWindow, new File("."));
             
             // Display the blocking modal context window
             int result = chooser.showDialog();
-            if (result == com.sphere.components.fileexplorerincludes.FlatFileChooser.APPROVE_OPTION) {
+            if (result == com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser.APPROVE_OPTION) {
                 // Safely handle single or multiple selected file/folder entities
                 java.util.List<File> selectedFiles = chooser.getSelectedFiles();
                 

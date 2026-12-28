@@ -7,7 +7,6 @@ import java.util.concurrent.*;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 import com.sphere.utils.SecurityManager;
-import com.sphere.core.python.PythonCommand;
 import com.sphere.core.python.commands.*;
 import com.sphere.core.Backend;
 
@@ -212,8 +211,8 @@ public class PythonBackend implements Backend {
                 // is a convenience: anything that goes wrong here leaves the
                 // script to run the plain way rather than not running at all.
                 try {
-                    if (com.sphere.components.variables.PythonProbe.isWrapping()) {
-                        command.addAll(com.sphere.components.variables.PythonProbe.launcher());
+                    if (com.sphere.core.commands.components.variables.PythonProbe.isWrapping()) {
+                        command.addAll(com.sphere.core.commands.components.variables.PythonProbe.launcher());
                     }
                 } catch (Throwable unusable) {
                     command.clear();
@@ -366,57 +365,19 @@ public class PythonBackend implements Backend {
         private static final ExecutorService EXECUTOR = com.sphere.utils.ThreadUtils.createAdaptiveExecutor();
 
         public static final class PythonResult {
-            private final String stdout;
             private final String stderr;
             private final int exitCode;
             private final boolean timedOut;
 
-            PythonResult(String stdout, String stderr, int exitCode, boolean timedOut) {
-                this.stdout = stdout;
+            PythonResult(String stderr, int exitCode, boolean timedOut) {
                 this.stderr = stderr;
                 this.exitCode = exitCode;
                 this.timedOut = timedOut;
             }
 
-            public String stdout() { return stdout; }
             public String stderr() { return stderr; }
             public int exitCode() { return exitCode; }
             public boolean timedOut() { return timedOut; }
-
-            public String toSwingHtmlText() {
-                StringBuilder html = new StringBuilder("<html><body>");
-                if (!stdout.isEmpty()) {
-                    html.append("<h3>Output:</h3><pre style='color:green;'>")
-                        .append(escapeHtml(stdout).replace("\n", "<br>")).append("</pre>");
-                }
-                if (!stderr.isEmpty()) {
-                    html.append("<h3>Errors:</h3><pre style='color:red;'>")
-                        .append(escapeHtml(stderr).replace("\n", "<br>")).append("</pre>");
-                }
-                if (timedOut) {
-                    html.append("<p style='color:orange;'><b>Execution status: Process Timed Out</b></p>");
-                } else {
-                    html.append("<p><b>Exit Code:</b> ").append(exitCode).append("</p>");
-                }
-                html.append("</body></html>");
-                return html.toString();
-            }
-
-            private static String escapeHtml(String s) {
-                StringBuilder out = new StringBuilder();
-                for (int i = 0; i < s.length(); i++) {
-                    char c = s.charAt(i);
-                    switch (c) {
-                        case '<': out.append("&lt;"); break;
-                        case '>': out.append("&gt;"); break;
-                        case '&': out.append("&amp;"); break;
-                        case '"': out.append("&quot;"); break;
-                        case '\'': out.append("&#39;"); break;
-                        default: out.append(c);
-                    }
-                }
-                return out.toString();
-            }
         }
 
         /** The command as a person would write it, without the wrapper's body. */
@@ -433,7 +394,7 @@ public class PythonBackend implements Backend {
         public PythonResult run(List<String> command, boolean logCommand, PythonOutputListener listener) {
             if (command == null || command.isEmpty()) {
                 AppLogger.error("No command to execute.");
-                return new PythonResult("", "", -1, false);
+                return new PythonResult("", -1, false);
             }
 
             if (logCommand) {
@@ -450,10 +411,10 @@ public class PythonBackend implements Backend {
                 com.sphere.core.bridge.Bridge.environment(pb.environment());
                 try {
                     final String variables =
-                        com.sphere.components.variables.PythonProbe.folder();
+                        com.sphere.core.commands.components.variables.PythonProbe.folder();
                     if (variables != null) {
                         pb.environment().put(
-                            com.sphere.components.variables.PythonProbe.FOLDER_VARIABLE,
+                            com.sphere.core.commands.components.variables.PythonProbe.FOLDER_VARIABLE,
                             variables);
                     }
                 } catch (Throwable unreachable) {
@@ -469,7 +430,7 @@ public class PythonBackend implements Backend {
                 }
                 AppLogger.error("Failed to execute Python command: " + e.getMessage());
                 if (listener != null) listener.onStderrLine(e.getMessage());
-                return new PythonResult("", e.getMessage(), -1, false);
+                return new PythonResult(e.getMessage(), -1, false);
             }
 
             // Named in the table :kill reads, as a shell command is: nothing but
@@ -477,7 +438,6 @@ public class PythonBackend implements Backend {
             final com.sphere.core.commandrouterincludes.CommandContext table = processTable();
             final String token = table == null ? null : table.registerProcess("python", process);
 
-            StringBuilder stdoutBuilder = new StringBuilder();
             StringBuilder stderrBuilder = new StringBuilder();
 
             // Read the process standard output stream asynchronously using virtual threads
@@ -487,7 +447,6 @@ public class PythonBackend implements Backend {
                     String line;
                     while ((line = reader.readLine()) != null) {
                         String cleanLine = line.replace("\r", "");
-                        stdoutBuilder.append(cleanLine).append(System.lineSeparator());
                         
                         // Harmonization: Route stream exclusively to UI listener if available to avoid duplication
                         if (listener != null) {
@@ -567,12 +526,12 @@ public class PythonBackend implements Backend {
             // The run is over, so whatever it wrote is final: showing it now
             // rather than on the next sweep keeps the tab in step with the console.
             try {
-                com.sphere.components.variables.VariablesPanel.instance().reread();
+                com.sphere.core.commands.components.variables.VariablesPanel.instance().reread();
             } catch (Throwable unreadable) {
                 AppLogger.error("Could not read the variables of this run: " + unreadable);
             }
 
-            return new PythonResult(stdoutBuilder.toString(), stderrBuilder.toString(), exitCode, timedOut);
+            return new PythonResult(stderrBuilder.toString(), exitCode, timedOut);
         }
     }
 
@@ -587,11 +546,11 @@ public class PythonBackend implements Backend {
                 listener.onStderrLine(message);
                 listener.onProcessComplete(-1, false);
             }
-            return new PythonProcessRunner.PythonResult("", message, -1, false);
+            return new PythonProcessRunner.PythonResult(message, -1, false);
         }
         ParsedCommand parsed = commandParser.parse(args, getEffectivePythonExecutable(), systemCommands);
         if (parsed == null) {
-            return new PythonProcessRunner.PythonResult("", "Command parsing failed.", -1, false);
+            return new PythonProcessRunner.PythonResult("Command parsing failed.", -1, false);
         }
 
         if (parsed.isSystemCommand()) {
@@ -613,7 +572,7 @@ public class PythonBackend implements Backend {
                 listener.onProcessComplete(0, false);
             }
             
-            return new PythonProcessRunner.PythonResult("System command executed.", "", 0, false);
+            return new PythonProcessRunner.PythonResult("", 0, false);
         } else {
             return processRunner.run(parsed.getCommand(), logCommand, listener);
         }
@@ -632,7 +591,6 @@ public class PythonBackend implements Backend {
     private static final class PythonVenvManager {
         private final String systemPythonExecutable;
         private final SettingsManager settingsManager;
-        private String activeVenvPath;
         private String activeVenvPythonExecutable;
 
         PythonVenvManager(String systemPythonExecutable, SettingsManager settingsManager) {
@@ -642,7 +600,6 @@ public class PythonBackend implements Backend {
 
         void reload() {
             String venvPath = settingsManager.resolvePath("PYTHON_VENV", null);
-            activeVenvPath = venvPath;
             if (venvPath != null) {
                 String os = System.getProperty("os.name").toLowerCase();
                 File venvPython = new File(venvPath, os.contains("win") ? "Scripts/python.exe" : "bin/python");
@@ -659,7 +616,5 @@ public class PythonBackend implements Backend {
             return systemPythonExecutable;
         }
 
-        String getActiveVenvPath() { return activeVenvPath; }
-        boolean isVenvActive() { return activeVenvPythonExecutable != null; }
     }
 }

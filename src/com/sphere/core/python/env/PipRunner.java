@@ -1,6 +1,6 @@
 package com.sphere.core.python.env;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
 
 import java.io.BufferedReader;
 import java.io.File;

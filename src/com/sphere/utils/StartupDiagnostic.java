@@ -340,8 +340,7 @@ public final class StartupDiagnostic {
             // Opened at the first line, so an engine up to date leaves the last build's log as it was
             final java.io.PrintWriter[] w = new java.io.PrintWriter[1];
             try {
-                final com.sphere.core.geantbackend.Geant4BridgeCompiler.Result r =
-                    com.sphere.core.geantbackend.Geant4BridgeCompiler.getOrBuild(settings, line -> {
+                com.sphere.core.geantbackend.Geant4BridgeCompiler.getOrBuild(settings, line -> {
                         if (w[0] == null) {
                             try {
                                 w[0] = new java.io.PrintWriter(Files.newBufferedWriter(logFile), true);

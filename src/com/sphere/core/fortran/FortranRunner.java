@@ -1,7 +1,7 @@
 package com.sphere.core.fortran;
 
-import com.sphere.components.variables.PythonProbe;
-import com.sphere.components.variables.VariablesPanel;
+import com.sphere.core.commands.components.variables.PythonProbe;
+import com.sphere.core.commands.components.variables.VariablesPanel;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 

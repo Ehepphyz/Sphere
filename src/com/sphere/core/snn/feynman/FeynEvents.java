@@ -90,8 +90,8 @@ public final class FeynEvents {
     public record Kind(String process, int count, int first) {
     }
 
-    /** What a file holds: its format, the events read, whether there are more, and its processes, most frequent first. */
     /**
+     * What a file holds: its format, the events read, whether there are more, and its processes, most frequent first.
      * The processes of events: 'events' read (the first of the file when 'more'), 'total' the file holds (-1 when that is
      * not known), the processes the most frequent first.
      */

@@ -1,14 +1,14 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.ByteBuf;
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfNumber;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.cos.ByteBuf;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfNumber;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
@@ -176,7 +176,7 @@ public final class Annotator {
         Rectangle2D r = new Rectangle2D.Double(u.getX(), u.getY() - 20, 20, 20);
         PdfDict a = base("Text", r, rgb, text);
         a.put("Name", "Comment");
-        a.put("Open", com.sphere.components.spdf.cos.PdfBoolean.FALSE);
+        a.put("Open", com.sphere.core.commands.components.spdf.cos.PdfBoolean.FALSE);
         ByteBuf ap = new ByteBuf();
         double x = r.getX();
         double y = r.getY();
@@ -328,8 +328,8 @@ public final class Annotator {
         if (subtype.equals("Line")) {
             annot.put("L", PdfArray.ofNumbers(ua.getX(), ua.getY(), ub.getX(), ub.getY()));
             if (kind.equals("Arrow")) {
-                annot.put("LE", PdfArray.of(com.sphere.components.spdf.cos.PdfName.of("None"),
-                                            com.sphere.components.spdf.cos.PdfName.of("ClosedArrow")));
+                annot.put("LE", PdfArray.of(com.sphere.core.commands.components.spdf.cos.PdfName.of("None"),
+                                            com.sphere.core.commands.components.spdf.cos.PdfName.of("ClosedArrow")));
             }
         }
         PdfDict apd = new PdfDict();

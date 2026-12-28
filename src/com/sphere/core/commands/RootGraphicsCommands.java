@@ -65,8 +65,8 @@ public final class RootGraphicsCommands {
 
     /** A picture ROOT just wrote goes to the Plots tab, where it can be edited. */
     static void showSaved(java.io.File file) {
-        if (com.sphere.components.imaging.ImageFileIO.isImage(file)) {
-            com.sphere.components.rootview.RootPlotsPanel.instance().showImage(file);
+        if (com.sphere.core.commands.components.imaging.ImageFileIO.isImage(file)) {
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().showImage(file);
         } else if (file.isFile()) {
             AppLogger.result(file.getName() + " written; the Plots tab shows png, jpg, tiff, gif, bmp and svg.");
         }
@@ -229,7 +229,6 @@ public final class RootGraphicsCommands {
     }
 
     public static void rootPaletteInvert(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root palette invert"));
         Handlers.cling(c, "(TColor::InvertPalette(), std::string(\"inverted\"))");
     }
 
@@ -363,7 +362,6 @@ public final class RootGraphicsCommands {
     }
 
     public static void rootCanvasModified(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root canvas modified"));
         Handlers.cling(c, "(gPad->Modified(), gPad->Update(), std::string(\"redrawn\"))");
     }
 
@@ -377,22 +375,18 @@ public final class RootGraphicsCommands {
     }
 
     public static void rootGeomTop(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root geom top"));
         Handlers.cling(c, "gGeoManager->GetTopVolume()->GetName()");
     }
 
     public static void rootGeomVolumes(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root geom volumes"));
         Handlers.cling(c, "(gGeoManager->GetListOfVolumes()->Print(), std::string(\"\"))");
     }
 
     public static void rootGeomMaterials(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root geom materials"));
         Handlers.cling(c, "(gGeoManager->GetListOfMaterials()->Print(), std::string(\"\"))");
     }
 
     public static void rootGeomMedia(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root geom media"));
         Handlers.cling(c, "(gGeoManager->GetListOfMedia()->Print(), std::string(\"\"))");
     }
 
@@ -434,7 +428,6 @@ public final class RootGraphicsCommands {
     }
 
     public static void rootGeomClose(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root geom close"));
         Handlers.cling(c, "(gGeoManager->CloseGeometry(), std::string(\"closed\"))");
     }
 

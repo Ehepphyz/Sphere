@@ -9,7 +9,7 @@ import java.util.List;
  * effective_Rfact * R, and a jet the sum over its constituents. For the kt
  * algorithm this is its passive area.
  */
-public class ClusterSequenceVoronoiArea extends ClusterSequenceAreaBase {
+public final class ClusterSequenceVoronoiArea extends ClusterSequenceAreaBase {
 
     private final double effectiveRfact;
     private final List<Double> voronoiArea = new ArrayList<>();

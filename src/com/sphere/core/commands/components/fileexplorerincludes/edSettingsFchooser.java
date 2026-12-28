@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -17,11 +17,10 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.io.File;
-import java.util.Enumeration;
 
-import com.sphere.components.fileexplorerincludes.FlatFileListModel;
 
-public class edSettingsFchooser extends JDialog {
+public final class edSettingsFchooser extends JDialog {
+    private static final long serialVersionUID = 1L;
 
     public static final int CANCEL_OPTION = 1;
     public static final int APPROVE_OPTION = 0;
@@ -113,7 +112,9 @@ public class edSettingsFchooser extends JDialog {
     }
 
     private static class DirectoryChooserPanel extends JPanel {
-        private final FileSystemView fsv = FileSystemView.getFileSystemView();
+        private static final long serialVersionUID = 1L;
+
+        private final transient FileSystemView fsv = FileSystemView.getFileSystemView();
         private File currentDir;
         private File selectedDir;
 

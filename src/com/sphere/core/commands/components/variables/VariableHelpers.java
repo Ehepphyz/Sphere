@@ -1,4 +1,4 @@
-package com.sphere.components.variables;
+package com.sphere.core.commands.components.variables;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

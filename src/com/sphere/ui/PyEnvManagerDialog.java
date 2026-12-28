@@ -96,20 +96,21 @@ import java.util.concurrent.Executors;
  * when it is there; a snapshot before every change, to go back to; the
  * imports of a project checked against the environment.
  */
-public class PyEnvManagerDialog extends JDialog {
+public final class PyEnvManagerDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
-    private final PyPi pypi = PyPi.get();
-    private final PipRunner runner = new PipRunner();
-    private final ExecutorService ops = Executors.newSingleThreadExecutor(r -> {
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient PyPi pypi = PyPi.get();
+    private final transient PipRunner runner = new PipRunner();
+    private final transient ExecutorService ops = Executors.newSingleThreadExecutor(r -> {
         final Thread t = new Thread(r, "Sphere-PyEnv-Operation");
         t.setDaemon(true);
         return t;
     });
-    private final ExecutorService loads = Executors.newVirtualThreadPerTaskExecutor();
+    private final transient ExecutorService loads = Executors.newVirtualThreadPerTaskExecutor();
 
-    private volatile PyEnv env;
-    private List<PyAdvisor.Finding> findings = List.of();
+    private transient volatile PyEnv env;
+    private transient List<PyAdvisor.Finding> findings = List.of();
     private int loadGeneration;
     private String configured = "";
 
@@ -126,9 +127,9 @@ public class PyEnvManagerDialog extends JDialog {
     // Packages
     private final PackageModel model = new PackageModel();
     private final JTable table = new JTable(model);
-    private final TableRowSorter<PackageModel> sorter = new TableRowSorter<>(model);
+    private final transient TableRowSorter<PackageModel> sorter = new TableRowSorter<>(model);
     private final JTextField search = new JTextField(16);
-    private final List<PyWidgets.Chip> chips = new ArrayList<>();
+    private final transient List<PyWidgets.Chip> chips = new ArrayList<>();
     private String filter = "All";
     private final JEditorPane details = html();
     private final JPanel detailActions = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 4));
@@ -768,8 +769,10 @@ public class PyEnvManagerDialog extends JDialog {
     /* ------------------------------------------------------------------ */
 
     private final class PackageModel extends AbstractTableModel {
-        final List<PyEnv.Pkg> rows = new ArrayList<>();
-        PyEnv of;
+        private static final long serialVersionUID = 1L;
+
+        final transient List<PyEnv.Pkg> rows = new ArrayList<>();
+        transient PyEnv of;
         final String[] cols = {"", "Package", "Installed", "Latest", "Safe target", "Update", "Size", "Released", "Summary"};
 
         void set(PyEnv e) {
@@ -826,6 +829,8 @@ public class PyEnvManagerDialog extends JDialog {
     }
 
     private final class Renderer extends PyWidgets.Cell {
+        private static final long serialVersionUID = 1L;
+
         private final PyWidgets.DotCell dot = new PyWidgets.DotCell();
         private final PyWidgets.BadgeCell badge = new PyWidgets.BadgeCell();
 
@@ -1534,7 +1539,9 @@ public class PyEnvManagerDialog extends JDialog {
     /* ------------------------------------------------------------------ */
 
     private final class ImportModel extends AbstractTableModel {
-        List<ImportScanner.Use> rows = new ArrayList<>();
+        private static final long serialVersionUID = 1L;
+
+        transient List<ImportScanner.Use> rows = new ArrayList<>();
         final String[] cols = {"Module", "Status", "Distribution", "Files", "Note"};
 
         @Override
@@ -1566,6 +1573,8 @@ public class PyEnvManagerDialog extends JDialog {
     }
 
     private final class ImportRenderer extends PyWidgets.Cell {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int row, int col) {
             final JLabel l = (JLabel) super.getTableCellRendererComponent(t, v, sel, focus, row, col);
@@ -1919,6 +1928,8 @@ public class PyEnvManagerDialog extends JDialog {
 
     /** A panel that takes the width of its scroll pane's view and scrolls only vertically. */
     private static final class TrackingPanel extends JPanel implements javax.swing.Scrollable {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Dimension getPreferredScrollableViewportSize() {
             return getPreferredSize();

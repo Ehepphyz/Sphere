@@ -1,8 +1,6 @@
 package com.sphere.core.snippets;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 
 /**
  * Validates dynamic script footprints across hierarchical project structures and internal repositories.

@@ -7,7 +7,9 @@ import java.io.*;
 import java.util.List;
 import com.sphere.ui.PyEnvManagerDialog;
 
-public class RequirementsDialog extends JDialog {
+public final class RequirementsDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
+
     private JTextField pathField = new JTextField(20);
     private JTextArea logArea = new JTextArea(8, 40);
 

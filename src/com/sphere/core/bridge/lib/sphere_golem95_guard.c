@@ -265,5 +265,5 @@ SG_API const char* sphere_golem95_error(void) { return sg_error; }
 SG_API const char* sphere_golem95_warnings(void) { return sg_warning; }
 
 SG_API const char* sphere_golem95_version(void) {
-    return "Golem95 1.3.4 with OneLOop 3.6.1 (Sphere's sources, with its 2 fixes), double precision";
+    return "Golem95 1.3.4 with OneLOop 3.6.1 (Sphere's sources, with its 3 fixes), double precision";
 }

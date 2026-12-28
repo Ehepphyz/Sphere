@@ -27,7 +27,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The example programs of RecursiveTools 2.0.4, ported line for line. */
-@SuppressWarnings("deprecation")
 final class RecursiveToolsExamples {
 
     private static final String C = "RecursiveTools";
@@ -188,6 +187,12 @@ final class RecursiveToolsExamples {
         }
     }
 
+    /**
+     * The example of the package's own Recluster, held to the output of its C++.
+     *
+     * @deprecated as the class it shows: FastJet has its own, {@link com.sphere.core.fastjet.tools.Recluster}
+     */
+    @Deprecated
     static void recluster(BufferedReader in, Cout o, String[] args) throws Exception {
         final List<PseudoJet> event = Events.readEvent(in);
         o.p("# read an event with ").p(event.size()).p(" particles").endl();

@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.BBox;
 import com.sphere.core.geant4.BooleanSolid;
@@ -19,7 +19,6 @@ import com.sphere.core.geant4.Xform;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
-import java.awt.AlphaComposite;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -56,21 +55,21 @@ final class Viewport extends JComponent {
 
     private static final long serialVersionUID = 1L;
 
-    final EditorModel model;
-    final Camera camera = new Camera();
+    final transient EditorModel model;
+    final transient Camera camera = new Camera();
     // Frames are drawn by a thread of their own into the raster of each size that is not the one shown:
     // the event thread only ever shows a finished frame, so the window answers while a heavy one is drawn
-    private final Raster[] fullRasters = {new Raster(), new Raster()};
-    private final Raster[] fastRasters = {new Raster(), new Raster()};
+    private final transient Raster[] fullRasters = {new Raster(), new Raster()};
+    private final transient Raster[] fastRasters = {new Raster(), new Raster()};
     /** A finished frame: its raster (pixels, ids, depths), the copies its ids index, its size over the view's. */
     private record Shown(Raster raster, List<Geometry.Instance> drawn, double scale, SceneKey key) {
     }
 
-    private volatile Shown shown;
+    private transient volatile Shown shown;
     /** The raster the event thread reads (paints, picks in), which the render thread then leaves alone. */
-    private volatile Raster painting;
+    private transient volatile Raster painting;
     /** The key of the frame last asked of the render thread (event thread only). */
-    private SceneKey requestedKey;
+    private transient SceneKey requestedKey;
     private final java.util.concurrent.atomic.AtomicReference<Scene> pendingScene = new java.util.concurrent.atomic.AtomicReference<>();
     private final java.util.concurrent.locks.ReentrantLock renderLock = new java.util.concurrent.locks.ReentrantLock();
     /** One render thread for every view: an editor opened again does not leave one more behind. */
@@ -83,25 +82,25 @@ final class Viewport extends JComponent {
     private final java.util.concurrent.ConcurrentLinkedQueue<Runnable> arrivedMeshes = new java.util.concurrent.ConcurrentLinkedQueue<>();
     /** snapshot() draws on the calling thread, and waits for it. */
     private boolean syncPaint;
-    private SceneKey failedKey;
+    private transient SceneKey failedKey;
     /** A heavy scene in motion is drawn at this fraction of the size: a quarter of the pixels to fill. */
     private static final double MOVING_SCALE = 0.5;
 
     // What colors the volumes, and what is isolated
     private ColorScheme.Mode colorMode = ColorScheme.Mode.DOCUMENT;
-    private ColorScheme scheme;
-    private Object schemeFor;
+    private transient ColorScheme scheme;
+    private transient Object schemeFor;
     /** The placements isolated (they and what they hold are drawn, the rest is not, or as outlines), or null. */
-    private java.util.Set<PhysicalVolume> isolated;
+    private transient java.util.Set<PhysicalVolume> isolated;
     /** Isolating keeps the rest as faint outlines, for where things are (X-ray), rather than hiding it. */
     private boolean xray = true;
-    private Runnable viewOptionsListener = () -> { };
+    private transient Runnable viewOptionsListener = () -> { };
     /** An outline of the context is drawn from this size on screen: smaller, it would only be noise. */
     private static final double GHOST_PX = 12;
-    WorkPlane plane = WorkPlane.xy(0);
-    Tools.Tool tool;
+    transient WorkPlane plane = WorkPlane.xy(0);
+    transient Tools.Tool tool;
     /** The drawing assistant: snaps, guides, lengths matched to the design (see Inference). */
-    final Inference inference = new Inference(this);
+    final transient Inference inference = new Inference(this);
     /** Previews say where they will go and whether they would overlap (see LiveCheck). */
     boolean liveCheck = true;
     /** Ctrl held: the assistant steps aside, points are taken as they are. */
@@ -123,7 +122,7 @@ final class Viewport extends JComponent {
     int displayStyle;
     static final String[] DISPLAY_STYLES = {"Shading with edges", "Shading", "Wireframe"};
     /** Told when the tool changes (null: back to selecting), so the window shows the tool's dashboard. */
-    private Consumer<Tools.Tool> toolListener = t -> { };
+    private transient Consumer<Tools.Tool> toolListener = t -> { };
 
     void setToolListener(Consumer<Tools.Tool> l) {
         toolListener = l == null ? t -> { } : l;
@@ -153,25 +152,25 @@ final class Viewport extends JComponent {
     }
 
     // Frame bookkeeping
-    private final Map<Solid, Mesh[]> meshCache = new IdentityHashMap<>();
-    private final Map<Solid, Long> meshRevision = new IdentityHashMap<>();
-    private Tools.Snap snap;
+    private final transient Map<Solid, Mesh[]> meshCache = new IdentityHashMap<>();
+    private final transient Map<Solid, Long> meshRevision = new IdentityHashMap<>();
+    private transient Tools.Snap snap;
     private int mouseX = -1, mouseY = -1;
     private int pressX, pressY, pressButton;
     private boolean dragging;
-    private Camera anim0, anim1;
+    private transient Camera anim0, anim1;
     private long animStart;
     private final Timer animTimer;
     private String status = "";
-    private Consumer<String> statusSink = s -> { };
-    private Consumer<Geometry.Instance> hoverSink = i -> { };
+    private transient Consumer<String> statusSink = s -> { };
+    private transient Consumer<Geometry.Instance> hoverSink = i -> { };
     private volatile long lastFrameNanos;
     /** How long the last frame drawn at full quality took: a heavy scene gets lighter frames while it moves. */
     private volatile long lastFullFrameNanos;
     /** Bumped by whatever changes the frame without showing in its key: edits, selections, meshes arriving. */
     private long sceneVersion;
     /** The placement drawn highlighted: model.hover(), late by a moment when frames are slow. */
-    private PhysicalVolume shownHover;
+    private transient PhysicalVolume shownHover;
     private final Timer hoverTimer;
     /** Until when the view counts as moving (orbit, pan, zoom, animation); then a full frame follows. */
     private long movingUntil;
@@ -183,17 +182,17 @@ final class Viewport extends JComponent {
     private static final double MIN_PX = 2;
     private static final long SLOW_FRAME = 40_000_000L;
     /** Tracks to overlay: polylines in world coordinates, with a color each. */
-    final List<float[]> tracks = new ArrayList<>();
-    final List<Integer> trackColors = new ArrayList<>();
+    final transient List<float[]> tracks = new ArrayList<>();
+    final transient List<Integer> trackColors = new ArrayList<>();
     /** World points to flag, e.g. where overlaps were found. */
-    final List<Vec3> markers = new ArrayList<>();
+    final transient List<Vec3> markers = new ArrayList<>();
 
     // Gizmo drag state
     private int gizmoAxis = -1;
     private boolean gizmoRotate;
     private double gizmoGrab;
-    private Vec3 gizmoOrigin;
-    private final Map<PhysicalVolume, String[]> dragStart = new HashMap<>();
+    private transient Vec3 gizmoOrigin;
+    private final transient Map<PhysicalVolume, String[]> dragStart = new HashMap<>();
 
     Viewport(EditorModel model) {
         this.model = model;
@@ -578,10 +577,10 @@ final class Viewport extends JComponent {
     // Made once per instance list, in flat arrays a frame runs through without visiting 200 000 objects: the
     // world sphere of every drawn copy (center, radius; -1 for a copy never drawn: the world, a broken solid),
     // its logical volume, its placement, and its mother copy's index
-    private List<Geometry.Instance> spheresFor;
+    private transient List<Geometry.Instance> spheresFor;
     private double[] spheres;
-    private LogicalVolume[] volumeOf;
-    private PhysicalVolume[] placementOf;
+    private transient LogicalVolume[] volumeOf;
+    private transient PhysicalVolume[] placementOf;
     private int[] motherOf;
     private int[] depthOf;
 
@@ -642,7 +641,7 @@ final class Viewport extends JComponent {
     }
 
     /** The instance list the datum planes were sized for, and their half size: the model's, a little more. */
-    private Object datumFor;
+    private transient Object datumFor;
     private double datumHalf = 100;
 
     private double datumHalf(List<Geometry.Instance> list) {
@@ -751,7 +750,7 @@ final class Viewport extends JComponent {
     }
 
     /** The instance list the mesh cache was last pruned for (event thread). */
-    private Object prunedFor;
+    private transient Object prunedFor;
 
     private Scene scene(SceneKey key, boolean light, double minPx, double scale) {
         final Geometry g = model.geometry;
@@ -1411,8 +1410,8 @@ final class Viewport extends JComponent {
                            java.util.function.BooleanSupplier on, boolean groupStart) {
     }
 
-    private List<GButton> gButtons;
-    private final List<java.awt.Rectangle> gBoxes = new ArrayList<>();
+    private transient List<GButton> gButtons;
+    private final transient List<java.awt.Rectangle> gBoxes = new ArrayList<>();
 
     /** Where the graphics toolbar's buttons were drawn last, in their order. */
     List<java.awt.Rectangle> toolbarBoxes() {
@@ -1636,17 +1635,17 @@ final class Viewport extends JComponent {
     }
 
     /** Physics Live (SphereLive): the beam and its shower on the drawing, and its card; null when the editor has none. */
-    SphereLive live;
+    transient SphereLive live;
     /** A picture of the detector alone (the template gallery's): no toolbar, cube, triad, datum tags nor frame time. */
     boolean bare;
     /** What the graphics toolbar's Physics Live button does: the window's own toggle (it remembers the choice). */
-    Runnable physicsToggle;
+    transient Runnable physicsToggle;
     /** Where the color legend ends, top left: Physics Live's card goes below it. */
     private int legendBottom;
     private boolean livePressed;
 
     /** The clashes the selection has now (see ClashWatch), and the line that sums them up; none when null. */
-    private List<Clashes.Clash> clashes = List.of();
+    private transient List<Clashes.Clash> clashes = List.of();
     private String clashBanner;
 
     void setClashes(List<Clashes.Clash> c, String banner) {
@@ -2016,7 +2015,7 @@ final class Viewport extends JComponent {
     // ------------------------------------------------------------------
 
     /** The copy whose dimensions are shown (by placement, copy number and depth), or null. */
-    private PhysicalVolume dimsPv;
+    private transient PhysicalVolume dimsPv;
     private int dimsCopy, dimsDepth;
 
     /** A dimension of a solid: from a to b in its frame, the parameter it is, and what is written before it. */
@@ -2027,7 +2026,7 @@ final class Viewport extends JComponent {
     private record DimLabel(java.awt.Rectangle box, Solid solid, String param) {
     }
 
-    private final List<DimLabel> dimLabels = new ArrayList<>();
+    private final transient List<DimLabel> dimLabels = new ArrayList<>();
     private javax.swing.JTextField dimEditor;
 
     /** Shows the dimensions of a volume on the model: a double click on one changes it. */
@@ -2949,7 +2948,7 @@ final class Viewport extends JComponent {
     /** Creo's mouse (the default): middle spins, Shift+middle pans, Ctrl+middle zooms and turns. False: FreeCAD's. */
     boolean creoMouse = true;
     /** What the view spins about while the middle button is held; null: the spin center (the view's target). */
-    private Vec3 spinPivot;
+    private transient Vec3 spinPivot;
     /** A left press that may become a selection box, the box being drawn, and its corners. */
     private boolean boxArmed, boxing;
     private int boxX0, boxY0, boxX1, boxY1;
@@ -3250,7 +3249,7 @@ final class Viewport extends JComponent {
         return in.pv();
     }
 
-    private java.util.function.Predicate<KeyEvent> shortcuts = e -> false;
+    private transient java.util.function.Predicate<KeyEvent> shortcuts = e -> false;
 
     /** Keys the view does not use itself (tool letters, Delete): handed to the frame. */
     void setShortcuts(java.util.function.Predicate<KeyEvent> s) {
@@ -3272,7 +3271,7 @@ final class Viewport extends JComponent {
         return img;
     }
 
-    private Consumer<MouseEvent> contextMenuHandler = e -> { };
+    private transient Consumer<MouseEvent> contextMenuHandler = e -> { };
 
     void setContextMenuHandler(Consumer<MouseEvent> h) {
         contextMenuHandler = h;

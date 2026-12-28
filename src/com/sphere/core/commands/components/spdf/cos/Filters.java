@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 import java.io.ByteArrayOutputStream;
 import java.util.zip.DataFormatException;
@@ -126,11 +126,10 @@ public final class Filters {
     }
 
     private static byte[] inflate(byte[] data, boolean nowrap) {
-        Inflater inf = new Inflater(nowrap);
-        inf.setInput(data);
         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(256, data.length * 3));
         byte[] buf = new byte[65536];
-        try {
+        try (Inflater inf = new Inflater(nowrap)) {
+            inf.setInput(data);
             while (!inf.finished()) {
                 int n = inf.inflate(buf);
                 if (n == 0) {
@@ -142,8 +141,6 @@ public final class Filters {
             }
         } catch (DataFormatException e) {
             // keep what came out before the damage
-        } finally {
-            inf.end();
         }
         return out.toByteArray();
     }

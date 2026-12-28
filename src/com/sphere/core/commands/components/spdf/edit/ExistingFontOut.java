@@ -1,7 +1,7 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
 import java.awt.Shape;
 
 /** A font the document already has, reused for new text when it holds the glyphs. */
@@ -61,6 +61,6 @@ public final class ExistingFontOut implements OutputFont {
 
     @Override
     public boolean singleByte() {
-        return !(font instanceof com.sphere.components.spdf.font.Type0Font);
+        return !(font instanceof com.sphere.core.commands.components.spdf.font.Type0Font);
     }
 }

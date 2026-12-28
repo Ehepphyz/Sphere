@@ -7,6 +7,7 @@ import javax.swing.tree.DefaultMutableTreeNode;
  * their structural type within the settings management panel.
  */
 public class SettingsTreeNode extends DefaultMutableTreeNode {
+    private static final long serialVersionUID = 1L;
 
     private final SettingsNodeType type;
 

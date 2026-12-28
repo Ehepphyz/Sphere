@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -32,6 +32,7 @@ import java.util.function.BiConsumer;
  * own analysis, TODO notes. Double-click or Enter goes to it.
  */
 public final class ProblemsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     /** One row: a finding and the tab it belongs to. */
     public static final class Entry {
@@ -51,8 +52,8 @@ public final class ProblemsPanel extends JPanel {
     private final EditorWidgets.FlatToggle showWarnings = new EditorWidgets.FlatToggle("Warnings", "Show warnings");
     private final EditorWidgets.FlatToggle showNotes = new EditorWidgets.FlatToggle("Notes", "Show notes and TODOs");
     private final EditorWidgets.FlatToggle activeOnly = new EditorWidgets.FlatToggle("Active File", "Only the active file");
-    private BiConsumer<CodeTab, EditorDiagnostic> navigator;
-    private List<CodeTab> lastTabs = List.of();
+    private transient BiConsumer<CodeTab, EditorDiagnostic> navigator;
+    private transient List<CodeTab> lastTabs = List.of();
     private CodeTab lastActive;
 
     public ProblemsPanel() {
@@ -175,7 +176,9 @@ public final class ProblemsPanel extends JPanel {
     }
 
     private final class Row extends JComponent implements ListCellRenderer<Object> {
-        private Object value;
+        private static final long serialVersionUID = 1L;
+
+        private transient Object value;
         private boolean selected;
 
         @Override

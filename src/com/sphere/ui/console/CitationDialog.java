@@ -27,6 +27,7 @@ import java.util.Map;
  * the console output stays free of banners.
  */
 final class CitationDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
 
     /** One window per title: asking again brings it forward with fresh text. */
     private static final Map<String, CitationDialog> OPEN = new HashMap<>();
@@ -69,7 +70,7 @@ final class CitationDialog extends JDialog {
         final JButton copy = new JButton("Copy");
         final JButton close = new JButton("Close");
         copy.addActionListener(e -> {
-            com.sphere.components.ClipboardBridge.write(area.getText());
+            com.sphere.core.commands.components.ClipboardBridge.write(area.getText());
             copy.setText("Copied");
             final Timer back = new Timer(1500, t -> copy.setText("Copy"));
             back.setRepeats(false);

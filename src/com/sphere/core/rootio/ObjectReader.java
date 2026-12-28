@@ -1,23 +1,34 @@
 package com.sphere.core.rootio;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Reads objects out of a ROOT record the way TBufferFile does: by the
  * class's TStreamerInfo for every class streamed member by member, and by
  * hand for the classes ROOT streams with code of its own (TObject, TNamed,
- * TString, TList, TObjArray, TObjString, TArray*, TBasket, TDatime, and the
- * streamer descriptions themselves).
+ * TString, TList, TObjArray, TObjString, TClonesArray, TMap, TExMap, TRef,
+ * TRefArray, TArray*, TBasket, TDatime, symmetric matrices, and the streamer
+ * descriptions themselves).
  *
  * <p>STL collections are read element by element, or member by member when
  * ROOT wrote them so (the kStreamedMemberWise bit of their version): all the
- * first members of the elements, then all the second ones, and so on.
+ * first members of the elements, then all the second ones, and so on. A member
+ * that needs a header then has one for all the elements, not one for each.
+ *
+ * <p>Nothing is taken for granted that the bytes can tell: what is read has to
+ * end where its header says it ends. An object for which it does not keeps a
+ * member "@unread" that says so, and a collection is not read at all.
  */
 public final class ObjectReader {
 
-    private static final int IS_REFERENCED = 1 << 4;
+    static final int IS_REFERENCED = 1 << 4;
 
     private final Streamers streamers;
 
@@ -98,7 +109,7 @@ public final class ObjectReader {
                 return readTNamed(b);
             case "TList":
             case "THashList":
-                return readTList(b);
+                return readTList(b, className);
             case "TObjArray":
                 return readTObjArray(b);
             case "TObjString":
@@ -141,16 +152,23 @@ public final class ObjectReader {
             case "TStreamerSTLstring":
             case "TStreamerArtificial":
                 return readStreamerElement(b, className);
+            case "TMap":
+                return readTMap(b);
+            case "TExMap":
+                return readTExMap(b);
             default:
-                return readByStreamer(b, className, refKey);
+                return switch (Cpp.of(className).sort()) {
+                    case TEXT -> readText(b);
+                    case SEQUENCE, MAP -> readSTL(b, className, 0);
+                    default -> readByStreamer(b, className, refKey);
+                };
         }
     }
 
     /** A class read by its TStreamerInfo: header, members, then on to where the header said it ends. */
     private Object readByStreamer(RBuffer b, String className, long refKey) {
         final RBuffer.Header h = b.header();
-        Streamers.Info info = h.version() == 0 && h.checksum() != 0 ? streamers.byChecksum(h.checksum()) : null;
-        if (info == null) info = streamers.find(className, h.version());
+        final Streamers.Info info = described(className, h.version(), h.checksum());
         final RObject o = new RObject(className, h.version());
         if (refKey >= 0) b.refs.put(refKey, o);
         if (info == null) {
@@ -159,89 +177,246 @@ public final class ObjectReader {
             return o;
         }
         readMembers(b, info, o);
+        if (h.counted() && b.position() != h.end()) {
+            // What the description says is not what was written, so none of the values is certain.
+            o.members.put("@unread", explained(className + " v" + h.version(), b.position() - h.start(), h.end() - h.start()));
+        }
         b.end(h);
         return o;
     }
 
+    /** What to say of something whose reading does not end where it ends. */
+    static String explained(String what, int read, int of) {
+        return what + " takes " + of + " bytes, and what the file says of it " + (read > of ? "more than those" : "only " + read);
+    }
+
+    /** The description of a class; for a pair the file has none of, the one its name gives. */
+    private Streamers.Info described(String className, int version, long checksum) {
+        final Streamers.Info info = streamers.find(className, version, checksum);
+        return info != null ? info : pair(className);
+    }
+
+    /** The classes whose own code is written here again; the others are read by their descriptions. */
+    static final Set<String> BY_HAND = Set.of("TObject", "TString", "string", "TList", "THashList", "TObjArray", "TMap", "TExMap",
+        "TArrayC", "TArrayS", "TArrayI", "TArrayL", "TArrayL64", "TArrayF", "TArrayD", "TDatime", "TBasket", "TStreamerInfo",
+        "TClonesArray", "TRefArray", "TRef", "TMatrixTSym<float>", "TMatrixTSym<double>", "TMatrixFSym", "TMatrixDSym");
+
+    /**
+     * A whole object, as an entry of a branch that is not split holds it. ROOT writes its members with nothing in front of
+     * them (TBranchElement::FillLeavesMember), for the branch says of which class it is; only a class with a Streamer of its
+     * own puts a header there (FillLeavesCustomStreamer). The header that comes first may then be that of a part of the
+     * object, what it has from the class it is based on. So a header is the object's own only when it counts all there is, and
+     * when reading the object behind it ends there; otherwise its members are read from the first byte.
+     *
+     * @param version  the version of the class, as the branch says
+     * @param checksum its checksum, by which a class without versions is known
+     */
+    public Object readWhole(RBuffer b, String className, int version, long checksum) {
+        final Cpp type = Cpp.of(className);
+        if (type.sort() != Cpp.Sort.OBJECT || BY_HAND.contains(type.name())) return readClass(b, className);
+        final int start = b.position();
+        final Streamers.Info info = described(className, version, checksum);
+        Object own = null;
+        RuntimeException failed = null;
+        if (b.headedWhole()) {
+            try {
+                own = readClass(b, className);
+                if (!(own instanceof RObject r) || !r.has("@unread")) return own;
+            } catch (RuntimeException e) {
+                failed = e;
+            }
+            b.position(start);
+            b.refs.clear();
+        }
+        final RObject o = new RObject(className, info == null ? version : info.version());
+        if (info == null) {
+            if (failed != null) throw failed;
+            o.members.put("@unread", "no description of " + className + " v" + version + " in the file");
+            b.position(b.limit());
+            return own != null ? own : o;
+        }
+        try {
+            readMembers(b, info, o);
+        } catch (RuntimeException e) {
+            if (own == null && failed == null) throw e;
+            b.position(start);
+        }
+        if (b.remaining() == 0 || own == null && failed == null) return o;
+        if (failed != null) throw failed;
+        b.position(b.limit());
+        return own;
+    }
+
+    /* ---- the members of objects ----------------------------------------------------------- */
+
     /** Every member of a class description into an object (base members merged in). */
     public void readMembers(RBuffer b, Streamers.Info info, RObject into) {
-        for (Streamers.Element e : info.elements()) {
-            final Object v = readElement(b, e, into);
-            if (e.isBase()) {
-                if (v instanceof RObject base) {
-                    into.members.putAll(base.members);
-                } else if (v != null && v.getClass().isArray()) {
-                    // A TArray base (TH1D is a TH1 and a TArrayD) comes back as
-                    // its values: they are the bin contents, and were dropped.
-                    into.members.put("fArray", v);
+        for (Streamers.Element e : info.elements()) put(into, e, readElement(b, e, into));
+    }
+
+    private static void put(RObject into, Streamers.Element e, Object v) {
+        if (!e.isBase()) {
+            into.members.put(e.name(), v);
+        } else if (v instanceof RObject base) {
+            into.members.putAll(base.members);
+        } else if (v != null && v.getClass().isArray()) {
+            // A TArray base (TH1D is a TH1 and a TArrayD) comes back as
+            // its values: they are the bin contents, and were dropped.
+            into.members.put("fArray", v);
+        }
+    }
+
+    /**
+     * What stands in front of a member that is a std::string, a collection or a counted array of objects: a header. ROOT
+     * writes one for all the objects whose members come one after the other, and for all the elements when the member is an
+     * array of them, so it belongs to no single value.
+     */
+    private final class Front {
+        /** The last one met with anything behind it; null when there was none. */
+        private RBuffer.Header header;
+        /** Of which version, or checksum, the elements of a collection are when their members come one at a time. */
+        private int version;
+        private long checksum;
+
+        /** In front of collections, where it is passed over as they come. */
+        Front() {
+        }
+
+        /** In front of a member of n objects. */
+        Front(RBuffer b, Streamers.Element e, int n) {
+            if (isText(e)) {
+                // not everybody writes one: what Sphere itself wrote for long has the texts alone
+                if (b.headedStrings(n * Math.max(1, e.arrayLength()))) header = b.header();
+            } else if (!e.isSTL()) {
+                header = b.header();
+            }
+        }
+
+        /**
+         * Passes over the headers in front of a collection: the one for all of them, or the one that each has when somebody
+         * else wrote them. One with nothing behind it is that of a member of no objects.
+         */
+        void pass(RBuffer b, int until) {
+            while (b.position() < until && b.headed()) {
+                final RBuffer.Header h = b.header();
+                final boolean apart = h.memberWise() && h.end() > b.position();
+                final int v = apart ? b.u16() : 0;
+                final long sum = apart && v == 0 ? b.u32() : 0;
+                if (h.end() > b.position()) {
+                    header = h;
+                    version = v;
+                    checksum = sum;
                 }
-            } else {
-                into.members.put(e.name(), v);
+            }
+        }
+
+        boolean memberWise() {
+            return header != null && header.memberWise();
+        }
+
+        /** Where the header says everything behind it ends, what was read has to end as well. */
+        void end(RBuffer b, String what) {
+            if (header == null) return;
+            // the members of no objects, which some write a header for all the same
+            final RBuffer.Header mine = header;
+            pass(b, mine.end());
+            header = mine;
+            if (b.position() != mine.end()) {
+                throw new IllegalStateException(explained(what, b.position() - mine.start(), mine.end() - mine.start()));
             }
         }
     }
 
+    static boolean isText(Streamers.Element e) {
+        return e.type() == Streamers.K_STLSTRING || e.kind().equals("TStreamerSTLstring")
+            || e.kind().equals("TStreamerSTL") && Cpp.of(e.typeName()).sort() == Cpp.Sort.TEXT;
+    }
+
+    static boolean fronted(Streamers.Element e) {
+        return e.isSTL() || e.type() == Streamers.K_STLSTRING || bare(e.type()) == Streamers.K_STREAMLOOP;
+    }
+
+    /** The kind of the elements, for that of an array of what is no number. */
+    static int bare(int type) {
+        final int t = type - Streamers.K_OFFSET_L;
+        return t == Streamers.K_CHARSTAR || t >= Streamers.K_OBJECT && t <= Streamers.K_ANYPP || t == Streamers.K_STREAMLOOP ? t : type;
+    }
+
     /** One member, of whatever kind its description says. */
     public Object readElement(RBuffer b, Streamers.Element e, RObject owner) {
-        final int t = e.type();
         if (e.isBase()) return readClass(b, e.name());
-        // std::string members are written as a TString is
-        if (t == Streamers.K_STLSTRING || e.kind().equals("TStreamerSTLstring")) return b.tstring();
-        if (e.kind().equals("TStreamerSTL")) return readSTL(b, e.typeName(), e.stlType(), e.ctype());
-        if (t == Streamers.K_CHARSTAR) {
-            // char*: TBufferFile::ReadCharStar, a length then the characters. It
-            // sits among the basic types by number but is not one of them.
-            final int n = b.i32();
-            return new String(b.bytes(Math.max(n, 0)), java.nio.charset.StandardCharsets.UTF_8);
+        if (!fronted(e)) return member(b, e, owner, null);
+        final Front f = new Front(b, e, 1);
+        final Object v = member(b, e, owner, f);
+        f.end(b, e.typeName() + " " + e.name());
+        return v;
+    }
+
+    /**
+     * One member of n objects, its values one after the other: the way ROOT writes the objects of a collection, whether all
+     * their members are in one record or each of them has a branch.
+     *
+     * @param owners the objects, whose members read before say how long an array is; null when none has such a size
+     */
+    public List<Object> readElements(RBuffer b, Streamers.Element e, int n, List<RObject> owners) {
+        final List<Object> out = new ArrayList<>(n);
+        final Front f = !e.isBase() && fronted(e) ? new Front(b, e, n) : null;
+        for (int i = 0; i < n; i++) {
+            out.add(e.isBase() ? readClass(b, e.name()) : member(b, e, owners == null ? null : owners.get(i), f));
         }
-        if (t > 0 && t < Streamers.K_OFFSET_L) return readBasic(b, t, e.title());
-        if (t > Streamers.K_OFFSET_L && t < Streamers.K_OFFSET_P) {
-            return readBasicArray(b, t - Streamers.K_OFFSET_L, Math.max(e.arrayLength(), 0), e.title());
+        if (f != null) f.end(b, e.typeName() + " " + e.name());
+        return out;
+    }
+
+    /** The member of one object, behind what stands in front of it: one value, or those of an array. */
+    private Object member(RBuffer b, Streamers.Element e, RObject owner, Front f) {
+        final int t = e.type();
+        if (t > 0 && t < Streamers.K_OFFSET_P && t % Streamers.K_OFFSET_L != Streamers.K_CHARSTAR && !e.isSTL()) {
+            return t < Streamers.K_OFFSET_L ? readBasic(b, t, e.title())
+                : readBasicArray(b, t - Streamers.K_OFFSET_L, Math.max(e.arrayLength(), 0), e.title());
         }
+        if (e.arrayDim() <= 0 && e.arrayLength() <= 1) return one(b, e, owner, f);
+        final List<Object> out = new ArrayList<>(e.arrayLength());
+        for (int i = 0; i < e.arrayLength(); i++) out.add(one(b, e, owner, f));
+        return out;
+    }
+
+    private Object one(RBuffer b, Streamers.Element e, RObject owner, Front f) {
+        if (isText(e)) return b.tstring();
+        if (e.isSTL()) return collection(b, Cpp.of(e.typeName()), e.ctype(), f);
+        final int t = bare(e.type());
         if (t > Streamers.K_OFFSET_P && t < Streamers.K_OBJECT) {
-            final int n = owner == null ? 0 : owner.integer(e.countName());
-            final byte isArray = b.i8();
-            return readBasicArray(b, t - Streamers.K_OFFSET_P, isArray != 0 ? n : 0, e.title());
+            // a pointer to numbers: whether it points to any, then as many as another member says
+            return readBasicArray(b, t - Streamers.K_OFFSET_P, b.i8() != 0 ? size(e, owner) : 0, e.title());
         }
         switch (t) {
+            case Streamers.K_CHARSTAR: {
+                // char*: TBufferFile::ReadCharStar, a length then the characters. It
+                // sits among the basic types by number but is not one of them.
+                final int n = b.i32();
+                return new String(b.bytes(Math.max(n, 0)), java.nio.charset.StandardCharsets.UTF_8);
+            }
             case Streamers.K_OBJECT:
             case Streamers.K_ANY:
-                if (e.arrayLength() > 1) {
-                    final List<Object> out = new ArrayList<>();
-                    for (int i = 0; i < e.arrayLength(); i++) out.add(readClass(b, stripPointer(e.typeName())));
-                    return out;
-                }
-                return readClass(b, stripPointer(e.typeName()));
             case Streamers.K_OBJECTP:
-            case Streamers.K_ANYP: {
+            case Streamers.K_ANYP:
                 // A pointer commented //-> is never null: TBufferFile::WriteFastArray
                 // streams the object itself, header and all, with no class tag in
                 // front (isPreAlloc). Reading a tag there took the object's byte
                 // count for a class reference and lost the place.
-                final String cls = stripPointer(e.typeName());
-                if (e.arrayLength() <= 1) return readClass(b, cls);
-                final List<Object> out = new ArrayList<>();
-                for (int i = 0; i < e.arrayLength(); i++) out.add(readClass(b, cls));
-                return out;
-            }
+                return readClass(b, stripPointer(e.typeName()));
             case Streamers.K_OBJECTPP:
-            case Streamers.K_ANYPP: {
+            case Streamers.K_ANYPP:
                 // a pointer that may be null: a tag, a new class, or a reference
-                if (e.arrayLength() <= 1) return readObjectAny(b);
-                final List<Object> out = new ArrayList<>();
-                for (int i = 0; i < e.arrayLength(); i++) out.add(readObjectAny(b));
-                return out;
-            }
+                return readObjectAny(b);
             case Streamers.K_STREAMLOOP: {
-                // Class *fArray; //[fN]: a counted header around fN objects, each
+                // Class *fArray; //[fN]: behind the header fN objects, each
                 // streamed by its class, or each behind a tag for Class **.
-                final RBuffer.Header h = b.header();
-                final int n = owner == null ? 0 : owner.integer(e.countName());
+                final int n = size(e, owner);
                 final boolean pointers = e.typeName().strip().endsWith("**");
                 final String cls = stripPointer(e.typeName());
                 final List<Object> out = new ArrayList<>(Math.max(0, n));
                 for (int i = 0; i < n; i++) out.add(pointers ? readObjectAny(b) : readClass(b, cls));
-                b.end(h);
                 return out;
             }
             case Streamers.K_TSTRING:
@@ -250,14 +425,18 @@ public final class ObjectReader {
                 return readTObject(b);
             case Streamers.K_TNAMED:
                 return readTNamed(b);
-            case Streamers.K_CHARSTAR: {
-                final int n = b.i32();
-                return new String(b.bytes(Math.max(n, 0)), java.nio.charset.StandardCharsets.UTF_8);
-            }
             default:
-                throw new IllegalStateException("member " + e.name() + " of type " + t + " (" + e.typeName()
+                throw new IllegalStateException("member " + e.name() + " of type " + e.type() + " (" + e.typeName()
                     + ") is not read by this reader");
         }
+    }
+
+    /** How many elements an array has whose size is another member of the same object. */
+    private static int size(Streamers.Element e, RObject owner) {
+        if (owner == null || !owner.has(e.countName())) {
+            throw new IllegalStateException("the size of " + e.name() + ", " + e.countName() + ", is not known");
+        }
+        return owner.integer(e.countName());
     }
 
     private static String stripPointer(String typeName) {
@@ -268,7 +447,10 @@ public final class ObjectReader {
 
     /* ---- numbers ------------------------------------------------------------------------ */
 
-    /** A value of a basic type; Double32 and Float16 as their title's range says. */
+    /**
+     * A value of a basic type; Double32 and Float16 as their title's range says. A 64-bit number without a sign is the long
+     * of the same bits, negative from 2^63 on.
+     */
     public Object readBasic(RBuffer b, int type, String title) {
         return switch (type) {
             case Streamers.K_CHAR, Streamers.K_LEGACYCHAR -> b.i8();
@@ -281,7 +463,8 @@ public final class ObjectReader {
             case Streamers.K_FLOAT16 -> (float) readDouble32(b, title, true);
             case Streamers.K_UCHAR -> b.u8();
             case Streamers.K_USHORT -> b.u16();
-            case Streamers.K_UINT, Streamers.K_BITS -> b.u32();
+            case Streamers.K_UINT -> b.u32();
+            case Streamers.K_BITS -> readBits(b);
             case Streamers.K_BOOL -> b.bool();
             default -> throw new IllegalStateException("basic type " + type + " is not read by this reader");
         };
@@ -330,26 +513,28 @@ public final class ObjectReader {
 
     private static final java.util.Map<String, double[]> RANGES = new java.util.concurrent.ConcurrentHashMap<>();
 
-    /** {factor, xmin} as TStreamerElement::GetRange derives them; {0, 0} when the comment has none. */
+    /** {factor, xmin, xmax} as TStreamerElement::GetRange derives them; zeros when the comment has none. */
     static double[] double32Range(String title) {
-        if (title == null || title.indexOf('[') < 0) return new double[]{0, 0};
+        if (title == null || title.indexOf('[') < 0) return NO_RANGE;
         return RANGES.computeIfAbsent(title, ObjectReader::parseRange);
     }
 
+    private static final double[] NO_RANGE = new double[3];
+
     private static double[] parseRange(String comments) {
         int left = comments.indexOf('[');
-        if (left < 0) return new double[]{0, 0};
+        if (left < 0) return NO_RANGE;
         int right = comments.indexOf(']', left);
-        if (right < 0) return new double[]{0, 0};
+        if (right < 0) return NO_RANGE;
         int comma = comments.indexOf(',', left);
         if (comma < 0 || comma > right) {
             // the first bracket may be a dimension, as in [fN][0,1,12]
             left = comments.indexOf('[', right);
-            if (left < 0) return new double[]{0, 0};
+            if (left < 0) return NO_RANGE;
             right = comments.indexOf(']', left);
-            if (right < 0) return new double[]{0, 0};
+            if (right < 0) return NO_RANGE;
             comma = comments.indexOf(',', left);
-            if (comma < 0 || comma > right) return new double[]{0, 0};
+            if (comma < 0 || comma > right) return NO_RANGE;
         }
         int comma2 = comments.indexOf(',', comma + 1);
         if (comma2 > right) comma2 = -1;
@@ -365,7 +550,7 @@ public final class ObjectReader {
         double factor = 0;
         if (xmin < xmax) factor = bigint / (xmax - xmin);
         if (xmin >= xmax && nbits < 15) xmin = nbits + 0.1;
-        return new double[]{factor, xmin};
+        return new double[]{factor, xmin, xmax};
     }
 
     /** One bound of a range: a number, or one of the spellings of pi GetRange knows. */
@@ -395,20 +580,37 @@ public final class ObjectReader {
         }
     }
 
-    /** n values of a basic type, as the primitive array that fits it. */
+    /** The fBits of a TObject on their own: when it is referenced, the process it was made by comes behind them. */
+    private static long readBits(RBuffer b) {
+        final long bits = b.u32();
+        if ((bits & IS_REFERENCED) != 0) b.u16();
+        return bits;
+    }
+
+    /** n values of a basic type, as the primitive array that all of them fit in. */
     public Object readBasicArray(RBuffer b, int type, int n, String title) {
         switch (type) {
-            case Streamers.K_CHAR, Streamers.K_LEGACYCHAR, Streamers.K_UCHAR: {
+            case Streamers.K_CHAR, Streamers.K_LEGACYCHAR: {
                 return b.bytes(n);
+            }
+            case Streamers.K_UCHAR: {
+                final short[] out = new short[n];
+                for (int i = 0; i < n; i++) out[i] = (short) b.u8();
+                return out;
             }
             case Streamers.K_BOOL: {
                 final boolean[] out = new boolean[n];
                 for (int i = 0; i < n; i++) out[i] = b.bool();
                 return out;
             }
-            case Streamers.K_SHORT, Streamers.K_USHORT: {
+            case Streamers.K_SHORT: {
                 final short[] out = new short[n];
                 for (int i = 0; i < n; i++) out[i] = b.i16();
+                return out;
+            }
+            case Streamers.K_USHORT: {
+                final int[] out = new int[n];
+                for (int i = 0; i < n; i++) out[i] = b.u16();
                 return out;
             }
             case Streamers.K_INT, Streamers.K_COUNTER: {
@@ -418,7 +620,7 @@ public final class ObjectReader {
             }
             case Streamers.K_UINT, Streamers.K_BITS: {
                 final long[] out = new long[n];
-                for (int i = 0; i < n; i++) out[i] = b.u32();
+                for (int i = 0; i < n; i++) out[i] = type == Streamers.K_BITS ? readBits(b) : b.u32();
                 return out;
             }
             case Streamers.K_LONG, Streamers.K_LONG64, Streamers.K_ULONG, Streamers.K_ULONG64: {
@@ -451,16 +653,16 @@ public final class ObjectReader {
     /** The basic type a C++ type name stands for, or 0 when it is not one. */
     public static int basicType(String typeName) {
         return switch (typeName.strip()) {
-            case "char", "Char_t", "signed char" -> Streamers.K_CHAR;
-            case "unsigned char", "UChar_t", "Byte_t" -> Streamers.K_UCHAR;
-            case "short", "Short_t", "short int" -> Streamers.K_SHORT;
-            case "unsigned short", "UShort_t", "unsigned short int" -> Streamers.K_USHORT;
-            case "int", "Int_t" -> Streamers.K_INT;
-            case "unsigned int", "UInt_t", "unsigned" -> Streamers.K_UINT;
+            case "char", "Char_t", "signed char", "int8_t" -> Streamers.K_CHAR;
+            case "unsigned char", "UChar_t", "Byte_t", "uint8_t" -> Streamers.K_UCHAR;
+            case "short", "Short_t", "short int", "int16_t" -> Streamers.K_SHORT;
+            case "unsigned short", "UShort_t", "unsigned short int", "uint16_t" -> Streamers.K_USHORT;
+            case "int", "Int_t", "int32_t" -> Streamers.K_INT;
+            case "unsigned int", "UInt_t", "unsigned", "uint32_t" -> Streamers.K_UINT;
             case "long", "Long_t", "long int" -> Streamers.K_LONG;
-            case "unsigned long", "ULong_t" -> Streamers.K_ULONG;
+            case "unsigned long", "ULong_t", "unsigned long int", "size_t" -> Streamers.K_ULONG;
             case "long long", "Long64_t", "long long int", "int64_t" -> Streamers.K_LONG64;
-            case "unsigned long long", "ULong64_t", "uint64_t" -> Streamers.K_ULONG64;
+            case "unsigned long long", "ULong64_t", "unsigned long long int", "uint64_t" -> Streamers.K_ULONG64;
             case "float", "Float_t" -> Streamers.K_FLOAT;
             case "double", "Double_t" -> Streamers.K_DOUBLE;
             case "Double32_t" -> Streamers.K_DOUBLE32;
@@ -492,136 +694,237 @@ public final class ObjectReader {
         return inner;
     }
 
-    private static boolean isString(String typeName) {
-        final String s = typeName.strip();
-        return s.equals("string") || s.equals("std::string") || s.equals("TString")
-            || s.startsWith("basic_string<char");
+    /**
+     * A type of C++ taken apart by its name, once: what a collection holds follows from nothing else.
+     *
+     * @param number the basic type, 0 when it is not one
+     * @param first  what a collection holds, the keys of a map, or what a pointer points to
+     * @param second the values of a map
+     */
+    record Cpp(String name, Sort sort, int number, Cpp first, Cpp second) {
+        enum Sort { NUMBER, TEXT, SEQUENCE, MAP, POINTER, OBJECT }
+
+        private static final Map<String, Cpp> KNOWN = new ConcurrentHashMap<>();
+        /** What changes nothing in what is written. */
+        private static final Pattern NOISE =
+            Pattern.compile("\\bstd::(?:__\\w+::)?|\\bconst\\b|\\bROOT::VecOps::(?=RVec\\b)|[\\s&]+$");
+
+        static Cpp of(String typeName) {
+            Cpp t = KNOWN.get(typeName);
+            if (t == null) KNOWN.put(typeName, t = parse(NOISE.matcher(typeName).replaceAll("").strip()));
+            return t;
+        }
+
+        private static Cpp parse(String s) {
+            if (s.endsWith("*")) return new Cpp(s, Sort.POINTER, 0, of(s.substring(0, s.length() - 1)), null);
+            final int basic = basicType(s);
+            if (basic != 0) return new Cpp(s, Sort.NUMBER, basic, null, null);
+            final int at = s.endsWith(">") ? s.indexOf('<') : -1;
+            switch (at < 0 ? s : s.substring(0, at).strip()) {
+                case "string", "TString", "basic_string":
+                    return new Cpp(s, Sort.TEXT, 0, null, null);
+                case "vector", "list", "forward_list", "deque", "set", "multiset", "unordered_set", "unordered_multiset", "RVec":
+                    if (at > 0) return new Cpp(s, Sort.SEQUENCE, 0, of(ObjectWriter.templateArguments(s)[0]), null);
+                    break;
+                case "map", "multimap", "unordered_map", "unordered_multimap":
+                    if (at > 0) {
+                        final String[] kv = ObjectWriter.templateArguments(s);
+                        return new Cpp(s, Sort.MAP, 0, of(kv[0]), of(kv[1]));
+                    }
+                    break;
+                case "bitset":
+                    if (at > 0) return new Cpp(s, Sort.SEQUENCE, 0, of("bool"), null);
+                    break;
+                default:
+                    break;
+            }
+            return new Cpp(s, Sort.OBJECT, 0, null, null);
+        }
+
+        /** The class of what a map holds. */
+        String pair() {
+            return "pair<" + first.name + "," + second.name + (second.name.endsWith(">") ? " >" : ">");
+        }
+    }
+
+    /** What a pair has when the file does not describe it: two members, of the types it is named after. */
+    static Streamers.Info pair(String className) {
+        final String s = Cpp.of(className).name();
+        if (!s.startsWith("pair<")) return null;
+        final String[] kv = ObjectWriter.templateArguments(s);
+        return new Streamers.Info(className, "", ObjectWriter.pairChecksum(kv[0], kv[1]), 0,
+            List.of(member("first", kv[0]), member("second", kv[1])), null);
+    }
+
+    private static Streamers.Element member(String name, String typeName) {
+        final Cpp t = Cpp.of(typeName);
+        final String kind;
+        final int type;
+        switch (t.sort()) {
+            case NUMBER -> {
+                kind = "TStreamerBasicType";
+                type = t.number();
+            }
+            case TEXT -> {
+                final boolean own = t.name().equals("TString");
+                kind = own ? "TStreamerString" : "TStreamerSTLstring";
+                type = own ? Streamers.K_TSTRING : Streamers.K_STLSTRING;
+            }
+            case SEQUENCE, MAP -> {
+                kind = "TStreamerSTL";
+                type = Streamers.K_STL;
+            }
+            case POINTER -> {
+                kind = "TStreamerObjectAnyPointer";
+                type = Streamers.K_ANYPP;
+            }
+            default -> {
+                kind = "TStreamerObjectAny";
+                type = Streamers.K_ANY;
+            }
+        }
+        return new Streamers.Element(kind, name, "", type, 0, 0, 0, new int[5], t.name(), 0, "", "", 0, 0, null);
     }
 
     /**
-     * An STL sequence: its header (with the member-wise bit), then its size
-     * and its elements. Numbers come back as a primitive array, strings as a
-     * List of String, objects as a List of RObject.
+     * An STL collection behind its header, which says whether its objects
+     * were written one by one or member by member. Numbers come back as a
+     * primitive array, strings as a List of String, objects as a List of
+     * RObject, what a map holds as a List of two-element Lists (key, value),
+     * and collections of collections as a List of any of these.
      */
-    public Object readSTL(RBuffer b, String typeName, int stlType, int ctype) {
-        final RBuffer.Header h = b.header();
-        final String inner = innerType(typeName);
-        try {
-            if (stlType == 6 || stlType == 7 || typeName.strip().startsWith("map") || typeName.contains("::map<")) {
-                return readMap(b, typeName, h);
-            }
-            if (h.memberWise()) {
-                int innerVersion = b.u16();
-                long checksum = 0;
-                if (innerVersion == 0) checksum = b.u32();
-                final int n = b.i32();
-                Streamers.Info info = checksum != 0 ? streamers.byChecksum(checksum) : null;
-                if (info == null) info = streamers.find(inner, innerVersion);
-                final List<RObject> objects = new ArrayList<>(n);
-                for (int i = 0; i < n; i++) objects.add(new RObject(inner, innerVersion));
-                if (info == null) throw new IllegalStateException("no description of " + inner + " in the file");
-                readMemberWise(b, info, objects);
-                return new ArrayList<Object>(objects);
-            }
-            final int n = b.i32();
-            int basic = ctype > 0 && ctype < Streamers.K_OFFSET_L ? ctype : basicType(inner);
-            if (basic != 0) return readBasicArray(b, basic, n, "");
-            if (isString(inner)) {
-                final List<Object> out = new ArrayList<>(n);
-                for (int i = 0; i < n; i++) out.add(b.tstring());
-                return out;
-            }
-            final List<Object> out = new ArrayList<>(n);
-            final String cls = stripPointer(inner);
-            final boolean pointers = inner.strip().endsWith("*");
-            for (int i = 0; i < n; i++) out.add(pointers ? readObjectAny(b) : readClass(b, cls));
-            return out;
-        } finally {
-            b.end(h);
+    public Object readSTL(RBuffer b, String typeName, int ctype) {
+        final Front f = new Front();
+        final Object v = collection(b, Cpp.of(typeName), ctype, f);
+        f.end(b, typeName);
+        return v;
+    }
+
+    /** A std::string on its own, behind a header or not. */
+    private static String readText(RBuffer b) {
+        if (b.headedStrings(1)) b.header();
+        return b.tstring();
+    }
+
+    /** One collection behind what stands in front of it: how many elements it has, and those. */
+    private Object collection(RBuffer b, Cpp type, int ctype, Front f) {
+        // a pointer to a collection is written as what it points to
+        final Cpp t = type.sort() == Cpp.Sort.POINTER ? type.first() : type;
+        f.pass(b, Integer.MAX_VALUE);
+        final int n = b.i32();
+        if (n < 0 || n > b.remaining() && !f.memberWise()) {
+            throw new IllegalStateException("a " + t.name() + " of " + n + " elements where " + b.remaining() + " bytes are left");
         }
+        if (t.sort() == Cpp.Sort.MAP) {
+            final List<Object> out = new ArrayList<>(n);
+            if (f.memberWise()) {
+                for (RObject p : apart(b, t.pair(), n, f)) out.add(Arrays.asList(p.get("first"), p.get("second")));
+            } else {
+                for (int i = 0; i < n; i++) {
+                    final Object key = value(b, t.first());
+                    out.add(Arrays.asList(key, value(b, t.second())));
+                }
+            }
+            return out;
+        }
+        if (t.sort() != Cpp.Sort.SEQUENCE) {
+            // a name given to a collection, of which nothing is known but that it holds numbers
+            if (ctype > 0 && ctype < Streamers.K_OFFSET_L && ctype != Streamers.K_CHARSTAR) return readBasicArray(b, ctype, n, "");
+            throw new IllegalStateException("collections of type " + t.name() + " are not read by this reader");
+        }
+        return f.memberWise() ? new ArrayList<Object>(apart(b, t.first().name(), n, f)) : values(b, t.first(), ctype, n);
+    }
+
+    /** n objects whose members come one after the other: the first one of all of them, then the second one, ... */
+    private List<RObject> apart(RBuffer b, String className, int n, Front f) {
+        final Streamers.Info info = described(className, f.version, f.checksum);
+        if (info == null) throw new IllegalStateException("no description of " + className + " in the file");
+        if (n > b.remaining() && !info.elements().isEmpty()) {
+            throw new IllegalStateException(n + " objects of class " + className + " where " + b.remaining() + " bytes are left");
+        }
+        final List<RObject> objects = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) objects.add(new RObject(className, f.version));
+        readMemberWise(b, info, objects);
+        return objects;
+    }
+
+    /** n values of a type, one after the other as a collection holds them. */
+    private Object values(RBuffer b, Cpp type, int ctype, int n) {
+        int basic = type.number();
+        if (basic == 0 && type.sort() == Cpp.Sort.OBJECT && ctype > 0 && ctype < Streamers.K_OFFSET_L
+            && ctype != Streamers.K_CHARSTAR && !streamers.knows(type.name())) {
+            basic = ctype; // an enumeration, or another name of a number
+        }
+        if (basic != 0) return readBasicArray(b, basic, n, "");
+        final List<Object> out = new ArrayList<>(n);
+        switch (type.sort()) {
+            case TEXT -> {
+                final boolean one = n > 0 && b.headedStrings(n);
+                if (one) b.header();
+                for (int i = 0; i < n; i++) out.add(one ? b.tstring() : readText(b));
+            }
+            case SEQUENCE, MAP -> {
+                final Front f = new Front();
+                for (int i = 0; i < n; i++) out.add(collection(b, type, 0, f));
+                f.end(b, type.name());
+            }
+            case POINTER -> {
+                if (type.first().sort() == Cpp.Sort.NUMBER) {
+                    throw new IllegalStateException("collections of " + type.name() + " are not read by this reader");
+                }
+                for (int i = 0; i < n; i++) out.add(readObjectAny(b));
+            }
+            default -> {
+                for (int i = 0; i < n; i++) out.add(readClass(b, type.name()));
+            }
+        }
+        return out;
+    }
+
+    private Object value(RBuffer b, Cpp type) {
+        return type.number() != 0 ? readBasic(b, type.number(), "") : ((List<?>) values(b, type, 0, 1)).get(0);
     }
 
     /** All the first members of n objects, then all the second ones, ... */
     private void readMemberWise(RBuffer b, Streamers.Info info, List<RObject> objects) {
         final int n = objects.size();
+        if (n == 0) return;
         for (Streamers.Element e : info.elements()) {
             final int t = e.type();
-            if (e.isBase()) {
-                // TObject and TNamed bases (TStreamerBase gives them types 66 and
-                // 67) are streamed whole for each object in turn, by their own
-                // Streamer; only the other bases are spread member by member.
-                if (t == Streamers.K_TOBJECT || e.name().equals("TObject")) {
-                    for (int i = 0; i < n; i++) objects.get(i).members.putAll(readTObject(b).members);
+            if (e.isBase() && !e.name().equals("TNamed") && !BY_HAND.contains(e.name())) {
+                // A base is spread member by member as well, unless it is written
+                // by a Streamer of its own: then it is there whole for each object,
+                // as TObject and TNamed always are.
+                final Streamers.Info base = streamers.find(e.name(), e.baseVersion(), e.baseChecksum());
+                if (!whole(b, e.name(), base == null ? e.baseVersion() : base.version(), n)) {
+                    if (base == null) throw new IllegalStateException("no description of base " + e.name() + " in the file");
+                    readMemberWise(b, base, objects);
                     continue;
                 }
-                if (t == Streamers.K_TNAMED || e.name().equals("TNamed")) {
-                    for (int i = 0; i < n; i++) objects.get(i).members.putAll(readTNamed(b).members);
-                    continue;
-                }
-                final Streamers.Info base = streamers.find(e.name(), e.baseVersion());
-                if (base == null) {
-                    throw new IllegalStateException("no description of base " + e.name() + " in the file");
-                }
-                readMemberWise(b, base, objects);
-                continue;
-            }
-            if (t > 0 && t < Streamers.K_OFFSET_L) {
+            } else if (!e.isBase() && t > 0 && t < Streamers.K_OFFSET_L && t != Streamers.K_CHARSTAR && !e.isSTL()) {
                 for (int i = 0; i < n; i++) objects.get(i).members.put(e.name(), readBasic(b, t, e.title()));
                 continue;
             }
-            for (int i = 0; i < n; i++) objects.get(i).members.put(e.name(), readElement(b, e, objects.get(i)));
+            final List<Object> values = readElements(b, e, n, objects);
+            for (int i = 0; i < n; i++) put(objects.get(i), e, values.get(i));
         }
     }
 
-    /** std::map, read as a List of two-element Lists (key, value), member-wise as ROOT writes it. */
-    private Object readMap(RBuffer b, String typeName, RBuffer.Header h) {
-        if (h.memberWise()) {
-            final int innerVersion = b.u16();
-            if (innerVersion == 0) b.u32();
-        }
-        final int n = b.i32();
-        final String args = innerType(typeName.replaceFirst("^(std::)?(multi)?map", "vector"));
-        final String full = typeName.substring(typeName.indexOf('<') + 1, typeName.lastIndexOf('>'));
-        int depth = 0;
-        int comma = -1;
-        for (int i = 0; i < full.length(); i++) {
-            final char c = full.charAt(i);
-            if (c == '<') depth++;
-            else if (c == '>') depth--;
-            else if (c == ',' && depth == 0) {
-                comma = i;
-                break;
+    /** Whether n objects of a class come next, each behind a header of its own. */
+    private boolean whole(RBuffer b, String className, int version, int n) {
+        final int start = b.position();
+        boolean all = true;
+        for (int i = 0; i < n && all; i++) {
+            all = b.headed();
+            if (all) {
+                final RBuffer.Header h = b.header();
+                final Streamers.Info of = h.checksum() == 0 ? null : streamers.byChecksum(h.checksum());
+                all = h.version() != 0 ? h.version() == version : of != null && of == streamers.find(className, version, h.checksum());
+                b.end(h);
             }
         }
-        final String keyType = comma < 0 ? args : full.substring(0, comma).strip();
-        String valueType = comma < 0 ? args : full.substring(comma + 1).strip();
-        // map<K,V,Compare,Allocator>: only the second argument is the value
-        // (TFormula's map<TString,int,TFormulaParamOrder> took "int,TFormulaParamOrder" for its type).
-        depth = 0;
-        for (int i = 0; i < valueType.length(); i++) {
-            final char c = valueType.charAt(i);
-            if (c == '<') depth++;
-            else if (c == '>') depth--;
-            else if (c == ',' && depth == 0) {
-                valueType = valueType.substring(0, i).strip();
-                break;
-            }
-        }
-        final List<Object> keys = new ArrayList<>(n);
-        final List<Object> values = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) keys.add(readValue(b, keyType));
-        for (int i = 0; i < n; i++) values.add(readValue(b, valueType));
-        final List<Object> out = new ArrayList<>(n);
-        for (int i = 0; i < n; i++) out.add(List.of(keys.get(i), values.get(i)));
-        return out;
-    }
-
-    private Object readValue(RBuffer b, String type) {
-        final int basic = basicType(type);
-        if (basic != 0) return readBasic(b, basic, "");
-        if (isString(type)) return b.tstring();
-        if (type.contains("<")) return readSTL(b, type, 1, 0);
-        return readClass(b, type);
+        b.position(start);
+        return all;
     }
 
     /* ---- the classes ROOT streams by hand ------------------------------------------------ */
@@ -655,19 +958,16 @@ public final class ObjectReader {
         return o;
     }
 
-    private List<Object> readTList(RBuffer b) {
+    private List<Object> readTList(RBuffer b, String className) {
         final RBuffer.Header h = b.header();
         final RList out = new RList();
-        out.className = "TList";
+        out.className = className;
         if (h.version() > 3) {
             out.bits = readTObject(b).number("fBits");
             out.name = b.tstring();
             final int n = b.i32();
             for (int i = 0; i < n; i++) {
-                objStringBits = RList.BITS;
-                final Object item = readObjectAny(b);
-                if (item instanceof String && objStringBits != RList.BITS) out.stringBits.put(out.size(), objStringBits);
-                out.add(item);
+                readItem(b, out);
                 int nch = b.u8();
                 if (h.version() > 4 && nch == 255) nch = b.i32();
                 b.skip(nch);
@@ -684,26 +984,55 @@ public final class ObjectReader {
         if (h.version() > 1) out.name = b.tstring();
         final int n = b.i32();
         b.i32(); // fLowerBound
-        for (int i = 0; i < n; i++) out.add(readObjectAny(b));
+        for (int i = 0; i < n; i++) readItem(b, out);
         b.end(h);
         return out;
     }
 
-    /** The bits of the last TObjString read, for the list holding it. */
-    private long objStringBits = RList.BITS;
+    /** The next item of a list, which keeps what a TObjString has beside its text. */
+    private void readItem(RBuffer b, RList out) {
+        lastText = null;
+        final Object item = readObjectAny(b);
+        if (item instanceof String && lastText != null) {
+            final long bits = lastText.number("fBits");
+            final long id = lastText.number("fUniqueID");
+            if (bits != RList.BITS) out.stringBits.put(out.size(), bits);
+            if (id != 0) out.stringIds.put(out.size(), id);
+        }
+        out.add(item);
+    }
+
+    /** TMap::Streamer: TObject, name, how many there are, then every key and its value behind a tag; as Lists of the two. */
+    private List<Object> readTMap(RBuffer b) {
+        final RBuffer.Header h = b.header();
+        final RList out = new RList();
+        out.className = "TMap";
+        if (h.version() > 2) out.bits = readTObject(b).number("fBits");
+        if (h.version() > 1) out.name = b.tstring();
+        final int n = b.i32();
+        for (int i = 0; i < n; i++) {
+            final Object key = readObjectAny(b);
+            out.add(Arrays.asList(key, readObjectAny(b)));
+        }
+        b.end(h);
+        return out;
+    }
+
+    /** The TObject that the last TObjString read is, for the list holding it. */
+    private RObject lastText;
 
     private String readTObjString(RBuffer b) {
         final RBuffer.Header h = b.header();
-        objStringBits = readTObject(b).number("fBits");
+        lastText = readTObject(b);
         final String s = b.tstring();
         b.end(h);
         return s;
     }
 
     /** TObject::kHasUUID: the reference carries a TUUID string rather than a process id. */
-    private static final long HAS_UUID = 1L << 7;
+    static final long HAS_UUID = 1L << 7;
     /** TClonesArray::kBypassStreamer: the objects were written member by member. */
-    private static final long BYPASS_STREAMER = 1L << 12;
+    static final long BYPASS_STREAMER = 1L << 12;
 
     /**
      * TClonesArray::Streamer: TObject, name, "Class;version", the count and the
@@ -722,6 +1051,7 @@ public final class ObjectReader {
         }
         if (h.version() > 1) out.name = b.tstring();
         String cls = b.tstring();
+        out.of = cls;
         int classVersion = 0;
         final int semi = cls.indexOf(';');
         if (semi >= 0) {
@@ -756,8 +1086,9 @@ public final class ObjectReader {
     /**
      * TMatrixTSym::Streamer, which ROOT writes by hand: the TMatrixTBase
      * members by that class's description (at the version of the symmetric
-     * matrix), then only the upper triangle, row by row, without counts. The
-     * lower triangle is filled back by symmetry, as ROOT does on reading.
+     * matrix), then only the upper triangle, row by row, without counts and
+     * outside what the header counts. The lower triangle is filled back by
+     * symmetry, as ROOT does on reading.
      */
     private RObject readTMatrixTSym(RBuffer b, String className) {
         final RBuffer.Header h = b.header();
@@ -771,6 +1102,11 @@ public final class ObjectReader {
             return o;
         }
         readMembers(b, base, o);
+        if (h.counted() && b.position() != h.end()) {
+            o.members.put("@unread", explained(className + " v" + h.version(), b.position() - h.start(), h.end() - h.start()));
+            b.end(h);
+            return o;
+        }
         final int rows = o.integer("fNrows");
         final int cols = o.integer("fNcols");
         final double[] all = new double[Math.max(0, rows * cols)];
@@ -791,7 +1127,6 @@ public final class ObjectReader {
         } else {
             o.members.put("fElements", all);
         }
-        b.end(h);
         return o;
     }
 
@@ -807,6 +1142,43 @@ public final class ObjectReader {
         final long[] uids = new long[n];
         for (int i = 0; i < n; i++) uids[i] = b.u32();
         o.members.put("fUIDs", uids);
+        b.end(h);
+        return o;
+    }
+
+    /**
+     * TExMap::Streamer: numbers filed under numbers. How many there are, then the hash, the key and the value of each one;
+     * version 3 has the size of the table in front of them, and the place in the table in front of each.
+     */
+    private RObject readTExMap(RBuffer b) {
+        final RBuffer.Header h = b.header();
+        final RObject o = new RObject("TExMap", h.version());
+        o.members.putAll(readTObject(b).members);
+        final boolean placed = h.version() > 2;
+        if (placed) o.members.put("fSize", b.i32());
+        final int n = b.i32();
+        o.members.put("fTally", n);
+        final long needed = (long) n * (placed ? 28 : 24);
+        final long there = h.counted() ? h.end() - b.position() : Math.min(needed, b.remaining());
+        if (n < 0 || needed != there) {
+            o.members.put("@unread", "TExMap v" + h.version() + " has " + there + " bytes for its " + n + " numbers, not " + needed);
+            b.end(h);
+            return o;
+        }
+        final int[] slots = new int[placed ? n : 0];
+        final long[] hashes = new long[n];
+        final long[] keys = new long[n];
+        final long[] values = new long[n];
+        for (int i = 0; i < n; i++) {
+            if (placed) slots[i] = b.i32();
+            hashes[i] = b.i64();
+            keys[i] = b.i64();
+            values[i] = b.i64();
+        }
+        if (placed) o.members.put("slots", slots);
+        o.members.put("hashes", hashes);
+        o.members.put("keys", keys);
+        o.members.put("values", values);
         b.end(h);
         return o;
     }
@@ -867,17 +1239,22 @@ public final class ObjectReader {
         int nevBufSize = b.i32();
         if (nevBufSize < 0) {
             nevBufSize = -nevBufSize;
-            b.u8(); // fIOBits
+            o.members.put("fIOBits", b.u8());
         }
         o.members.put("fNevBufSize", nevBufSize);
         final int nevBuf = b.i32();
         o.members.put("fNevBuf", nevBuf);
         final int last = b.i32();
         o.members.put("fLast", last);
-        int flag = b.i8();
-        if (flag >= 80) flag -= 80;
+        int flag = b.u8();
+        // the places of the entries may be left out, to be made again from how many elements they have
+        final boolean made = flag >= 80;
+        if (made) {
+            flag -= 80;
+            o.members.put("placesLeftOut", true);
+        }
         int[] offsets = null;
-        if (flag != 0 && flag % 10 != 2) {
+        if (!made && flag != 0 && flag % 10 != 2) {
             if (nevBuf > 0) {
                 final int n = b.i32();
                 offsets = (int[]) readBasicArray(b, Streamers.K_INT, n, "");

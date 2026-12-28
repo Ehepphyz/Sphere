@@ -3,6 +3,7 @@ package com.sphere.core.clhep.genfun;
 import com.sphere.core.hepmc3.cxx.StdStreams;
 
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * CLHEP's Genfun::SymToArgAdaptor (SymToArgAdaptor.hh, .icc): F evaluated at f_expression(a), with one of
@@ -11,13 +12,16 @@ import java.util.function.Function;
 public class SymToArgAdaptor<F extends AbsFunction> extends AbsFunction {
 
     private final F _function;
+    private final UnaryOperator<F> _clone;
     private final AbsFunction _f_expression;
     private final Function<F, Parameter> _parameterFetchMethod;
     private final AbsFunction _p_expression;
 
-    public SymToArgAdaptor(F function, AbsFunction f_expression, Function<F, Parameter> parameterFetchMethod,
-                           AbsFunction p_expression) {
-        _function = ParamToArgAdaptor.copyOf(function);
+    /** clone is F's own copy(), such as {@code Gaussian::copy}. */
+    public SymToArgAdaptor(F function, UnaryOperator<F> clone, AbsFunction f_expression,
+                           Function<F, Parameter> parameterFetchMethod, AbsFunction p_expression) {
+        _clone = clone;
+        _function = clone.apply(function);
         _f_expression = f_expression.copy();
         _parameterFetchMethod = parameterFetchMethod;
         _p_expression = p_expression.copy();
@@ -26,7 +30,8 @@ public class SymToArgAdaptor<F extends AbsFunction> extends AbsFunction {
     }
 
     public SymToArgAdaptor(SymToArgAdaptor<F> right) {
-        _function = ParamToArgAdaptor.copyOf(right._function);
+        _clone = right._clone;
+        _function = _clone.apply(right._function);
         _f_expression = right._f_expression.copy();
         _parameterFetchMethod = right._parameterFetchMethod;
         _p_expression = right._p_expression.copy();

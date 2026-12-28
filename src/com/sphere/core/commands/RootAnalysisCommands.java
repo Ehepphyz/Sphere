@@ -1,6 +1,5 @@
 package com.sphere.core.commands;
 
-import com.sphere.utils.AppLogger;
 
 /**
  * TMVA, RooFit, PROOF and the Python bridge.

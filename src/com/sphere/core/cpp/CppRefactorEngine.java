@@ -17,44 +17,6 @@ public final class CppRefactorEngine {
     public record RefactorResult(boolean success, String message) {}
 
     /**
-     * Renames a localized target code symbol asynchronously using active Clangd LSP server pipes.
-     * * @param backend    The active backend instance holding the target process pipes.
-     * @param filePath   Absolute path to the target source file.
-     * @param offset     The active character caret position offset within the editor panel viewport.
-     * @param newName    The replacement identifier name.
-     * @return A RefactorResult payload indicating engine execution status.
-     */
-    public static RefactorResult renameSymbol(CppIntellisenseBackend backend, String filePath, int offset, String newName) {
-        if (backend == null || !backend.isRunning()) {
-            return new RefactorResult(false, "Refactor aborted: Clangd language server backend is not active.");
-        }
-        if (filePath == null || newName == null || newName.isBlank()) {
-            return new RefactorResult(false, "Refactor aborted: Invalid configuration properties provided.");
-        }
-
-        try {
-            // Standard JSON-RPC payload assembly matching the LSP TextDocument/Rename specification matrix
-            // Note: In your full pipeline, pass this payload to your backend router channel: backend.sendRpcRequest(...)
-            String jsonRpcPayload = String.format(
-                "{\"jsonrpc\":\"2.0\",\"id\":%d,\"method\":\"textDocument/rename\"," +
-                "\"params\":{\"textDocument\":{\"uri\":\"file:///%s\"},\"position\":%d,\"newName\":\"%s\"}}",
-                System.currentTimeMillis(), filePath.replace("\\", "/"), offset, newName.trim()
-            );
-
-            // Mocking structural ingestion pipeline integration until full payload handshakes are attached
-            boolean communicationAck = true; 
-
-            if (communicationAck) {
-                return new RefactorResult(true, String.format("Symbol successfully renamed to '%s' via Clangd LSP pipeline.", newName.trim()));
-            } else {
-                return new RefactorResult(false, "Language server rejected the structural rename payload parameters.");
-            }
-        } catch (Exception ex) {
-            return new RefactorResult(false, "Structural LSP engine error: " + ex.getMessage());
-        }
-    }
-
-    /**
      * Extracts a selected block of code into a standalone functional definition subroutine.
      */
     public RefactorResult extractFunction(String file, int startLine, int endLine, String functionName) {

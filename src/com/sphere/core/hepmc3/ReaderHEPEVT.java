@@ -14,7 +14,7 @@ import java.util.List;
  * of x y z t (or, with the option "vertices_positions_are_absent", one line
  * of status id daughters px py pz m).
  */
-public class ReaderHEPEVT extends Reader {
+public final class ReaderHEPEVT extends Reader {
 
     private final CInput in;
     private final boolean isStream;

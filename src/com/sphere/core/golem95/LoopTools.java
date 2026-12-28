@@ -12,10 +12,11 @@ import java.util.regex.Pattern;
  * and the other digits the momenta's indices, so dd0012 is B^{4,4}(1,2) and ee00003 is C^{5,5}(3).
  *
  * <p>The momenta follow Golem95's g*0i: LoopTools' first propagator, the one whose momentum is 0, is Golem95's
- * propagator N, and index i stands for the momentum r_i of Golem95's propagator i (LoopTools' k_i). Unlike the
- * g*0i, which copy the name into a buffer one character too short for the highest rank of A, B, C and D (aa00,
- * bb001, cc0000 and dd00001 become aa0, bb00, cc000 and dd0000, the third of which stops the program), every
- * rank Golem95 has is read here, D form factors (dd000000) included.
+ * propagator N, and index i stands for the momentum r_i of Golem95's propagator i (LoopTools' k_i). The g*0i of
+ * Golem95 1.3.4 copied the name into a buffer one character too short for the highest rank of A, B, C and D
+ * (aa00, bb001, cc0000 and dd00001 became aa0, bb00, cc000 and dd0000, the third of which stopped the program);
+ * Sphere's, the carried Fortran and its Java port, are corrected. Every rank Golem95 has is read here, those the
+ * g*0i do not take (dd000000) included.
  */
 public final class LoopTools {
 

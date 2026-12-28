@@ -1,17 +1,17 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootActions.Def;
-import com.sphere.components.rootview.RootPadPainter.AxisRef;
-import com.sphere.components.rootview.RootPadPainter.View;
-import com.sphere.components.rootview.RootScene.Axis;
-import com.sphere.components.rootview.RootScene.GeoMesh;
-import com.sphere.components.rootview.RootScene.Geometry;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Group;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootActions.Def;
+import com.sphere.core.commands.components.rootview.RootPadPainter.View;
+import com.sphere.core.commands.components.rootview.RootScene.Axis;
+import com.sphere.core.commands.components.rootview.RootScene.GeoMesh;
+import com.sphere.core.commands.components.rootview.RootScene.Geometry;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Group;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.core.hepstats.Tabulated;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -20,14 +20,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.DoubleBinaryOperator;
+import java.util.function.DoubleUnaryOperator;
 
-import static com.sphere.components.rootview.RootActions.b;
-import static com.sphere.components.rootview.RootActions.d;
-import static com.sphere.components.rootview.RootActions.def;
-import static com.sphere.components.rootview.RootActions.find;
-import static com.sphere.components.rootview.RootActions.i;
-import static com.sphere.components.rootview.RootActions.look;
-import static com.sphere.components.rootview.RootActions.s;
+import static com.sphere.core.commands.components.rootview.RootActions.b;
+import static com.sphere.core.commands.components.rootview.RootActions.d;
+import static com.sphere.core.commands.components.rootview.RootActions.def;
+import static com.sphere.core.commands.components.rootview.RootActions.find;
+import static com.sphere.core.commands.components.rootview.RootActions.i;
+import static com.sphere.core.commands.components.rootview.RootActions.look;
+import static com.sphere.core.commands.components.rootview.RootActions.s;
 
 /**
  * The functions of the data classes' menus, done by Sphere: TH1, TH2, TH3,
@@ -220,13 +221,22 @@ final class RootDataActions {
         return name.startsWith("_") ? h.name + name : name;
     }
 
-    /** A function's value at (x, y), from its formula and parameters; null when they were not sent. */
+    /** A function's value at (x, y), from its formula and parameters, or from the values it is known by; null without either. */
     static DoubleBinaryOperator evaluator(Hist f) {
+        final DoubleBinaryOperator formula = formula(f);
+        return formula != null ? formula : evaluator(f.byValues());
+    }
+
+    private static DoubleBinaryOperator evaluator(Tabulated values) {
+        return values == null ? null : (x, y) -> values.applyAsDouble(new double[]{x, y});
+    }
+
+    private static DoubleBinaryOperator formula(Hist f) {
         if (f.formula == null || f.formula.isBlank()) return null;
         try {
             final RootFormula rf = RootFormula.parse(f.formula);
-            final double[] p = f.parameters != null ? f.parameters : rf.parameters() == 0 ? new double[0] : null;
-            if (p == null || p.length < rf.parameters()) return null;
+            final double[] p = rf.arranged(f.parameters, f.parameterNames);
+            if (p == null) return null;
             return (x, y) -> rf.eval(x, y, p);
         } catch (RuntimeException e) {
             return null;
@@ -235,18 +245,16 @@ final class RootDataActions {
 
     /** The function sampled again on npx points over [lo, hi], as TF1 paints itself. */
     static void resample(Hist f, double lo, double hi, int npx, int npy, double ylo, double yhi) {
-        final DoubleBinaryOperator e = evaluator(f);
+        DoubleBinaryOperator e = formula(f);
         if (e == null) {
-            if (f.dim == 1 && lo >= f.x.lo && hi <= f.x.hi && npx > 1) {
-                final double[] v = new double[npx];
-                final Axis a = axis(npx, lo, hi, f.x.title);
-                for (int i = 0; i < npx; i++) v[i] = interpolate(f, a.center(i));
-                f.x = a;
-                f.v = v;
-                f.err = null;
-                return;
+            final Tabulated values = f.byValues();
+            e = evaluator(values);
+            if (e == null || !values.reaches(new double[]{lo, ylo}) || !values.reaches(new double[]{hi, yhi})) {
+                throw new IllegalStateException(f.name + " is known here by its values, over the range it was drawn on only: "
+                    + "run the function with the ROOT engine");
             }
-            throw new IllegalStateException("the parameters of " + f.name + " were not exported: run the function with the ROOT engine");
+            // what is drawn next is read from them, and so must be what comes after
+            if (f.known == null) f.known = f.drawn();
         }
         if (f.dim == 2) {
             final Axis ax = axis(npx, lo, hi, f.x.title);
@@ -264,20 +272,6 @@ final class RootDataActions {
             f.v = v;
         }
         f.err = null;
-    }
-
-    /** A sampled curve's value between its samples. */
-    static double interpolate(Hist f, double x) {
-        final int n = f.nx();
-        if (n == 0) return 0;
-        if (x <= f.x.center(0)) return f.at(0, 0);
-        if (x >= f.x.center(n - 1)) return f.at(n - 1, 0);
-        for (int i = 0; i + 1 < n; i++) {
-            final double a = f.x.center(i);
-            final double b = f.x.center(i + 1);
-            if (x >= a && x <= b) return f.at(i, 0) + (f.at(i + 1, 0) - f.at(i, 0)) * (x - a) / (b - a);
-        }
-        return 0;
     }
 
     /** The point of a graph nearest the mouse, in pixels; -1 when none. */
@@ -743,9 +737,12 @@ final class RootDataActions {
         final Hist named = functionNamed(t, formula);
         if (named != null) {
             f = RootFormula.parse(named.formula);
-            if (start == null && named.parameters != null) start = named.parameters.clone();
+            if (start == null && named.parameters != null) {
+                start = f.arranged(named.parameters, named.parameterNames);
+                if (start != null) start = start.clone();
+            }
         } else {
-            f = RootFormula.parse(formula);
+            f = RootFormula.typed(formula);
         }
         final boolean likelihood = o.contains("L");
         final boolean ignore = o.contains("W");
@@ -868,6 +865,7 @@ final class RootDataActions {
         }
         rows.add(new String[]{"#chi2", Double.toString(res.chi2()), Integer.toString(res.ndf())});
         rows.add(new String[]{"#prob", Double.toString(res.prob())});
+        fn.fitResults.addAll(rows);
         if (it instanceof Hist h) {
             if (!o.contains("+")) h.fits.clear();
             if (draw) h.fits.add(fn);
@@ -878,7 +876,7 @@ final class RootDataActions {
             if (draw) g.fits.add(fn);
             g.fitResults.clear();
             g.fitResults.addAll(rows);
-        } else if (it instanceof Graph2D g && draw) {
+        } else if (it instanceof Graph2D && draw) {
             fn.option = "SURF SAME";
             show(t, fn, "SURF1");
         }
@@ -1413,7 +1411,10 @@ final class RootDataActions {
     /** A function's derivative (order 1) or its integral from the low end (order -1), as a graph. */
     static Graph curveOf(Hist f, String name, String title, int order) {
         final int n = Math.max(2, f.nx());
-        final DoubleBinaryOperator e = evaluator(f);
+        final DoubleBinaryOperator formula = formula(f);
+        final Tabulated values = formula == null ? f.byValues() : null;
+        final DoubleBinaryOperator e = formula != null ? formula : evaluator(values);
+        if (e == null) throw new IllegalStateException("too few values of " + f.name + " are known: run it with the ROOT engine");
         final double[] x = new double[n];
         final double[] y = new double[n];
         final double lo = f.x.lo;
@@ -1422,30 +1423,41 @@ final class RootDataActions {
         if (order > 0) {
             final double h = 1e-3 * (hi - lo) / n;
             for (int i = 0; i < n; i++) {
-                if (e != null) {
+                if (values != null) {
+                    final double[] at = {x[i]};
+                    y[i] = values.covers(at) ? values.gradient(at).scalar() : Double.NaN;
+                } else {
                     // Five points, as TF1::Derivative's Richardson step.
                     y[i] = (-e.applyAsDouble(x[i] + 2 * h, 0) + 8 * e.applyAsDouble(x[i] + h, 0)
                         - 8 * e.applyAsDouble(x[i] - h, 0) + e.applyAsDouble(x[i] - 2 * h, 0)) / (12 * h);
-                } else {
-                    final double a = interpolate(f, Math.max(lo, x[i] - (hi - lo) / n));
-                    final double b = interpolate(f, Math.min(hi, x[i] + (hi - lo) / n));
-                    y[i] = (b - a) / (Math.min(hi, x[i] + (hi - lo) / n) - Math.max(lo, x[i] - (hi - lo) / n));
                 }
             }
         } else {
+            // Where the function has no value it adds nothing, and nothing is drawn.
+            final DoubleUnaryOperator at = t -> e.applyAsDouble(t, 0);
+            final int cells = 10;
             double sum = 0;
-            final int fine = 20;
+            double size = 0;
+            double fa = at.applyAsDouble(lo);
+            y[0] = Double.isFinite(fa) ? 0 : Double.NaN;
             for (int i = 1; i < n; i++) {
-                final double step = (x[i] - x[i - 1]) / fine;
-                for (int k = 0; k < fine; k++) {
-                    final double a = x[i - 1] + k * step;
-                    final double b = a + step;
-                    final double fa = e != null ? e.applyAsDouble(a, 0) : interpolate(f, a);
-                    final double fm = e != null ? e.applyAsDouble(0.5 * (a + b), 0) : interpolate(f, 0.5 * (a + b));
-                    final double fb = e != null ? e.applyAsDouble(b, 0) : interpolate(f, b);
-                    sum += step * (fa + 4 * fm + fb) / 6;
+                boolean told = false;
+                for (int k = 0; k < cells; k++) {
+                    final double a = x[i - 1] + (x[i] - x[i - 1]) * k / cells;
+                    final double b = x[i - 1] + (x[i] - x[i - 1]) * (k + 1) / cells;
+                    final double fm = at.applyAsDouble(0.5 * (a + b));
+                    final double fb = at.applyAsDouble(b);
+                    final double about = Math.abs((b - a) / 6 * (fa + 4 * fm + fb));
+                    size = Double.isFinite(about) ? Math.max(size, about) : size;
+                    final double part = integral(at, a, b, fa, fm, fb, 1e-10 * size, 14);
+                    if (Double.isFinite(part)) {
+                        sum += part;
+                        size = Math.max(size, Math.abs(sum));
+                        told = true;
+                    }
+                    fa = fb;
                 }
-                y[i] = sum;
+                y[i] = told || Double.isFinite(fa) ? sum : Double.NaN;
             }
         }
         final Graph g = new Graph();
@@ -1459,6 +1471,27 @@ final class RootDataActions {
         g.lineWidth = Math.max(1, f.lineWidth);
         g.xTitle = f.x.title;
         return g;
+    }
+
+    /**
+     * The integral of a function over [a, b] from its values at both ends and in the middle, the interval cut in two, at
+     * most so many times, as long as this changes it by more than enough: a steep fall, a jump or the edge of where the
+     * function has a value gets the small steps it needs. Not a number when it has no value in the whole interval.
+     */
+    private static double integral(DoubleUnaryOperator f, double a, double b, double fa, double fm, double fb, double enough, int cuts) {
+        final double m = 0.5 * (a + b);
+        final double fl = f.applyAsDouble(0.5 * (a + m));
+        final double fr = f.applyAsDouble(0.5 * (m + b));
+        double left = (m - a) / 6 * (fa + 4 * fl + fm);
+        double right = (b - m) / 6 * (fm + 4 * fr + fb);
+        final double off = (left + right - (b - a) / 6 * (fa + 4 * fm + fb)) / 15;
+        if (Math.abs(off) <= enough) return left + right + off;
+        if (Double.isNaN(fa) && Double.isNaN(fl) && Double.isNaN(fm) && Double.isNaN(fr) && Double.isNaN(fb)) return Double.NaN;
+        if (cuts > 0) {
+            left = integral(f, a, m, fa, fl, fm, 0.5 * enough, cuts - 1);
+            right = integral(f, m, b, fm, fr, fb, 0.5 * enough, cuts - 1);
+        }
+        return Double.isFinite(left) ? Double.isFinite(right) ? left + right : left : right;
     }
 
     /* ------------------------------------------------------------------ */

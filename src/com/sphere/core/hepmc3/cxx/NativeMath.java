@@ -312,7 +312,7 @@ public final class NativeMath {
         final SymbolLookup libm;
         String library;
         if (windows) {
-            libm = SymbolLookup.libraryLookup("ucrtbase", arena);
+            libm = NativeCalls.library("ucrtbase", arena);
             library = "the Universal C Runtime (ucrtbase)";
         } else if (mac) {
             libm = linker.defaultLookup();
@@ -322,30 +322,30 @@ public final class NativeMath {
             library = "the GNU C library (libm.so.6)";
         }
         final FunctionDescriptor d1 = FunctionDescriptor.of(ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE);
-        exp = linker.downcallHandle(find(libm, "exp"), d1);
-        log = linker.downcallHandle(find(libm, "log"), d1);
-        log10 = linker.downcallHandle(find(libm, "log10"), d1);
-        sin = linker.downcallHandle(find(libm, "sin"), d1);
-        cos = linker.downcallHandle(find(libm, "cos"), d1);
-        asin = linker.downcallHandle(find(libm, "asin"), d1);
-        atan = linker.downcallHandle(find(libm, "atan"), d1);
-        pow = linker.downcallHandle(find(libm, "pow"),
+        exp = NativeCalls.function(find(libm, "exp"), d1);
+        log = NativeCalls.function(find(libm, "log"), d1);
+        log10 = NativeCalls.function(find(libm, "log10"), d1);
+        sin = NativeCalls.function(find(libm, "sin"), d1);
+        cos = NativeCalls.function(find(libm, "cos"), d1);
+        asin = NativeCalls.function(find(libm, "asin"), d1);
+        atan = NativeCalls.function(find(libm, "atan"), d1);
+        pow = NativeCalls.function(find(libm, "pow"),
             FunctionDescriptor.of(ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE));
-        tan = linker.downcallHandle(find(libm, "tan"), d1);
-        acos = linker.downcallHandle(find(libm, "acos"), d1);
-        sinh = linker.downcallHandle(find(libm, "sinh"), d1);
-        cosh = linker.downcallHandle(find(libm, "cosh"), d1);
-        tanh = linker.downcallHandle(find(libm, "tanh"), d1);
-        atan2 = linker.downcallHandle(find(libm, "atan2"),
+        tan = NativeCalls.function(find(libm, "tan"), d1);
+        acos = NativeCalls.function(find(libm, "acos"), d1);
+        sinh = NativeCalls.function(find(libm, "sinh"), d1);
+        cosh = NativeCalls.function(find(libm, "cosh"), d1);
+        tanh = NativeCalls.function(find(libm, "tanh"), d1);
+        atan2 = NativeCalls.function(find(libm, "atan2"),
             FunctionDescriptor.of(ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE));
-        hypot = linker.downcallHandle(find(libm, "hypot"),
+        hypot = NativeCalls.function(find(libm, "hypot"),
             FunctionDescriptor.of(ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE, ValueLayout.JAVA_DOUBLE));
         final FunctionDescriptor f1 = FunctionDescriptor.of(ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT);
-        logf = linker.downcallHandle(find(libm, "logf"), f1);
-        expf = linker.downcallHandle(find(libm, "expf"), f1);
-        sinf = linker.downcallHandle(find(libm, "sinf"), f1);
-        cosf = linker.downcallHandle(find(libm, "cosf"), f1);
-        atan2f = linker.downcallHandle(find(libm, "atan2f"),
+        logf = NativeCalls.function(find(libm, "logf"), f1);
+        expf = NativeCalls.function(find(libm, "expf"), f1);
+        sinf = NativeCalls.function(find(libm, "sinf"), f1);
+        cosf = NativeCalls.function(find(libm, "cosf"), f1);
+        atan2f = NativeCalls.function(find(libm, "atan2f"),
             FunctionDescriptor.of(ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
         if (!x64) {
             // Apple Silicon and Windows on ARM: long double is double; Linux on aarch64 has a 128-bit
@@ -362,9 +362,9 @@ public final class NativeMath {
             // MinGW's long double functions are in a static library: run their x87 instructions here
             final MemorySegment page = Executable.load(linker, true,
                 Executable.slots(X87.minGwTrig(X87.FSIN), X87.minGwTrig(X87.FCOS), X87.minGwAsin()));
-            sinl = linker.downcallHandle(Executable.slot(page, 0), unary);
-            cosl = linker.downcallHandle(Executable.slot(page, 1), unary);
-            asinl = linker.downcallHandle(Executable.slot(page, 2), unary);
+            sinl = NativeCalls.function(Executable.slot(page, 0), unary);
+            cosl = NativeCalls.function(Executable.slot(page, 1), unary);
+            asinl = NativeCalls.function(Executable.slot(page, 2), unary);
             powl = null;
             hostDescription = library + " for double; the x87 instructions of MinGW's sinl, cosl and asinl for long double";
         } else {
@@ -374,10 +374,10 @@ public final class NativeMath {
                 X87.sysvAdapter(find(libm, "cosl").address(), 1),
                 X87.sysvAdapter(find(libm, "asinl").address(), 1),
                 X87.sysvAdapter(find(libm, "powl").address(), 2)));
-            sinl = linker.downcallHandle(Executable.slot(page, 0), unary);
-            cosl = linker.downcallHandle(Executable.slot(page, 1), unary);
-            asinl = linker.downcallHandle(Executable.slot(page, 2), unary);
-            powl = linker.downcallHandle(Executable.slot(page, 3), binary);
+            sinl = NativeCalls.function(Executable.slot(page, 0), unary);
+            cosl = NativeCalls.function(Executable.slot(page, 1), unary);
+            asinl = NativeCalls.function(Executable.slot(page, 2), unary);
+            powl = NativeCalls.function(Executable.slot(page, 3), binary);
             hostDescription = library + ", its long double functions on the x87 80-bit format";
         }
         // check the long double functions once: sin(0.5) and asin(0.5) must be what they are
@@ -392,7 +392,7 @@ public final class NativeMath {
         RuntimeException last = null;
         for (String n : names) {
             try {
-                return SymbolLookup.libraryLookup(n, arena);
+                return NativeCalls.library(n, arena);
             } catch (RuntimeException e) {
                 last = e;
             }
@@ -435,14 +435,14 @@ public final class NativeMath {
             if (code.length > PAGE) throw new IllegalStateException("the code does not fit its page");
             final MemorySegment page;
             if (windows) {
-                final SymbolLookup k32 = SymbolLookup.libraryLookup("kernel32", Arena.global());
-                final MethodHandle valloc = linker.downcallHandle(find(k32, "VirtualAlloc"),
+                final SymbolLookup k32 = NativeCalls.library("kernel32", Arena.global());
+                final MethodHandle valloc = NativeCalls.function(find(k32, "VirtualAlloc"),
                     FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
                         ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
-                final MethodHandle vprotect = linker.downcallHandle(find(k32, "VirtualProtect"),
+                final MethodHandle vprotect = NativeCalls.function(find(k32, "VirtualProtect"),
                     FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
                         ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
-                final MethodHandle flush = linker.downcallHandle(find(k32, "FlushInstructionCache"),
+                final MethodHandle flush = NativeCalls.function(find(k32, "FlushInstructionCache"),
                     FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
                 // MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE
                 page = mapped((MemorySegment) valloc.invokeExact(MemorySegment.NULL, PAGE, 0x3000, 0x04));
@@ -460,10 +460,10 @@ public final class NativeMath {
                 }
             } else {
                 final SymbolLookup libc = linker.defaultLookup();
-                final MethodHandle mmap = linker.downcallHandle(find(libc, "mmap"),
+                final MethodHandle mmap = NativeCalls.function(find(libc, "mmap"),
                     FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
                         ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_LONG));
-                final MethodHandle mprotect = linker.downcallHandle(find(libc, "mprotect"),
+                final MethodHandle mprotect = NativeCalls.function(find(libc, "mprotect"),
                     FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.JAVA_INT));
                 final boolean mac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
                 // PROT_READ | PROT_WRITE; MAP_PRIVATE | MAP_ANONYMOUS
@@ -480,7 +480,7 @@ public final class NativeMath {
         /** The page, or the failure of VirtualAlloc (NULL) and mmap (MAP_FAILED). */
         private static MemorySegment mapped(MemorySegment page) {
             if (page.address() == 0 || page.address() == -1L) throw new IllegalStateException("no memory for the code");
-            return page.reinterpret(PAGE);
+            return NativeCalls.bytes(page, PAGE);
         }
     }
 

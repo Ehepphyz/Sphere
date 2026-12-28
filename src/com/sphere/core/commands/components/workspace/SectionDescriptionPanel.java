@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -13,12 +13,13 @@ import java.awt.*;
  * Interactive input configuration layout capturing, measuring, and summarizing 
  * abstract scientific profiles or high-level descriptive project outlines.
  */
-public class SectionDescriptionPanel extends JPanel {
+public final class SectionDescriptionPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JTextArea txtDescription;
     private final JLabel lblWordCount;
     private final JButton btnAutoSummary;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public SectionDescriptionPanel(ProjectManifest manifest) {
         setLayout(new BorderLayout(0, 6));

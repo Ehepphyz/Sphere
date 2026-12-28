@@ -1,6 +1,6 @@
 package com.sphere.core.python.env;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

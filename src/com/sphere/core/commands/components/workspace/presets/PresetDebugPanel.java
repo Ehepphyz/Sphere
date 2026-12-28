@@ -1,7 +1,7 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.ProjectManifest;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.ProjectManifest;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.fonts.FontLoader;
@@ -19,10 +19,11 @@ import java.util.Objects;
  * Diagnostic tracking console viewport layout displaying ongoing validation anomalies,
  * experiment configuration profiles, and active preset alignment metrics.
  */
-public class PresetDebugPanel extends JPanel {
+public final class PresetDebugPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final WorkspaceManager workspaceManager;
-    private final ProjectManifest projectManifest;
+    private final transient WorkspaceManager workspaceManager;
+    private final transient ProjectManifest projectManifest;
 
     private final DefaultTableModel rulesTableModel;
     private final JLabel lblExperimentValue;
@@ -33,7 +34,7 @@ public class PresetDebugPanel extends JPanel {
     private final JLabel lblStatusText;
     private final JButton btnRefreshTelemetry;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     private final PresetLogPanel console;
 

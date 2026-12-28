@@ -1,6 +1,6 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
 import com.sphere.core.snn.Snn;
 
 import java.io.BufferedReader;

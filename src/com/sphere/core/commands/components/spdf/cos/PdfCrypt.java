@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -33,6 +33,8 @@ public final class PdfCrypt {
 
     /** Thrown when the password given does not open the document. */
     public static final class PasswordException extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
         public PasswordException(String m) {
             super(m);
         }

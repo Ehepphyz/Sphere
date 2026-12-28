@@ -273,7 +273,6 @@ public final class HistCompare {
 
         double chi2 = 0;
         if (uu) {
-            final double sum = sum1 + sum2;
             for (int i = iStart; i <= iEnd; ++i) {
                 for (int j = jStart; j <= jEnd; ++j) {
                     for (int k = kStart; k <= kEnd; ++k) {

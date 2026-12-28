@@ -763,7 +763,7 @@ public final class GraphTrainer {
             order[i] = i;
         }
         Arrays.sort(order, (a, b) -> Double.compare(score[b], score[a]));
-        double sig = 0, bkg = 0, area = 0, tp = 0, fp = 0;
+        double sig = 0, bkg = 0, area = 0, tp = 0;
         for (int i = 0; i < n; i++) {
             final double wi = w == null ? 1 : w[i];
             if (y[i] == 1) {
@@ -791,7 +791,6 @@ public final class GraphTrainer {
             }
             area += dfp * (tp + dtp / 2);
             tp += dtp;
-            fp += dfp;
             i = j;
         }
         return area / (sig * bkg);

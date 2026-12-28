@@ -8,7 +8,7 @@ import java.util.List;
  * this one takes over its history, so its jets answer area questions
  * directly.
  */
-public class ClusterSequenceArea extends ClusterSequenceAreaBase {
+public final class ClusterSequenceArea extends ClusterSequenceAreaBase {
 
     private static final LimitedWarning RANGE_WARNINGS = new LimitedWarning();
     private static final LimitedWarning EXPLICIT_GHOSTS_REPEATS_WARNINGS = new LimitedWarning();

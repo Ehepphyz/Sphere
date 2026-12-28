@@ -1,11 +1,10 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.utils.AppLogger;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,9 +32,10 @@ import com.sphere.ui.SPTabbedPaneUI;
  * layout; a field the user fills in replaces the default it stands for, so the
  * window never forces anyone through a form to get a project.
  */
-public class ProjectCreatorWindow extends JFrame {
+public final class ProjectCreatorWindow extends JFrame {
+    private static final long serialVersionUID = 1L;
 
-    private final ProjectCreationCallback generationCallback;
+    private final transient ProjectCreationCallback generationCallback;
 
     private JTextField txtProjectName;
     private JComboBox<String> cmbExperiment;
@@ -47,15 +47,15 @@ public class ProjectCreatorWindow extends JFrame {
     private JTextArea txtFiles;
     private JTextArea txtCMake;
     private JTextArea txtEnvironment;
-    private final Map<String, JCheckBox> moduleToggles = new LinkedHashMap<>();
-    private final Map<String, JTextField> moduleFolders = new LinkedHashMap<>();
-    private final Map<String, JTextField> moduleFiles = new LinkedHashMap<>();
-    private final Map<String, JTextArea> moduleContents = new LinkedHashMap<>();
+    private final transient Map<String, JCheckBox> moduleToggles = new LinkedHashMap<>();
+    private final transient Map<String, JTextField> moduleFolders = new LinkedHashMap<>();
+    private final transient Map<String, JTextField> moduleFiles = new LinkedHashMap<>();
+    private final transient Map<String, JTextArea> moduleContents = new LinkedHashMap<>();
 
     private JButton btnSave;
     private JButton btnCancel;
     private AnimProgressBar progressOverlayIndicator;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     private static final String WORKSPACE_ROOT_DIRECTORY = "WorkSpace";
     private static final Pattern INVALID_NAME_PATTERN = Pattern.compile("[\\\\/:*?\"<>|\\s]");
@@ -85,7 +85,7 @@ public class ProjectCreatorWindow extends JFrame {
     private static String[] experiments() {
         List<String> all = new ArrayList<>();
         all.add(NO_EXPERIMENT);
-        all.addAll(com.sphere.components.WorkspaceManager.DEFAULT_PREFIXES.keySet());
+        all.addAll(com.sphere.core.commands.components.WorkspaceManager.DEFAULT_PREFIXES.keySet());
         all.add("Custom");
         return all.toArray(new String[0]);
     }

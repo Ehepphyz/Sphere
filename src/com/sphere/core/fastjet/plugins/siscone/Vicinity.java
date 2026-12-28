@@ -85,7 +85,7 @@ class Vicinity {
         pcx = parent.eta;
         pcy = parent.phi;
         for (int i = 0; i < nPart; i++) appendToVicinity(plist.get(i));
-        StdAlgorithms.sort(vicinity, (a, b) -> a.angle < b.angle);
+        StdAlgorithms.sort(vicinity, Elm[]::new, (a, b) -> a.angle < b.angle);
         vicinitySize = vicinity.size();
     }
 

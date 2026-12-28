@@ -21,7 +21,7 @@ import java.util.TreeMap;
  * (several incoming particles, or a status or position); otherwise the
  * particle names its single mother.
  */
-public class WriterAscii extends Writer {
+public final class WriterAscii extends Writer {
 
     private final COutput out;
     private final boolean ownsFile;

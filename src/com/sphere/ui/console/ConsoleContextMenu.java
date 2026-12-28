@@ -247,7 +247,7 @@ public final class ConsoleContextMenu {
         globalSnapshot.addActionListener(e -> printSnapshot(null));
         fileSnapshot.addActionListener(e -> printSnapshot(host.activeFile()));
         copySnapshot.addActionListener(e -> {
-            com.sphere.components.ClipboardBridge.write(snapshotText());
+            com.sphere.core.commands.components.ClipboardBridge.write(snapshotText());
             host.log(LogLevel.INFO, "Snapshot copied to clipboard.");
         });
         clearDiags.addActionListener(e -> {

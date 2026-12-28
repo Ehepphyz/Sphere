@@ -8,7 +8,7 @@ import java.util.List;
  * fastjet::ClusterSequenceActiveAreaExplicitGhosts. A jet's area is the
  * number of ghosts it holds times the area of a ghost.
  */
-public class ClusterSequenceActiveAreaExplicitGhosts extends ClusterSequenceAreaBase {
+public final class ClusterSequenceActiveAreaExplicitGhosts extends ClusterSequenceAreaBase {
 
     private static final LimitedWarning WARNINGS = new LimitedWarning();
 

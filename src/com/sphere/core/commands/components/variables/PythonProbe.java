@@ -1,4 +1,4 @@
-package com.sphere.components.variables;
+package com.sphere.core.commands.components.variables;
 
 /**
  * Collects a Python script's variables without the script knowing.

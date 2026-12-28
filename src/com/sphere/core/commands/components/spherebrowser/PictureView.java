@@ -1,6 +1,6 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -46,10 +46,11 @@ import java.util.function.DoubleFunction;
  * (1:1) F (fit) R / Shift-R (turn 90°) H V (mirror) L (loupe) I (theme paper).
  */
 public final class PictureView extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private BufferedImage image;
-    private final DoubleFunction<BufferedImage> vector;
-    private BufferedImage sharp;
+    private transient BufferedImage image;
+    private final transient DoubleFunction<BufferedImage> vector;
+    private transient BufferedImage sharp;
     private double sharpScale;
     private double zoom = 1;
     private double angle;
@@ -63,7 +64,7 @@ public final class PictureView extends JPanel {
     private Point mouse;
     private final Canvas canvas = new Canvas();
     private final JLabel status = new JLabel(" ");
-    private final Consumer<String> report;
+    private final transient Consumer<String> report;
     private final JSlider rotation = new JSlider(-180, 180, 0);
     private boolean fitted;
 
@@ -229,6 +230,8 @@ public final class PictureView extends JPanel {
     }
 
     private final class Canvas extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private Point pressed;
         private double cx0;
         private double cy0;
@@ -438,8 +441,8 @@ public final class PictureView extends JPanel {
         }
     }
 
-    private BufferedImage invertedOf;
-    private BufferedImage invertedSource;
+    private transient BufferedImage invertedOf;
+    private transient BufferedImage invertedSource;
 
     /** The picture re-inked on the theme's paper, made once per picture. */
     private BufferedImage inverted(BufferedImage src) {

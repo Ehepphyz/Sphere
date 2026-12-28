@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import java.util.Arrays;
 import java.util.zip.DataFormatException;
@@ -68,7 +68,6 @@ public final class ZstdBlock {
         private final int end;
         private int at;
         private boolean checksum;
-        private int windowSize;
 
         /** The three most recent offsets a sequence may refer to instead of its own. */
         private int rep1 = 1;
@@ -94,31 +93,16 @@ public final class ZstdBlock {
             this.checksum = (descriptor & 0x04) != 0;
             final int dictionaryFlag = descriptor & 0x03;
 
+            // The window's size is passed over: the output is one array, where every match finds its bytes
             if (!singleSegment) {
-                final int window = u8(src, at++);
-                final int exponent = 10 + (window >>> 3);
-                final int mantissa = window & 0x07;
-                final long base = 1L << exponent;
-                windowSize = (int) Math.min(Integer.MAX_VALUE,
-                                            base + (base / 8) * mantissa);
+                at++;
             }
 
             final int[] dictionaryBytes = {0, 1, 2, 4};
             at += dictionaryBytes[dictionaryFlag];
 
-            int contentBytes = contentSizeFlag == 0 ? (singleSegment ? 1 : 0)
-                             : 1 << contentSizeFlag;
-            long contentSize = 0;
-            for (int i = 0; i < contentBytes; i++) {
-                contentSize |= ((long) u8(src, at + i)) << (8 * i);
-            }
-            if (contentBytes == 2) {
-                contentSize += 256;
-            }
-            at += contentBytes;
-            if (singleSegment) {
-                windowSize = (int) Math.min(Integer.MAX_VALUE, contentSize);
-            }
+            // So is the content's: the caller gives an array of the size it expects
+            at += contentSizeFlag == 0 ? (singleSegment ? 1 : 0) : 1 << contentSizeFlag;
         }
 
         int decode(byte[] out, int written) throws DataFormatException {

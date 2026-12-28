@@ -364,7 +364,7 @@ public class FlavNeutraliser {
     /** The first, non-recursive variant: the closest candidates in turn. */
     void useCandidates(PseudoJet jetI, double uij, int ihStep, List<Candidate> candidates, double refScale) {
         for (Candidate c : candidates) c.u = neutralisationDistance(jetI, c.jet, refScale);
-        StdSort.sort(candidates, BY_U_DECREASING);
+        StdSort.sort(candidates, Candidate[]::new, BY_U_DECREASING);
         while (!candidates.isEmpty()) {
             final Candidate current = candidates.get(candidates.size() - 1);
             if (current.u >= uij) break;
@@ -382,7 +382,7 @@ public class FlavNeutraliser {
     void useCandidatesRecursive(PseudoJet jetI, double uij, int ihStep, List<Candidate> candidates,
                                 double refScale, PseudoJet exclude) {
         for (Candidate c : candidates) c.u = neutralisationDistance(jetI, c.jet, refScale);
-        StdSort.sort(candidates, BY_U);
+        StdSort.sort(candidates, Candidate[]::new, BY_U);
         final double[] us = new double[candidates.size()];
         final PseudoJet[] ks = new PseudoJet[candidates.size()];
         for (int n = 0; n < candidates.size(); n++) {

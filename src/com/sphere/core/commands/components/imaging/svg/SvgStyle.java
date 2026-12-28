@@ -1,4 +1,4 @@
-package com.sphere.components.imaging.svg;
+package com.sphere.core.commands.components.imaging.svg;
 
 import java.awt.BasicStroke;
 import java.awt.Color;

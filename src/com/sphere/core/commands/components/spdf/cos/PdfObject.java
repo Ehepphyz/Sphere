@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 /**
  * Any value of a PDF file: the COS layer every other part of spdf reads and

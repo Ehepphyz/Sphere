@@ -1,22 +1,23 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.cos.PdfCrypt;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfString;
-import com.sphere.components.spdf.edit.EditHistory;
-import com.sphere.components.spdf.edit.FontResolver;
-import com.sphere.components.spdf.edit.PageOps;
-import com.sphere.components.spdf.edit.Redactor;
-import com.sphere.components.spdf.edit.RichText;
-import com.sphere.components.spdf.font.PdfFont;
-import com.sphere.components.spdf.render.PageRenderer;
-import com.sphere.components.spdf.render.TextGlyph;
-import com.sphere.components.spdf.text.Insights;
-import com.sphere.components.spdf.text.PageText;
-import com.sphere.components.spdf.text.SmartSearch;
-import com.sphere.components.spdf.text.TextBlock;
+import com.sphere.core.commands.components.spdf.cos.PdfCrypt;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.edit.EditHistory;
+import com.sphere.core.commands.components.spdf.edit.FontResolver;
+import com.sphere.core.commands.components.spdf.edit.PageOps;
+import com.sphere.core.commands.components.spdf.edit.Redactor;
+import com.sphere.core.commands.components.spdf.edit.RichText;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.render.PageRenderer;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.text.Insights;
+import com.sphere.core.commands.components.spdf.text.PageText;
+import com.sphere.core.commands.components.spdf.text.SmartSearch;
+import com.sphere.core.commands.components.spdf.text.TextBlock;
+import com.sphere.utils.FileLists;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -48,7 +49,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -91,17 +91,18 @@ import javax.swing.filechooser.FileNameExtensionFilter;
  * document says, and commands in plain words (Ctrl+K). Everything is pure
  * Java: the PDF engine underneath reads, draws and writes PDF by itself.
  */
-public final class SpdfPanel extends JPanel implements com.sphere.components.CoderPanel {
+public final class SpdfPanel extends JPanel implements com.sphere.core.commands.components.CoderPanel {
+    private static final long serialVersionUID = 1L;
 
     /** Opens a picture of the PDF in Sphere Image; SphereCoder opens it in a tab beside the PDF. */
     public interface ImageEditorHost {
         void open(java.awt.image.BufferedImage image, String name,
-                  com.sphere.components.imaging.ImageEditorPanel.Link link);
+                  com.sphere.core.commands.components.imaging.ImageEditorPanel.Link link);
     }
 
-    private ImageEditorHost imageHost;
+    private transient ImageEditorHost imageHost;
     /** The pictures of the document: selecting, editing in Sphere Image, replacing, inserting... */
-    final ImageTools images = new ImageTools(this);
+    final transient ImageTools images = new ImageTools(this);
 
     public void setImageEditorHost(ImageEditorHost host) {
         imageHost = host;
@@ -128,8 +129,8 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
         return new Color(0xE5, 0x39, 0x35);
     }
 
-    SpdfDoc doc;
-    private RenderService render;
+    transient SpdfDoc doc;
+    private transient RenderService render;
     final PdfView view;
     final SidePanel side;
     final FormatBar format;
@@ -138,15 +139,15 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
     private final JLabel pageLabel = new JLabel(" ");
     private final JLabel zoomLabel = new JLabel(" ");
     private final JTextField pageField = new JTextField(3);
-    private final Map<PdfView.Tool, JToggleButton> toolButtons = new LinkedHashMap<>();
+    private final transient Map<PdfView.Tool, JToggleButton> toolButtons = new LinkedHashMap<>();
     private final JToggleButton nightButton;
     private final CommandOverlay commands;
     private final JLayeredPane layers = new JLayeredPane();
     private final JPanel main = new JPanel(new BorderLayout());
-    private final Deque<double[]> back = new ArrayDeque<>();
-    private Insights insights;
+    private final transient Deque<double[]> back = new ArrayDeque<>();
+    private transient Insights insights;
     private boolean insightsRunning;
-    private Runnable titleListener = () -> { };
+    private transient Runnable titleListener = () -> { };
     private final Timer statusClear;
     private boolean pendingFit;
     private String query = "";
@@ -156,7 +157,7 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
     Color drawColor = new Color(0xD32F2F);
     float drawWidth = 2f;
     boolean fillShapes;
-    RichText.Style lastStyle = new RichText.Style("Arial", false, false, false, false, 12, 0, 0, null);
+    transient RichText.Style lastStyle = new RichText.Style("Arial", false, false, false, false, 12, 0, 0, null);
 
     public SpdfPanel() {
         super(new BorderLayout());
@@ -1013,7 +1014,7 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
             if (i == null) {
                 i = new PdfDict();
                 doc.pdf.trailer().put("Info", doc.history.add(i));
-            } else if (doc.pdf.trailer().getRaw("Info") instanceof com.sphere.components.spdf.cos.PdfRef ref) {
+            } else if (doc.pdf.trailer().getRaw("Info") instanceof com.sphere.core.commands.components.spdf.cos.PdfRef ref) {
                 doc.history.touch(ref.num);
                 i = (PdfDict) doc.pdf.getObject(ref.num);
             }
@@ -1278,7 +1279,7 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
                     view.selEnd = h.end();
                     List<float[]> quads = view.selectionQuads();
                     if (!quads.isEmpty()) {
-                        com.sphere.components.spdf.edit.Annotator.markup(doc.history, doc.page(e.getKey()), e.getKey(),
+                        com.sphere.core.commands.components.spdf.edit.Annotator.markup(doc.history, doc.page(e.getKey()), e.getKey(),
                                                                          "Highlight", quads, highlightColor, null);
                         count++;
                     }
@@ -1515,11 +1516,13 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
 
     /** The command palette: type in words, see what will happen, press Enter. */
     private final class CommandOverlay extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         private final JTextField field = new JTextField();
         private final JLabel meaning = new JLabel(" ");
         private final DefaultListModel<String> model = new DefaultListModel<>();
         private final JList<String> list = new JList<>(model);
-        private final SpdfCommands interpreter = new SpdfCommands(SpdfPanel.this);
+        private final transient SpdfCommands interpreter = new SpdfCommands(SpdfPanel.this);
 
         CommandOverlay() {
             super(new BorderLayout(0, 4));
@@ -1671,6 +1674,8 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
     /* ================================================================= drop */
 
     private final class FileDrop extends TransferHandler {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public boolean canImport(TransferSupport s) {
             return s.isDataFlavorSupported(DataFlavor.javaFileListFlavor);
@@ -1679,8 +1684,7 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
         @Override
         public boolean importData(TransferSupport s) {
             try {
-                @SuppressWarnings("unchecked")
-                Collection<File> files = (Collection<File>) s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                List<File> files = FileLists.of(s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor));
                 for (File f : files) {
                     if (f.getName().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
                         open(f.toPath());
@@ -1689,7 +1693,7 @@ public final class SpdfPanel extends JPanel implements com.sphere.components.Cod
                 }
                 // a picture dropped on a page goes onto it, where it was dropped
                 for (File f : files) {
-                    if (doc != null && com.sphere.components.imaging.ImageFileIO.isImage(f)) {
+                    if (doc != null && com.sphere.core.commands.components.imaging.ImageFileIO.isImage(f)) {
                         java.awt.Point at = s.isDrop() ? s.getDropLocation().getDropPoint() : null;
                         if (at != null && s.getComponent() != view) {
                             at = SwingUtilities.convertPoint(s.getComponent(), at, view);

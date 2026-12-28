@@ -1,8 +1,8 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
-import com.sphere.components.rootview.RootAxis;
-import com.sphere.components.rootview.RootHistogram;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.rootview.RootAxis;
+import com.sphere.core.commands.components.rootview.RootHistogram;
 import com.sphere.core.rootlab.hist.LabAxis;
 import com.sphere.core.rootlab.hist.LabHist;
 

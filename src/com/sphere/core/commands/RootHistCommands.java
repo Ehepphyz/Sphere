@@ -1,6 +1,5 @@
 package com.sphere.core.commands;
 
-import com.sphere.utils.AppLogger;
 
 /**
  * Histograms, graphs, functions, fits and math.

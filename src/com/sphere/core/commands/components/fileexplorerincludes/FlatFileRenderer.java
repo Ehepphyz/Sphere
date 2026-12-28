@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -14,7 +14,8 @@ import java.io.File;
  * integrated hover tracking feedback, and vertical icon-on-top layout architecture.
  * Fully isolated from default Look and Feel background clearing side effects.
  */
-public class FlatFileRenderer extends JPanel implements ListCellRenderer<File> {
+public final class FlatFileRenderer extends JPanel implements ListCellRenderer<File> {
+    private static final long serialVersionUID = 1L;
 
     private final JLabel iconLabel;
     private final JLabel textLabel;

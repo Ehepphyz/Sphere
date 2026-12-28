@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 import java.io.ByteArrayOutputStream;
 import java.lang.ref.SoftReference;
@@ -72,16 +72,16 @@ public final class PdfStream extends PdfDict {
     }
 
     public static byte[] deflate(byte[] data) {
-        Deflater d = new Deflater(Deflater.BEST_COMPRESSION);
-        d.setInput(data);
-        d.finish();
         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(64, data.length / 3));
         byte[] buf = new byte[65536];
-        while (!d.finished()) {
-            int n = d.deflate(buf);
-            out.write(buf, 0, n);
+        try (Deflater d = new Deflater(Deflater.BEST_COMPRESSION)) {
+            d.setInput(data);
+            d.finish();
+            while (!d.finished()) {
+                int n = d.deflate(buf);
+                out.write(buf, 0, n);
+            }
         }
-        d.end();
         return out.toByteArray();
     }
 

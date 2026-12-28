@@ -1,4 +1,4 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import java.util.List;
 

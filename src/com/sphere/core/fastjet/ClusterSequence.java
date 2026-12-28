@@ -24,7 +24,7 @@ import java.util.function.Consumer;
  * {@link Precision#DD} mode those distances are held to 106 bits as well, so
  * dcut and ycut comparisons are made at that precision.
  */
-public class ClusterSequence {
+public sealed class ClusterSequence permits ClusterSequenceAreaBase {
 
     /** History markers, as in the C++. */
     public static final int INVALID = -3;

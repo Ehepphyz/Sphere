@@ -1,8 +1,8 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 import com.sphere.fonts.FontLoader;
 import com.sphere.theme.ThemePalette;
 
@@ -376,6 +376,8 @@ final class VaultLook {
 
     /** A flat button that paints its own rounded background. */
     static class FlatButton extends JButton {
+        private static final long serialVersionUID = 1L;
+
         private final boolean primary;
 
         FlatButton(String text, Icon icon, String tip, boolean primary) {
@@ -459,6 +461,8 @@ final class VaultLook {
 
     /** A pill that can be turned on and off. */
     static class Chip extends JToggleButton {
+        private static final long serialVersionUID = 1L;
+
         Color dot;
         String glyph;
 
@@ -545,6 +549,8 @@ final class VaultLook {
 
     /** A text field with a ghost text and its own flat frame. */
     static class Field extends JTextField {
+        private static final long serialVersionUID = 1L;
+
         String ghost;
         String glyph;
         boolean invalid;
@@ -554,7 +560,7 @@ final class VaultLook {
             setOpaque(false);
             setFont(ui(Font.PLAIN, 12f));
             setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
-            com.sphere.components.ClipboardBridge.install(this);
+            com.sphere.core.commands.components.ClipboardBridge.install(this);
             restyle();
         }
 
@@ -625,6 +631,8 @@ final class VaultLook {
      * out, so a row of chips wraps instead of running off a narrow side panel.
      */
     static final class WrapLayout extends FlowLayout {
+        private static final long serialVersionUID = 1L;
+
         WrapLayout(int align, int hgap, int vgap) {
             super(align, hgap, vgap);
         }
@@ -680,6 +688,8 @@ final class VaultLook {
      * under every text area, whatever setOpaque says.
      */
     static class Text extends javax.swing.JTextArea {
+        private static final long serialVersionUID = 1L;
+
         private final Color fill;
 
         Text(String text, Font font, Color color, Color fill) {
@@ -743,6 +753,8 @@ final class VaultLook {
      * runs whether or not the component is opaque, so neither paints here.
      */
     static final class ClearScroll extends javax.swing.JScrollPane {
+        private static final long serialVersionUID = 1L;
+
         ClearScroll(Component view, int vertical, int horizontal) {
             super(view, vertical, horizontal);
             setOpaque(false);
@@ -782,6 +794,8 @@ final class VaultLook {
      * the right edge.
      */
     static final class Column extends javax.swing.JPanel implements javax.swing.Scrollable {
+        private static final long serialVersionUID = 1L;
+
         Column(java.awt.LayoutManager layout) {
             super(layout);
             setOpaque(false);

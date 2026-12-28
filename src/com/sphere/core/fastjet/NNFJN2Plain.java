@@ -1,6 +1,8 @@
 package com.sphere.core.fastjet;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
@@ -20,7 +22,7 @@ public final class NNFJN2Plain<B extends NNFJBriefJet<B>> {
 
     private final Function<? super PseudoJet, ? extends B> factory;
     private final boolean dd;
-    private Object[] bj;
+    private ArrayList<B> bj;
     private double[] nnH;
     private double[] nnL;
     private int[] nn;
@@ -46,7 +48,7 @@ public final class NNFJN2Plain<B extends NNFJBriefJet<B>> {
 
     public void start(List<PseudoJet> jets) {
         n = jets.size();
-        bj = new Object[n];
+        bj = new ArrayList<>(Collections.nCopies(n, null));
         nnH = new double[n];
         nnL = new double[n];
         nn = new int[n];
@@ -152,9 +154,8 @@ public final class NNFJN2Plain<B extends NNFJBriefJet<B>> {
         computeDiJ(b);
     }
 
-    @SuppressWarnings("unchecked")
     private B jet(int slot) {
-        return (B) bj[slot];
+        return bj.get(slot);
     }
 
     /** d_iJ of a slot: its NN distance times the smaller momentum factor. */
@@ -194,7 +195,7 @@ public final class NNFJN2Plain<B extends NNFJBriefJet<B>> {
 
     private void initJet(int slot, PseudoJet jet, int jetIndex) {
         final B b = factory.apply(jet);
-        bj[slot] = b;
+        bj.set(slot, b);
         index[slot] = jetIndex;
         nnH[slot] = b.geometricalBeamDistance();
         nnL[slot] = b.lowWord();
@@ -202,7 +203,7 @@ public final class NNFJN2Plain<B extends NNFJBriefJet<B>> {
     }
 
     private void copySlot(int from, int to) {
-        bj[to] = bj[from];
+        bj.set(to, bj.get(from));
         nnH[to] = nnH[from];
         nnL[to] = nnL[from];
         nn[to] = nn[from];

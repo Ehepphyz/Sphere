@@ -590,85 +590,85 @@ final class CoreTests {
     }
 
     static int testMass(TestContext c) throws Exception {
-        final ReaderAsciiHepMC2 asciiIn = new ReaderAsciiHepMC2("inputMass.hepmc");
-        if (asciiIn.failed()) return 1;
-        final WriterAsciiHepMC2 asciiOut = new WriterAsciiHepMC2("testMass1.out");
-        int icount = 0;
-        int numGoodEvents = 0;
-        double x1;
-        double x2;
-        double q;
-        double xf1;
-        double xf2;
         final GenEvent evt = new GenEvent();
         final COStream cout = c.cout;
-        while (!asciiIn.failed()) {
-            final boolean readOK = asciiIn.readEvent(evt);
-            if (!readOK) return 1;
-            icount++;
-            if (icount % 50 == 1) cout.put("Processing Event Number ").put(icount).put(" its # ").put(evt.eventNumber()).endl();
-            if (isGoodEventDIS(evt)) {
-                if (numGoodEvents == 0) {
-                    x1 = Math.min(0.8, 0.07 * icount);
-                    x2 = 1 - x1;
-                    q = 1.69 * icount;
-                    if (evt.beams().size() == 2) {
-                        final GenParticle bp1 = evt.beams().get(0);
-                        xf1 = x1 * bp1.momentum().p3mod();
-                        xf2 = x2 * bp1.momentum().p3mod();
-                    } else {
-                        xf1 = x1 * 0.34;
-                        xf2 = x2 * 0.34;
+        try (ReaderAsciiHepMC2 asciiIn = new ReaderAsciiHepMC2("inputMass.hepmc")) {
+            if (asciiIn.failed()) return 1;
+            try (WriterAsciiHepMC2 asciiOut = new WriterAsciiHepMC2("testMass1.out")) {
+                int icount = 0;
+                int numGoodEvents = 0;
+                double x1;
+                double x2;
+                double q;
+                double xf1;
+                double xf2;
+                while (!asciiIn.failed()) {
+                    final boolean readOK = asciiIn.readEvent(evt);
+                    if (!readOK) return 1;
+                    icount++;
+                    if (icount % 50 == 1) cout.put("Processing Event Number ").put(icount).put(" its # ").put(evt.eventNumber()).endl();
+                    if (isGoodEventDIS(evt)) {
+                        if (numGoodEvents == 0) {
+                            x1 = Math.min(0.8, 0.07 * icount);
+                            x2 = 1 - x1;
+                            q = 1.69 * icount;
+                            if (evt.beams().size() == 2) {
+                                final GenParticle bp1 = evt.beams().get(0);
+                                xf1 = x1 * bp1.momentum().p3mod();
+                                xf2 = x2 * bp1.momentum().p3mod();
+                            } else {
+                                xf1 = x1 * 0.34;
+                                xf2 = x2 * 0.34;
+                            }
+                            final GenPdfInfo pdf = new GenPdfInfo();
+                            evt.addAttribute("GenPdfInfo", pdf);
+                            pdf.set(2, 3, x1, x2, q, xf1, xf2, 230, 230);
+                            final GenHeavyIon ion = new GenHeavyIon();
+                            evt.addAttribute("GenHeavyIon", ion);
+                            ion.set(23, 11, 12, 15, 3, 5, 0, 0, 0, 0.0145, 0.0, 0.0, 0.0, 0.23, 0.);
+                        }
+                        cout.put("saving Event ").put(evt.eventNumber()).endl();
+                        if (!evt.weights().isEmpty()) {
+                            cout.put("Weights: ");
+                            for (double w : evt.weights()) cout.put(" ").put(w);
+                            cout.endl();
+                        }
+                        asciiOut.writeEvent(evt);
+                        ++numGoodEvents;
                     }
-                    final GenPdfInfo pdf = new GenPdfInfo();
-                    evt.addAttribute("GenPdfInfo", pdf);
-                    pdf.set(2, 3, x1, x2, q, xf1, xf2, 230, 230);
-                    final GenHeavyIon ion = new GenHeavyIon();
-                    evt.addAttribute("GenHeavyIon", ion);
-                    ion.set(23, 11, 12, 15, 3, 5, 0, 0, 0, 0.0145, 0.0, 0.0, 0.0, 0.23, 0.);
+                    evt.clear();
                 }
-                cout.put("saving Event ").put(evt.eventNumber()).endl();
-                if (!evt.weights().isEmpty()) {
-                    cout.put("Weights: ");
-                    for (double w : evt.weights()) cout.put(" ").put(w);
-                    cout.endl();
+                cout.put(numGoodEvents).put(" out of ").put(icount).put(" processed events passed the cuts. Finished.").endl();
+            }
+        }
+        try (CInput istr = CInput.open(c.path("testMass1.out"))) {
+            if (istr.fail()) {
+                c.cerr.put("testMass: cannot open ").endl();
+                return 1;
+            }
+            try (ReaderAsciiHepMC2 xin = new ReaderAsciiHepMC2(istr)) {
+                if (xin.failed()) return 1;
+                try (WriterAsciiHepMC2 xout = new WriterAsciiHepMC2("testMass2.out")) {
+                    if (xout.failed()) return 1;
+                    int ixin = 0;
+                    while (!xin.failed()) {
+                        final boolean readOK = xin.readEvent(evt);
+                        if (!readOK) return 1;
+                        ixin++;
+                        cout.put("reading Event ").put(evt.eventNumber()).endl();
+                        if (!evt.weights().isEmpty()) {
+                            cout.put("Weights: ");
+                            for (double w : evt.weights()) cout.put(" ").put(w);
+                            cout.endl();
+                        }
+                        xout.writeEvent(evt);
+                        if (!massInfo(evt, cout)) return 1;
+                        evt.clear();
+                    }
+                    cout.put(ixin).put(" events in the second pass. Finished.").endl();
                 }
-                asciiOut.writeEvent(evt);
-                ++numGoodEvents;
             }
-            evt.clear();
         }
-        cout.put(numGoodEvents).put(" out of ").put(icount).put(" processed events passed the cuts. Finished.").endl();
-        asciiIn.close();
-        asciiOut.close();
-        final CInput istr = CInput.open(c.path("testMass1.out"));
-        if (istr.fail()) {
-            c.cerr.put("testMass: cannot open ").endl();
-            return 1;
-        }
-        final ReaderAsciiHepMC2 xin = new ReaderAsciiHepMC2(istr);
-        if (xin.failed()) return 1;
-        final WriterAsciiHepMC2 xout = new WriterAsciiHepMC2("testMass2.out");
-        if (xout.failed()) return 1;
-        int ixin = 0;
-        while (!xin.failed()) {
-            final boolean readOK = xin.readEvent(evt);
-            if (!readOK) return 1;
-            ixin++;
-            cout.put("reading Event ").put(evt.eventNumber()).endl();
-            if (!evt.weights().isEmpty()) {
-                cout.put("Weights: ");
-                for (double w : evt.weights()) cout.put(" ").put(w);
-                cout.endl();
-            }
-            xout.writeEvent(evt);
-            if (!massInfo(evt, cout)) return 1;
-            evt.clear();
-        }
-        cout.put(ixin).put(" events in the second pass. Finished.").endl();
-        xin.close();
-        xout.close();
-        istr.close();
         return 0;
     }
 
@@ -677,72 +677,71 @@ final class CoreTests {
     static int testMultipleCopies(TestContext c) throws Exception {
         final COStream os = new COStream();
         try {
-            final ReaderAsciiHepMC2 asciiIn = new ReaderAsciiHepMC2("inputMultipleCopies1.hepmc");
-            if (asciiIn.failed()) return 1;
-            final ReaderAsciiHepMC2 asciiIn2 = new ReaderAsciiHepMC2("inputMultipleCopies2.hepmc");
-            if (asciiIn2.failed()) return 2;
-            final OutputStream os1 = Files.newOutputStream(c.path("testMultipleOriginals.out"));
-            final OutputStream os2 = Files.newOutputStream(c.path("testMultipleCopies1.out"));
-            final OutputStream os3 = Files.newOutputStream(c.path("testMultipleCopies2.out"));
-            final WriterAscii out1 = new WriterAscii(os1, null);
-            final WriterAscii out2 = new WriterAscii(os2, null);
-            final WriterAscii out3 = new WriterAscii(os3, null);
-            try {
-                int icount = 0;
-                int numGoodEvents = 0;
-                int icnt;
-                final GenEvent evt1 = new GenEvent();
-                asciiIn.readEvent(evt1);
-                if (asciiIn.failed()) return 3;
-                final GenEvent evt2 = new GenEvent();
-                asciiIn2.readEvent(evt2);
-                if (asciiIn2.failed()) return 4;
-                final GenEvent evt3 = new GenEvent();
-                asciiIn.readEvent(evt3);
-                if (asciiIn.failed()) return 5;
-                while (!asciiIn.failed() && !asciiIn2.failed()) {
-                    icount++;
-                    os.put("Processing Event Number ").put(icount).put(" stream 1 # ").put(evt1.eventNumber())
-                        .put(" stream 2 # ").put(evt2.eventNumber()).endl();
-                    os.put("good event in stream 1 # ").put(evt1.eventNumber()).endl();
-                    out1.writeEvent(evt1);
-                    ++numGoodEvents;
-                    final GenEvent ec = new GenEvent(evt1);
-                    out3.writeEvent(ec);
-                    icnt = 0;
-                    for (int k = 0; k < ec.particles().size(); k++) {
-                        ++icnt;
-                        os.put("particle ").put(icnt).put(" barcode ").endl();
+            try (ReaderAsciiHepMC2 asciiIn = new ReaderAsciiHepMC2("inputMultipleCopies1.hepmc")) {
+                if (asciiIn.failed()) return 1;
+                try (ReaderAsciiHepMC2 asciiIn2 = new ReaderAsciiHepMC2("inputMultipleCopies2.hepmc")) {
+                    if (asciiIn2.failed()) return 2;
+                    final OutputStream os1 = Files.newOutputStream(c.path("testMultipleOriginals.out"));
+                    final OutputStream os2 = Files.newOutputStream(c.path("testMultipleCopies1.out"));
+                    final OutputStream os3 = Files.newOutputStream(c.path("testMultipleCopies2.out"));
+                    final WriterAscii out1 = new WriterAscii(os1, null);
+                    final WriterAscii out2 = new WriterAscii(os2, null);
+                    final WriterAscii out3 = new WriterAscii(os3, null);
+                    try {
+                        int icount = 0;
+                        int numGoodEvents = 0;
+                        int icnt;
+                        final GenEvent evt1 = new GenEvent();
+                        asciiIn.readEvent(evt1);
+                        if (asciiIn.failed()) return 3;
+                        final GenEvent evt2 = new GenEvent();
+                        asciiIn2.readEvent(evt2);
+                        if (asciiIn2.failed()) return 4;
+                        final GenEvent evt3 = new GenEvent();
+                        asciiIn.readEvent(evt3);
+                        if (asciiIn.failed()) return 5;
+                        while (!asciiIn.failed() && !asciiIn2.failed()) {
+                            icount++;
+                            os.put("Processing Event Number ").put(icount).put(" stream 1 # ").put(evt1.eventNumber())
+                                .put(" stream 2 # ").put(evt2.eventNumber()).endl();
+                            os.put("good event in stream 1 # ").put(evt1.eventNumber()).endl();
+                            out1.writeEvent(evt1);
+                            ++numGoodEvents;
+                            final GenEvent ec = new GenEvent(evt1);
+                            out3.writeEvent(ec);
+                            icnt = 0;
+                            for (int k = 0; k < ec.particles().size(); k++) {
+                                ++icnt;
+                                os.put("particle ").put(icnt).put(" barcode ").endl();
+                            }
+                            final GenEvent evt4 = new GenEvent(evt1);
+                            out2.writeEvent(evt4);
+                            evt4.clear();
+                            evt1.clear();
+                            evt2.clear();
+                            asciiIn.readEvent(evt1);
+                            asciiIn2.readEvent(evt2);
+                        }
+                        evt1.clear();
+                        evt2.clear();
+                        evt3.clear();
+                        os.endl();
+                        os.put(numGoodEvents).put(" out of ").put(icount).put(" processed events passed the cuts.").endl();
+                        os.endl();
+                        os.put(" GenEvent copy constructor passes the test").endl();
+                        os.endl();
+                    } finally {
+                        // the destructors, in reverse order of construction
+                        out3.close();
+                        out2.close();
+                        out1.close();
+                        os3.close();
+                        os2.close();
+                        os1.close();
                     }
-                    final GenEvent evt4 = new GenEvent(evt1);
-                    out2.writeEvent(evt4);
-                    evt4.clear();
-                    evt1.clear();
-                    evt2.clear();
-                    asciiIn.readEvent(evt1);
-                    asciiIn2.readEvent(evt2);
                 }
-                evt1.clear();
-                evt2.clear();
-                evt3.clear();
-                os.endl();
-                os.put(numGoodEvents).put(" out of ").put(icount).put(" processed events passed the cuts.").endl();
-                os.endl();
-                os.put(" GenEvent copy constructor passes the test").endl();
-                os.endl();
-                asciiIn.close();
-                asciiIn2.close();
-            } finally {
-                // the destructors, in reverse order of construction
-                out3.close();
-                out2.close();
-                out1.close();
-                os3.close();
-                os2.close();
-                os1.close();
             }
-            {
-                final ReaderAsciiHepMC2 asciiIn3 = new ReaderAsciiHepMC2("inputMultipleCopies1.hepmc");
+            try (ReaderAsciiHepMC2 asciiIn3 = new ReaderAsciiHepMC2("inputMultipleCopies1.hepmc")) {
                 if (asciiIn3.failed()) return 4;
                 final GenEvent evt5 = new GenEvent();
                 asciiIn3.readEvent(evt5);
@@ -785,7 +784,6 @@ final class CoreTests {
                 evt6.clear();
                 evt7.clear();
                 evt8.clear();
-                asciiIn3.close();
             }
             final boolean passed = c.compareAsciiFiles("testMultipleCopies1.out", "testMultipleCopies2.out", true) == 0
                 && c.compareAsciiFiles("testMultipleCopies1.out", "testMultipleOriginals.out", true) == 0;

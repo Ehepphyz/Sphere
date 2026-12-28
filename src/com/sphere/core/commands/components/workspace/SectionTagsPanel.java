@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -15,14 +15,15 @@ import com.sphere.fonts.FontLoader;
  * Interactive tag editor panel with pill-shaped tag chips
  * and non-blocking auto-complete suggestions.
  */
-public class SectionTagsPanel extends JPanel {
+public final class SectionTagsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JPanel tagContainer;
     private final JTextField inputField;
-    private final Set<String> currentTags = new LinkedHashSet<>();
+    private final transient Set<String> currentTags = new LinkedHashSet<>();
     private final JPopupMenu suggestionsPopup;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     private static final List<String> SUGGESTED_TAGS = List.of(
             "analysis", "ntuples", "simulation", "geant4", "root", "madgraph",

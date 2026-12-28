@@ -237,7 +237,7 @@ class SphStableCones extends SphVicinity {
         dir2.divEq(dir2.norm);
         final List<BorderStore> borderVect = new ArrayList<>(borderList.size());
         for (SphMomentum m : borderList) borderVect.add(new BorderStore(m, centre.centre, dir1, dir2));
-        StdAlgorithms.sort(borderVect, (a, b) -> a.angle < b.angle);
+        StdAlgorithms.sort(borderVect, BorderStore[]::new, (a, b) -> a.angle < b.angle);
         final int size = borderVect.size();
         int start = 0;
         final int end = 0;

@@ -2,6 +2,7 @@ package com.sphere.core.fjcontrib.internal;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.IntFunction;
 
 /**
  * std::sort as libstdc++ implements it: introsort (median-of-three
@@ -27,9 +28,9 @@ public final class StdSort {
     /* Objects with a comparator ("less" is compare &lt; 0)                */
     /* ================================================================== */
 
-    public static <T> void sort(List<T> list, Comparator<? super T> c) {
-        @SuppressWarnings("unchecked")
-        final T[] a = (T[]) list.toArray();
+    /** array makes an array of the elements, such as {@code Candidate[]::new}. */
+    public static <T> void sort(List<T> list, IntFunction<T[]> array, Comparator<? super T> c) {
+        final T[] a = list.toArray(array);
         sort(a, 0, a.length, c);
         for (int i = 0; i < a.length; i++) list.set(i, a[i]);
     }

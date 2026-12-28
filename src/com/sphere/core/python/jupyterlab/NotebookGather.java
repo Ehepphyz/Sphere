@@ -1,6 +1,6 @@
 package com.sphere.core.python.jupyterlab;
 
-import com.sphere.components.editor.PySemantics;
+import com.sphere.core.commands.components.editor.PySemantics;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;

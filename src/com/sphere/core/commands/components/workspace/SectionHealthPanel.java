@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -11,11 +11,12 @@ import com.sphere.utils.IconManager;
  * Diagnostics health center dashboard tracking real-time layout validation issues,
  * flagging configuration anomalies, and routing user input focus on selection events.
  */
-public class SectionHealthPanel extends JPanel {
+public final class SectionHealthPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final DefaultListModel<HealthItem> model;
     private final JList<HealthItem> list;
-    private IssueClickListener listener;
+    private transient IssueClickListener listener;
 
     public interface IssueClickListener {
         void onIssueClicked(String issueKey);
@@ -98,6 +99,7 @@ public class SectionHealthPanel extends JPanel {
      * Polished item cell renderer managing text padding, background rows, and contextual alerting states.
      */
     private static class HealthRenderer extends DefaultListCellRenderer {
+        private static final long serialVersionUID = 1L;
 
         public HealthRenderer() {
             setOpaque(true);

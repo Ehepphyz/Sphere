@@ -1,5 +1,7 @@
 package com.sphere.core.golem95.port;
 
+import java.util.function.UnaryOperator;
+
 /**
  * An allocatable or pointer array of the translated Fortran: its elements and the lower bound of each
  * dimension, which an ALLOCATE may set to anything (OneLOop keeps tables from index 0 or 2).
@@ -26,9 +28,8 @@ public final class Alloc<A> {
         return a != null;
     }
 
-    /** A deep copy: Fortran's assignment of a derived type with an allocatable component. */
-    @SuppressWarnings("unchecked")
-    public Alloc<A> copy() {
-        return new Alloc<>(a == null ? null : (A) F.copyAny(a), lb == null ? null : lb.clone());
+    /** A copy, the elements copied by {@code F::copyOf}: Fortran's assignment of a derived type with an allocatable component. */
+    public Alloc<A> copy(UnaryOperator<A> elements) {
+        return new Alloc<>(a == null ? null : elements.apply(a), lb == null ? null : lb.clone());
     }
 }

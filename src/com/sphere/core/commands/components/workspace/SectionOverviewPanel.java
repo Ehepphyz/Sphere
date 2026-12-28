@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -13,13 +13,14 @@ import com.sphere.fonts.FontLoader;
  * Primary metadata configuration panel for project setup,
  * experiment selection, and preset environment parameters.
  */
-public class SectionOverviewPanel extends JPanel {
+public final class SectionOverviewPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JTextField txtName;
     private final JTextField txtPresetVersion;
     private final JComboBox<String> cmbProjectType;
     private final JComboBox<String> cmbExperiment;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public interface ProjectTypeListener {
         void onProjectTypeChanged(String type);
@@ -106,7 +107,7 @@ public class SectionOverviewPanel extends JPanel {
 
         // The same list the creation window offers, drawn from the preset rules.
         java.util.List<String> experiments = new java.util.ArrayList<>(
-            com.sphere.components.WorkspaceManager.DEFAULT_PREFIXES.keySet());
+            com.sphere.core.commands.components.WorkspaceManager.DEFAULT_PREFIXES.keySet());
         experiments.add("Custom");
         cmbExperiment = new JComboBox<>(experiments.toArray(new String[0]));
         cmbExperiment.setFont(FontLoader.getGlobalFont(Font.PLAIN, 12));

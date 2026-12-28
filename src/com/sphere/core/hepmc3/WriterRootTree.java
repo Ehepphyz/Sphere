@@ -1,6 +1,6 @@
 package com.sphere.core.hepmc3;
 
-import com.sphere.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootKey;
 import com.sphere.core.hepmc3.cxx.CFiles;
 import com.sphere.core.rootio.RFileWriter;
 import com.sphere.core.rootio.RObject;
@@ -21,7 +21,7 @@ import java.nio.file.Path;
  * <p>With append, the file is opened as TFile's "UPDATE" mode opens it: what it
  * holds stays, and events go on after those of its tree when it has one.
  */
-public class WriterRootTree extends Writer {
+public final class WriterRootTree extends Writer {
 
     private final String treeName;
     private final String branchName;

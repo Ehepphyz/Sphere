@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.InProcessEngine;
 import com.sphere.core.bridge.Bridge;
 import com.sphere.core.bridge.BridgeHepMCCheck;
@@ -392,7 +392,7 @@ public final class HepMCCommands {
     /** True when the ROOT file holds HepMC3's tree, as WriterRootTree writes it. */
     private static boolean hasHepMCTree(Path file) {
         try (com.sphere.core.rootio.RootIO io = com.sphere.core.rootio.RootIO.open(file)) {
-            final com.sphere.components.rootview.RootKey k = io.key("hepmc3_tree");
+            final com.sphere.core.commands.components.rootview.RootKey k = io.key("hepmc3_tree");
             return k != null && k.className.equals("TTree");
         } catch (IOException | RuntimeException e) {
             return false;
@@ -773,6 +773,16 @@ public final class HepMCCommands {
         evt.setCrossSection(cs);
         evt.addAttribute("signal_process_id", new IntAttribute(23));
         return evt;
+    }
+
+    /** Holds events made elsewhere in Sphere, as :hepmc read would: the first is the current event. */
+    static void hold(List<GenEvent> events, GenRunInfo info, String from, String what) {
+        EVENTS.clear();
+        EVENTS.addAll(events);
+        run = info;
+        source = from;
+        format = what;
+        current = 0;
     }
 
     private static void toy(Args a, CommandExecutionContext c) {

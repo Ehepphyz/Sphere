@@ -103,7 +103,7 @@ public class HepLorentzRotation implements Comparable<HepLorentzRotation> {
     }
 
     /** operator=. */
-    public HepLorentzRotation assign(HepLorentzRotation r) {
+    public final HepLorentzRotation assign(HepLorentzRotation r) {
         return set(r.rep4x4());
     }
 
@@ -115,7 +115,7 @@ public class HepLorentzRotation implements Comparable<HepLorentzRotation> {
         return set(m1.rep4x4());
     }
 
-    public HepLorentzRotation set(HepRep4x4 rep) {
+    public final HepLorentzRotation set(HepRep4x4 rep) {
         mxx = rep.xx_;
         mxy = rep.xy_;
         mxz = rep.xz_;
@@ -135,7 +135,7 @@ public class HepLorentzRotation implements Comparable<HepLorentzRotation> {
         return this;
     }
 
-    public HepLorentzRotation set(double bx, double by, double bz) {
+    public final HepLorentzRotation set(double bx, double by, double bz) {
         final double bp2 = bx * bx + by * by + bz * bz;
         if (bp2 >= 1) {
             ZMxpv.throwA(ZMxpv.TACHYONIC, "Boost Vector supplied to set HepLorentzRotation represents speed >= c.",
@@ -176,12 +176,12 @@ public class HepLorentzRotation implements Comparable<HepLorentzRotation> {
         return set(bboost.rep4x4());
     }
 
-    public HepLorentzRotation set(HepBoost b, HepRotation r) {
+    public final HepLorentzRotation set(HepBoost b, HepRotation r) {
         set(b.rep4x4());
         return assign(matrixMultiplication(r.rep4x4()));
     }
 
-    public HepLorentzRotation set(HepRotation r, HepBoost b) {
+    public final HepLorentzRotation set(HepRotation r, HepBoost b) {
         set(r.rep4x4());
         return assign(matrixMultiplication(b.rep4x4()));
     }
@@ -190,8 +190,8 @@ public class HepLorentzRotation implements Comparable<HepLorentzRotation> {
         set(bx, by, bz);
     }
 
-    public HepLorentzRotation set(HepLorentzVector ccol1, HepLorentzVector ccol2, HepLorentzVector ccol3,
-                                  HepLorentzVector ccol4) {
+    public final HepLorentzRotation set(HepLorentzVector ccol1, HepLorentzVector ccol2, HepLorentzVector ccol3,
+                                        HepLorentzVector ccol4) {
         final HepLorentzVector.ZMpvMetric_t savedMetric =
             HepLorentzVector.setMetric(HepLorentzVector.ZMpvMetric_t.TimePositive);
         if (ccol4.getT() < 0) {
@@ -752,7 +752,7 @@ public class HepLorentzRotation implements Comparable<HepLorentzRotation> {
         return vectorMultiplication(p);
     }
 
-    public HepLorentzRotation matrixMultiplication(HepRep4x4 m1) {
+    public final HepLorentzRotation matrixMultiplication(HepRep4x4 m1) {
         return new HepLorentzRotation(
             mxx * m1.xx_ + mxy * m1.yx_ + mxz * m1.zx_ + mxt * m1.tx_,
             mxx * m1.xy_ + mxy * m1.yy_ + mxz * m1.zy_ + mxt * m1.ty_,

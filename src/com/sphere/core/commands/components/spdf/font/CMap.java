@@ -1,10 +1,10 @@
-package com.sphere.components.spdf.font;
+package com.sphere.core.commands.components.spdf.font;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfLexer;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfNumber;
-import com.sphere.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfLexer;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfNumber;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;

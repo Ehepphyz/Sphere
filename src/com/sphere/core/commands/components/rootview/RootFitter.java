@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import com.sphere.core.hepmc3.cxx.COStream;
 import com.sphere.core.mathcore.IMultiGenFunction;

@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import javax.swing.event.TreeModelListener;
 import javax.swing.tree.TreeModel;

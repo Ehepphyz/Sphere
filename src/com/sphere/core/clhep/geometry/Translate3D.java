@@ -3,7 +3,7 @@ package com.sphere.core.clhep.geometry;
 import com.sphere.core.clhep.vector.Hep3Vector;
 
 /** CLHEP's HepGeom::Translate3D: a translation. */
-public class Translate3D extends Transform3D {
+public sealed class Translate3D extends Transform3D permits TranslateX3D, TranslateY3D, TranslateZ3D {
 
     public Translate3D() {
         super();

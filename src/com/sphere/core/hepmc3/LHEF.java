@@ -1285,6 +1285,8 @@ public final class LHEF {
 
     /** The subevents of an event group, with their counts. */
     public static final class EventGroup extends ArrayList<HEPEUP> {
+        private static final long serialVersionUID = 1L;
+
         public int nreal = -1;
         public int ncounter = -1;
 
@@ -1861,11 +1863,9 @@ public final class LHEF {
     /** Writes a Les Houches Event File: init once, then events; close ends it. */
     public static final class Writer implements AutoCloseable {
         private final COutput initfileOut;
-        private COutput fileOut;
         private COutput efile;
         private COStream file;
         private final boolean owns;
-        private int lastevent = -1;
         private int curreventfile = -1;
         private int currfileevent = -1;
         private String dirpath = "";
@@ -1878,14 +1878,12 @@ public final class LHEF {
 
         public Writer(COutput os) {
             initfileOut = os;
-            fileOut = os;
             owns = false;
             file = streamOn(os);
         }
 
         public Writer(Path filename) {
             initfileOut = COutput.create(filename);
-            fileOut = initfileOut;
             owns = true;
             file = streamOn(initfileOut);
             final String f = filename.toString().replace('\\', '/');
@@ -1928,7 +1926,6 @@ public final class LHEF {
 
         public void init() {
             if (heprup.eventfiles.isEmpty()) writeinit();
-            lastevent = 0;
             curreventfile = currfileevent = -1;
             if (!heprup.eventfiles.isEmpty()) openeventfile(0);
         }
@@ -1950,7 +1947,6 @@ public final class LHEF {
             efile = COutput.create(CFiles.path(fname));
             if (!efile.isOpen()) throw new IllegalStateException("Could not open event file " + fname);
             StdStreams.cerr().println("Opened event file " + fname);
-            fileOut = efile;
             file = streamOn(efile);
             curreventfile = ifile;
             currfileevent = 0;
@@ -1980,7 +1976,6 @@ public final class LHEF {
                 }
             }
             hepeup.print(file);
-            ++lastevent;
             ++currfileevent;
         }
 

@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -9,7 +9,8 @@ import java.awt.event.ActionListener;
  * Control action footer row housing global confirmation and cancellation 
  * operation targets for the configuration view management layouts.
  */
-public class SectionActionsPanel extends JPanel {
+public final class SectionActionsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JButton btnApply;
     private final JButton btnCancel;

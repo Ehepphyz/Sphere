@@ -21,7 +21,7 @@ import java.util.List;
  * dynamical R0 (the angle of the last splitting found), the hardest branch
  * only (iterated soft drop), a smallest angle.
  */
-public class RecursiveSoftDrop extends SoftDrop {
+public final class RecursiveSoftDrop extends SoftDrop {
 
     static {
         ContribCitations.use("rsd");

@@ -201,4 +201,50 @@ public final class RBuffer {
     public void end(Header h) {
         if (h.counted() && h.end() <= limit) pos = h.end();
     }
+
+    /** How many bytes the word that comes next counts; -1 when it is not a byte count, or counts more than are left. */
+    private int count() {
+        if (remaining() < 6) return -1;
+        final int first = ((data[pos] & 0xFF) << 24) | ((data[pos + 1] & 0xFF) << 16) | ((data[pos + 2] & 0xFF) << 8)
+            | (data[pos + 3] & 0xFF);
+        if ((first & 0xC0000000) != BYTE_COUNT_MASK) return -1;
+        final int count = first & 0x3FFFFFFF;
+        return count >= 2 && count <= remaining() - 4 ? count : -1;
+    }
+
+    /**
+     * Whether a header comes next: a byte count, marked by a bit, of bytes that are there. In front of a collection inside
+     * another one ROOT leaves it out; what comes instead is the number of elements, which is never as large as that bit.
+     */
+    boolean headed() {
+        return count() >= 0;
+    }
+
+    /** Whether a header comes next that counts exactly what is left. */
+    boolean headedWhole() {
+        return remaining() >= 6 && count() == remaining() - 4;
+    }
+
+    /**
+     * Whether a header comes next that counts exactly the bytes of n TStrings. ROOT puts one in front of std::string members,
+     * and nothing else in the record says so: files of other writers have none. Only a text of 64 characters or more that
+     * begins with zero bytes could be taken for one.
+     */
+    boolean headedStrings(int n) {
+        final int count = count();
+        if (count < 0) return false;
+        final int start = pos;
+        final int end = pos + 4 + count;
+        pos += 6;
+        boolean fits = true;
+        for (int i = 0; i < n && fits; i++) {
+            long size = pos < end ? u8() : end;
+            if (size == 255) size = pos + 4 <= end ? u32() : end;
+            fits = size <= end - pos;
+            if (fits) pos += (int) size;
+        }
+        fits &= pos == end;
+        pos = start;
+        return fits;
+    }
 }

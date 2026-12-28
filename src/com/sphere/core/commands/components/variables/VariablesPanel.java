@@ -1,7 +1,7 @@
-package com.sphere.components.variables;
+package com.sphere.core.commands.components.variables;
 
-import com.sphere.components.imaging.ImagingTheme;
-import com.sphere.components.variables.VariableStore.Variable;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.variables.VariableStore.Variable;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -44,6 +44,7 @@ import java.util.function.Consumer;
  * not need to: a variable is a name, a type and a value whatever produced it.
  */
 public final class VariablesPanel extends JPanel implements VariableStore.Listener {
+    private static final long serialVersionUID = 1L;
 
     private static VariablesPanel shared;
 
@@ -55,19 +56,19 @@ public final class VariablesPanel extends JPanel implements VariableStore.Listen
      * that the choice says what is supported rather than what happens to be there.
      */
     private static final List<String> KNOWN_SOURCES =
-        List.of("python", "cpp", "root", "julia", "fortran");
+        List.of("python", "cpp", "root", "julia", "fortran", SheafVariables.SOURCE);
 
     private final Model model = new Model();
     private final JTable table = new JTable(model);
     private final JTextField filter = new JTextField();
     private final JComboBox<String> sourceChoice = new JComboBox<>();
     private final JLabel count = new JLabel(" ");
-    private final VariableWatch watch = new VariableWatch();
+    private final transient VariableWatch watch = new VariableWatch();
 
-    private Path folder;
-    private Runnable reveal;
+    private transient Path folder;
+    private transient Runnable reveal;
     /** Told which variable was picked, so a value can be asked for on demand. */
-    private Consumer<Variable> pickListener;
+    private transient Consumer<Variable> pickListener;
 
     /** The one panel the tab holds, which every language reaches for. */
     public static synchronized VariablesPanel instance() {
@@ -376,7 +377,7 @@ public final class VariablesPanel extends JPanel implements VariableStore.Listen
             @Override public void removeUpdate(DocumentEvent e) { refreshTable(); }
             @Override public void changedUpdate(DocumentEvent e) { refreshTable(); }
         });
-        com.sphere.components.ClipboardBridge.install(filter);
+        com.sphere.core.commands.components.ClipboardBridge.install(filter);
 
         sourceChoice.addItem("all");
         for (String source : KNOWN_SOURCES) {
@@ -421,10 +422,11 @@ public final class VariablesPanel extends JPanel implements VariableStore.Listen
 
     /** Four columns, and the rows the filter left. */
     private static final class Model extends AbstractTableModel {
+        private static final long serialVersionUID = 1L;
 
         private static final String[] COLUMNS = {"Source", "Name", "Type", "Value"};
 
-        private List<Variable> rows = new ArrayList<>();
+        private transient List<Variable> rows = new ArrayList<>();
 
         void replace(List<Variable> shown) {
             rows = shown;
@@ -458,6 +460,7 @@ public final class VariablesPanel extends JPanel implements VariableStore.Listen
      * line changed stands out, so a value can be watched as it is typed.
      */
     private static final class Cell extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
 
         @Override
         public Component getTableCellRendererComponent(JTable owner, Object value,

@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.imaging.ImageFileIO;
+import com.sphere.core.commands.components.imaging.ImageFileIO;
 import com.sphere.core.rootbackend.RootDemos.Outcome;
 
 import java.awt.BasicStroke;
@@ -34,15 +34,15 @@ final class RootDemoSheet {
         throw new UnsupportedOperationException("Utility class cannot be instantiated.");
     }
 
+    /** One cell of the sheet: its caption, its picture or the words standing for it, and whether it failed. */
+    private record Cell(String caption, Path picture, String message, boolean failed) {
+    }
+
     /**
      * Every canvas of the run, one cell each, with the demo and canvas under
      * it; a demo that failed gets a red cell saying why, so the sheet shows the
      * whole run at a glance. One format per canvas: png when there is one.
      */
-    /** One cell of the sheet: its caption, its picture or the words standing for it, and whether it failed. */
-    private record Cell(String caption, Path picture, String message, boolean failed) {
-    }
-
     static BufferedImage contactSheet(List<Outcome> outcomes) {
         final List<Cell> cells = new ArrayList<>();
         for (Outcome o : outcomes) {

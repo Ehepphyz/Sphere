@@ -304,7 +304,6 @@ public class LsPlugin implements CommandRouter.CommandPlugin {
     // Read metadata for a single entry safely
     private Entry readEntryMetadata(Path p) {
         Entry e = new Entry();
-        e.path = p;
         e.name = p.getFileName() != null ? p.getFileName().toString() : p.toString();
         try {
             e.isDirectory = Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS);
@@ -473,7 +472,6 @@ public class LsPlugin implements CommandRouter.CommandPlugin {
 
     // Small metadata holder for sorting and formatting
     private static class Entry {
-        Path path;
         String name;
         boolean isDirectory;
         boolean isSymbolic;

@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.fastjet.AreaDefinition;
 import com.sphere.core.fastjet.ClusterSequence;
 import com.sphere.core.fastjet.ClusterSequenceArea;

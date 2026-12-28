@@ -1,11 +1,11 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.edit.ImageOps;
-import com.sphere.components.spdf.render.Op;
-import com.sphere.components.spdf.render.PageImage;
-import com.sphere.components.spdf.text.Insights;
-import com.sphere.components.spdf.text.PageText;
-import com.sphere.components.spdf.text.SmartSearch;
+import com.sphere.core.commands.components.spdf.edit.ImageOps;
+import com.sphere.core.commands.components.spdf.render.Op;
+import com.sphere.core.commands.components.spdf.render.PageImage;
+import com.sphere.core.commands.components.spdf.text.Insights;
+import com.sphere.core.commands.components.spdf.text.PageText;
+import com.sphere.core.commands.components.spdf.text.SmartSearch;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
@@ -235,7 +235,6 @@ final class SpdfCommands {
         int pages = p.pageCount();
         int cur = p.view.currentPage();
         Matcher m;
-        boolean pictureSelected = p.view.selImage != null;
 
         // ---------------------------------------------------------------- undo, redo
         if ((m = find(s, "^undo(?:\\s+(?:(\\d+)\\s+times|(twice)|(\\d+)))?$")) != null) {

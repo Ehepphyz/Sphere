@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -495,7 +495,9 @@ public final class CompletionPopup {
     // ---- Row ---------------------------------------------------------------
 
     private final class Row extends JComponent implements ListCellRenderer<CompletionProvider.Item> {
-        private CompletionProvider.Item item;
+        private static final long serialVersionUID = 1L;
+
+        private transient CompletionProvider.Item item;
         private boolean selected;
 
         Row() {

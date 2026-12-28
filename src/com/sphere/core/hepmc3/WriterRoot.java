@@ -13,7 +13,7 @@ import java.io.IOException;
  * characters ("%15i"), the run information a GenRunInfoData object under
  * the key "GenRunInfoData", with Sphere's own ROOT writer: no ROOT needed.
  */
-public class WriterRoot extends Writer {
+public final class WriterRoot extends Writer {
 
     /** The title TDirectoryFile::WriteObjectAny gives an object without one. */
     private static final String OBJECT_TITLE = "object title";

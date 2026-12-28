@@ -8,7 +8,6 @@ import com.sphere.core.snn.SnnSpike;
 import com.sphere.utils.AppLogger;
 
 import javax.swing.BorderFactory;
-import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -52,19 +51,16 @@ import java.awt.event.MouseWheelEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.CubicCurve2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -95,6 +91,7 @@ import java.util.function.Consumer;
  * same command): what the window shows and what the console says cannot differ.
  */
 public final class BrainWindow extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     private static BrainWindow current;
 
@@ -110,7 +107,7 @@ public final class BrainWindow extends JFrame {
         });
     }
 
-    private final List<AppLogger.Capture> captures = new CopyOnWriteArrayList<>();
+    private final transient List<AppLogger.Capture> captures = new CopyOnWriteArrayList<>();
     private final JLabel status = new JLabel(" ");
     private final JLabel subtitle = new JLabel(" ");
     private final NetworkCanvas network = new NetworkCanvas();
@@ -121,8 +118,7 @@ public final class BrainWindow extends JFrame {
     private final Report neuronReport = new Report();
     private final JComboBox<String> from = new JComboBox<>();
     private final JComboBox<String> to = new JComboBox<>();
-    private volatile SnnBrain.Net net;
-    private volatile SnnMind.Mind mind;
+    private transient volatile SnnBrain.Net net;
 
     BrainWindow() {
         super("Sphere Neural Network — Brain");
@@ -196,7 +192,6 @@ public final class BrainWindow extends JFrame {
             final SnnMind.Mind m = SnnMind.current(n);
             SwingUtilities.invokeLater(() -> {
                 net = n;
-                mind = m;
                 network.setNetwork(n, a);
                 pipelineMap.setNetwork(n, a);
                 thinkingMap.setNetwork(n, a);
@@ -281,7 +276,7 @@ public final class BrainWindow extends JFrame {
     // How the network is drawn: one set of options for the network, the pipelines and the thoughts
     // ------------------------------------------------------------------
 
-    private final NetDraw.Options drawing = new NetDraw.Options();
+    private final transient NetDraw.Options drawing = new NetDraw.Options();
     private JComponent[] drawingRows;
 
     /** Two rows: how it is laid out, colored, sized and joined; then what is shown, and the drawing saved. */
@@ -321,9 +316,7 @@ public final class BrainWindow extends JFrame {
         c.setFont(CreoLook.ui(12f, false));
         c.setToolTipText(tip);
         c.addActionListener(e -> {
-            @SuppressWarnings("unchecked")
-            final E v = (E) c.getSelectedItem();
-            set.accept(v);
+            set.accept(c.getItemAt(c.getSelectedIndex()));
             applyDrawing();
         });
         return c;
@@ -356,7 +349,7 @@ public final class BrainWindow extends JFrame {
     private void export(boolean svg) {
         // where Sphere puts every figure: the plots folder of the project open, else of the console's folder (':cd');
         // it used to open on the console's folder, Sphere's own when the console had not moved
-        final JFileChooser fc = new JFileChooser(com.sphere.components.rootview.RootPlotsPanel.plotsFolder().toFile());
+        final JFileChooser fc = new JFileChooser(com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder().toFile());
         fc.setSelectedFile(new File(fc.getCurrentDirectory(), svg ? "snn_network.svg" : "snn_network.png"));
         if (fc.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
             return;
@@ -532,7 +525,7 @@ public final class BrainWindow extends JFrame {
     private final JSlider time = new JSlider(0, 35, 0);
     private final Report thinkReport = new Report();
     private Timer playing;
-    private SnnSpike.Thought thought;
+    private transient SnnSpike.Thought thought;
 
     private JComponent thinkTab() {
         thinkField.setText("pythia8 pyhf");
@@ -820,6 +813,8 @@ public final class BrainWindow extends JFrame {
     // ------------------------------------------------------------------
 
     static final class Report extends JTextPane {
+        private static final long serialVersionUID = 1L;
+
         private static final Font MONO = pickMono();
 
         Report() {
@@ -894,17 +889,19 @@ public final class BrainWindow extends JFrame {
      * of layout moved rather than jumped to, and the synapses telling what they carry when pointed at.
      */
     static final class NetworkCanvas extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private static final double MOVE_MS = 650;
         private static final double LENS = 230;
-        private SnnBrain.Net net;
-        private SnnBrain.Anatomy anatomy;
-        private NetDraw.Options options = new NetDraw.Options();
-        private NetLayout.Geometry geometry;
-        private NetLayout.Geometry previous;
+        private transient SnnBrain.Net net;
+        private transient SnnBrain.Anatomy anatomy;
+        private transient NetDraw.Options options = new NetDraw.Options();
+        private transient NetLayout.Geometry geometry;
+        private transient NetLayout.Geometry previous;
         private long moveStart;
-        private Rectangle2D fitBounds;
-        private NetScene.Scene scene;
-        private final NetScene.State state = new NetScene.State();
+        private transient Rectangle2D fitBounds;
+        private transient NetScene.Scene scene;
+        private final transient NetScene.State state = new NetScene.State();
         private String focus;
         private Point lens;
         private final long born = System.nanoTime();
@@ -913,10 +910,10 @@ public final class BrainWindow extends JFrame {
         private double dx;
         private double dy;
         private boolean userView;
-        private Point2D dragFrom;
-        Consumer<String> onSelect = n -> { };
-        Consumer<String> onThink = n -> { };
-        Runnable onDrawn = () -> { };
+        private transient Point2D dragFrom;
+        transient Consumer<String> onSelect = n -> { };
+        transient Consumer<String> onThink = n -> { };
+        transient Runnable onDrawn = () -> { };
 
         NetworkCanvas() {
             setOpaque(true);
@@ -1265,12 +1262,14 @@ public final class BrainWindow extends JFrame {
     // ------------------------------------------------------------------
 
     static final class MindCanvas extends JComponent {
-        private SnnBrain.Net net;
-        private SnnMind.Mind mind;
+        private static final long serialVersionUID = 1L;
+
+        private transient SnnBrain.Net net;
+        private transient SnnMind.Mind mind;
         private double[][] plane;
-        private final Map<String, Point2D.Double> at = new HashMap<>();
+        private final transient Map<String, Point2D.Double> at = new HashMap<>();
         private String hover;
-        Consumer<String> onSelect = n -> { };
+        transient Consumer<String> onSelect = n -> { };
 
         MindCanvas() {
             setToolTipText("");
@@ -1423,7 +1422,9 @@ public final class BrainWindow extends JFrame {
     // ------------------------------------------------------------------
 
     static final class RasterCanvas extends JComponent {
-        private SnnSpike.Thought thought;
+        private static final long serialVersionUID = 1L;
+
+        private transient SnnSpike.Thought thought;
         int cursor;
 
         RasterCanvas() {

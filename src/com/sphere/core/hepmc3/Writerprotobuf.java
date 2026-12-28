@@ -11,7 +11,7 @@ import java.nio.file.Path;
  * digest (size and type) and the message itself: a Header, the run
  * information, the events, and a Footer counting them.
  */
-public class Writerprotobuf extends Writer {
+public final class Writerprotobuf extends Writer {
 
     private final COutput out;
     private final boolean ownsFile;

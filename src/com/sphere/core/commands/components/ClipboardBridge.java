@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import com.sphere.ui.console.ConsoleMenuFactory;
 import com.sphere.utils.AppLogger;

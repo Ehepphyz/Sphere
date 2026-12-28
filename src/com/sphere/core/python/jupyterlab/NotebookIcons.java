@@ -1,6 +1,6 @@
 package com.sphere.core.python.jupyterlab;
 
-import com.sphere.components.editor.SemanticStyle;
+import com.sphere.core.commands.components.editor.SemanticStyle;
 import com.sphere.fonts.FontLoader;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;

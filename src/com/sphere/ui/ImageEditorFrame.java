@@ -1,8 +1,8 @@
 package com.sphere.ui;
 
-import com.sphere.components.imaging.ImageDocument;
-import com.sphere.components.imaging.ImageEditorPanel;
-import com.sphere.components.imaging.ImageFileIO;
+import com.sphere.core.commands.components.imaging.ImageDocument;
+import com.sphere.core.commands.components.imaging.ImageEditorPanel;
+import com.sphere.core.commands.components.imaging.ImageFileIO;
 import com.sphere.utils.IconManager;
 
 import javax.swing.JFileChooser;
@@ -25,6 +25,7 @@ import java.io.File;
  * a trail of windows behind.
  */
 public final class ImageEditorFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     private static ImageEditorFrame shared;
 

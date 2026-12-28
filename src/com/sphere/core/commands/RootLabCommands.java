@@ -114,15 +114,15 @@ public final class RootLabCommands {
             Handlers.usage(":rootlab open <file|folder|url>");
             return;
         }
-        if (!com.sphere.components.rootlab.RootLabPanel.exists()) {
+        if (!com.sphere.core.commands.components.rootlab.RootLabPanel.exists()) {
             AppLogger.error("The ROOT Lab tab is not part of this window.");
             return;
         }
         final Path p = local(spec);
         if (p != null) {
-            com.sphere.components.rootlab.RootLabPanel.instance().open(p);
+            com.sphere.core.commands.components.rootlab.RootLabPanel.instance().open(p);
         } else {
-            com.sphere.components.rootlab.RootLabPanel.instance().openLocation(spec);
+            com.sphere.core.commands.components.rootlab.RootLabPanel.instance().openLocation(spec);
         }
     }
 
@@ -199,7 +199,7 @@ public final class RootLabCommands {
                 AppLogger.raw("  - " + r);
             }
             AppLogger.raw(String.format(Locale.ROOT, "  read in %.2f s", s.nanos / 1e9));
-            com.sphere.components.rootlab.RootLabPanel.plot(s.histogram(), b.name());
+            com.sphere.core.commands.components.rootlab.RootLabPanel.plot(s.histogram(), b.name());
         } catch (IOException | RuntimeException failed) {
             AppLogger.error("Could not read the branch: " + failed.getMessage());
         }

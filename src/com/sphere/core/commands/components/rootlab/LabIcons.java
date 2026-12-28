@@ -1,6 +1,6 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.Icon;
 import java.awt.BasicStroke;

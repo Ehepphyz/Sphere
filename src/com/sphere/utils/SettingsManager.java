@@ -34,7 +34,7 @@ import java.util.function.Function;
  * path written for another system (C:\x, /mnt/c/x, /c/x) is put in this one's notation where it means something here;
  * a path met twice in a list is kept once, where it first stands.
  */
-public class SettingsManager {
+public final class SettingsManager {
 
     public static final String CONFIG_FILENAME = "settings.conf";
 

@@ -380,11 +380,15 @@ public final class HEPEVT {
         return lx.momentum().e() < rx.momentum().e();
     }
 
+    /** The C++'s std::pair of a vertex and its longest path to the top. */
+    private record VertexPath(GenVertex vertex, int length) {
+    }
+
     /** pair_GenVertexPtr_int_greater, with the C++ quirks (the "out" lists compare the incoming particles again). */
-    static boolean vertexLess(Map.Entry<GenVertex, Integer> lx, Map.Entry<GenVertex, Integer> rx) {
-        if (!lx.getValue().equals(rx.getValue())) return lx.getValue() < rx.getValue();
-        final GenVertex l = lx.getKey();
-        final GenVertex r = rx.getKey();
+    private static boolean vertexLess(VertexPath lx, VertexPath rx) {
+        if (lx.length() != rx.length()) return lx.length() < rx.length();
+        final GenVertex l = lx.vertex();
+        final GenVertex r = rx.vertex();
         if (l.particlesIn().size() != r.particlesIn().size()) return l.particlesIn().size() < r.particlesIn().size();
         if (l.particlesOut().size() != r.particlesOut().size()) return l.particlesOut().size() < r.particlesOut().size();
         final int[] lin = pids(l.particlesIn());
@@ -448,18 +452,18 @@ public final class HEPEVT {
         for (GenVertex v : evt.vertices()) longestPathToTop(v, longestPaths, order);
         // the map in the order of the objects' addresses: the order they were made in (event order, root vertex first)
         order.sort((a, b) -> Integer.compare(creationRank(a, evt), creationRank(b, evt)));
-        final List<Map.Entry<GenVertex, Integer>> sortedPaths = new ArrayList<>();
-        for (GenVertex v : order) sortedPaths.add(Map.entry(v, longestPaths.get(v)));
-        StdSort.sort(sortedPaths, HEPEVT::vertexLess);
+        final List<VertexPath> sortedPaths = new ArrayList<>();
+        for (GenVertex v : order) sortedPaths.add(new VertexPath(v, longestPaths.get(v)));
+        StdSort.sort(sortedPaths, VertexPath[]::new, HEPEVT::vertexLess);
         final List<GenParticle> sortedParticles = new ArrayList<>();
         final List<GenParticle> stableParticles = new ArrayList<>();
-        for (Map.Entry<GenVertex, Integer> it : sortedPaths) {
-            final List<GenParticle> q = new ArrayList<>(it.getKey().particlesIn());
-            StdSort.sort(q, HEPEVT::particleLess);
+        for (VertexPath it : sortedPaths) {
+            final List<GenParticle> q = new ArrayList<>(it.vertex().particlesIn());
+            StdSort.sort(q, GenParticle[]::new, HEPEVT::particleLess);
             sortedParticles.addAll(q);
-            for (GenParticle pp : it.getKey().particlesOut()) if (pp.endVertex() == null) stableParticles.add(pp);
+            for (GenParticle pp : it.vertex().particlesOut()) if (pp.endVertex() == null) stableParticles.add(pp);
         }
-        StdSort.sort(stableParticles, HEPEVT::particleLess);
+        StdSort.sort(stableParticles, GenParticle[]::new, HEPEVT::particleLess);
         sortedParticles.addAll(stableParticles);
         final int particleCounter = Math.min(sortedParticles.size(), maxNumberEntries());
         setEventNumber(evt.eventNumber());

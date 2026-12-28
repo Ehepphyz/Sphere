@@ -79,7 +79,7 @@ public final class X87Abi {
         final java.util.function.BiFunction<String, FunctionDescriptor, MethodHandle> h = (name, fd) -> {
             final Long off = at.get(name);
             if (off == null) throw new IllegalStateException("no " + name + " in the code");
-            return linker.downcallHandle(page.asSlice(off), fd, critical);
+            return NativeCalls.function(page.asSlice(off), fd, critical);
         };
         add = h.apply("sx87_add", binary);
         sub = h.apply("sx87_sub", binary);

@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -13,10 +13,11 @@ import java.awt.*;
  * Editorial text container panel used to capture, review, and persist markdown summaries, 
  * operational logging goals, or research notes for the active project.
  */
-public class SectionNotesPanel extends JPanel {
+public final class SectionNotesPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JTextArea txtNotes;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public SectionNotesPanel(ProjectManifest manifest) {
         setLayout(new BorderLayout());

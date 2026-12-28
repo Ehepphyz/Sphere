@@ -1,6 +1,6 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.vault.VaultQuery.Hit;
+import com.sphere.core.commands.components.vault.VaultQuery.Hit;
 import com.sphere.utils.AppLogger;
 
 import java.util.ArrayList;

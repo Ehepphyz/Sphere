@@ -1,6 +1,6 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -35,14 +35,15 @@ import javax.swing.SwingUtilities;
  * its page and a dot when the page was edited.
  */
 final class Thumbnails extends JComponent implements Scrollable {
+    private static final long serialVersionUID = 1L;
 
     private static final int THUMB_W = 132;
     private static final int PAD = 14;
     private static final int LABEL = 18;
 
     private final SpdfPanel panel;
-    private SpdfDoc doc;
-    private RenderService render;
+    private transient SpdfDoc doc;
+    private transient RenderService render;
     private int[] ys = new int[0];
     private int[] hs = new int[0];
     final TreeSet<Integer> selected = new TreeSet<>();
@@ -50,8 +51,8 @@ final class Thumbnails extends JComponent implements Scrollable {
     private int dragFrom = -1;
     private int dropAt = -1;
     private Point pressAt;
-    Map<Integer, Integer> hitCounts = new HashMap<>();
-    final java.util.Set<Integer> edited = new java.util.HashSet<>();
+    transient Map<Integer, Integer> hitCounts = new HashMap<>();
+    final transient java.util.Set<Integer> edited = new java.util.HashSet<>();
 
     Thumbnails(SpdfPanel panel) {
         this.panel = panel;

@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -9,13 +9,13 @@ import java.util.Map;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.fonts.FontLoader;
-import com.sphere.utils.IconManager;
 
 /**
  * Modern visual layout group for user-defined custom types,
  * workflow templates, and structural metadata rules.
  */
-public class SectionCustomTypePanel extends JPanel {
+public final class SectionCustomTypePanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JTextField txtCustomName = new JTextField();
     private final JTextField txtCustomDescription = new JTextField();
@@ -24,8 +24,8 @@ public class SectionCustomTypePanel extends JPanel {
     private final JTextField txtCustomIcon = new JTextField();
 
     // Map to keep track of hints associated with each text field for dynamic styling
-    private final Map<JTextField, JLabel> fieldHintMap = new LinkedHashMap<>();
-    private final Map<JTextField, JLabel> fieldLabelMap = new LinkedHashMap<>();
+    private final transient Map<JTextField, JLabel> fieldHintMap = new LinkedHashMap<>();
+    private final transient Map<JTextField, JLabel> fieldLabelMap = new LinkedHashMap<>();
 
     public SectionCustomTypePanel(ProjectManifest manifest) {
         setOpaque(false);

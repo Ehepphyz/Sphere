@@ -1,7 +1,7 @@
 package com.sphere.core.clhep.geometry;
 
 /** CLHEP's HepGeom::TranslateZ3D: a translation along z. */
-public class TranslateZ3D extends Translate3D {
+public final class TranslateZ3D extends Translate3D {
 
     public TranslateZ3D() {
         super();

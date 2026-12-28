@@ -1,7 +1,8 @@
 package com.sphere.core.geantbackend;
 
+import com.sphere.utils.JsonObject;
+
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,13 +26,11 @@ public final class G4Json {
         return v;
     }
 
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> object(String text) {
-        final Object o = parse(text);
-        if (!(o instanceof Map)) {
-            throw new IllegalArgumentException("not a JSON object");
+        if (parse(text) instanceof JsonObject o) {
+            return o;
         }
-        return (Map<String, Object>) o;
+        throw new IllegalArgumentException("not a JSON object");
     }
 
     public static String write(Object v) {
@@ -40,7 +39,6 @@ public final class G4Json {
         return b.toString();
     }
 
-    @SuppressWarnings("unchecked")
     private static void write(StringBuilder b, Object v) {
         if (v == null) {
             b.append("null");
@@ -128,7 +126,7 @@ public final class G4Json {
         final char c = t.charAt(p[0]);
         if (c == '{') {
             p[0]++;
-            final Map<String, Object> m = new LinkedHashMap<>();
+            final JsonObject m = new JsonObject();
             skip(t, p);
             if (t.charAt(p[0]) == '}') {
                 p[0]++;
@@ -239,10 +237,9 @@ public final class G4Json {
         return fallback;
     }
 
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> obj(Object o, String key) {
         if (o instanceof Map<?, ?> m && m.get(key) instanceof Map<?, ?> v) {
-            return (Map<String, Object>) v;
+            return JsonObject.of(v);
         }
         return Map.of();
     }

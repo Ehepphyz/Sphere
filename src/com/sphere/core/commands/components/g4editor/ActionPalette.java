@@ -1,6 +1,6 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
-import com.sphere.components.editor.FuzzyMatcher;
+import com.sphere.core.commands.components.editor.FuzzyMatcher;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -43,7 +43,7 @@ import java.util.Locale;
  * "sec y", "nist"), Enter runs it. Nothing is listed twice: the palette reads
  * the menus as they are when it opens, recent files included.
  */
-final class ActionPalette {
+public final class ActionPalette {
 
     private ActionPalette() {
     }
@@ -107,7 +107,7 @@ final class ActionPalette {
         return total - e.path().length() / 8;
     }
 
-    static void show(JFrame owner, JMenuBar bar) {
+    public static void show(JFrame owner, JMenuBar bar) {
         final List<Entry> all = entries(bar);
         final JDialog d = new JDialog(owner, false);
         d.setUndecorated(true);

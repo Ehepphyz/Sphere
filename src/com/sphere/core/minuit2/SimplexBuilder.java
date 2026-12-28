@@ -128,7 +128,7 @@ public final class SimplexBuilder extends MinimumBuilder {
         if (print.shows(MnPrint.Verbosity.DEBUG)) {
             final int jl0 = jl, jh0 = jh;
             final double amin0 = amin, aming0 = aming;
-            print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+            print.debug((MnPrint.Printable) os -> {
                 os.put("Initial parameters - min  ").put(jl0).put("  ").put(amin0).put(" max ").put(jh0).put("  ").put(aming0)
                     .put('\n');
                 for (int i = 0; i < simplex.size(); ++i) {

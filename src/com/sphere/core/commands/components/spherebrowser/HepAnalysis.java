@@ -1,9 +1,9 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Axis;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene;
+import com.sphere.core.commands.components.rootview.RootScene.Axis;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -1448,6 +1448,8 @@ public final class HepAnalysis {
         g.className = "TMultiGraph";
         g.name = "p0_scan";
         g.title = "local p₀";
+        g.xTitle = "mass hypothesis";
+        g.yTitle = "local p₀";
         final Graph p = new Graph();
         p.kind = "g";
         p.name = "local p0";
@@ -1456,8 +1458,6 @@ public final class HepAnalysis {
         p.line = new Color(0x1050C0);
         p.lineWidth = 2.5;
         p.option = "L";
-        p.xTitle = "mass hypothesis";
-        p.yTitle = "local p₀";
         double lowest = 1;
         for (double v : p.y) lowest = Math.min(lowest, v);
         for (int z = 1; z <= 7; z++) {
@@ -1503,6 +1503,8 @@ public final class HepAnalysis {
         g.className = "TMultiGraph";
         g.name = "cls_limits";
         g.title = "95% CLs upper limit on the signal yield";
+        g.xTitle = "mass hypothesis";
+        g.yTitle = "N_{signal} (95% CLs)";
         final double[] m = s.points.stream().mapToDouble(ScanPoint::mass).toArray();
         g.items.add(band(m, s, 0, 4, new Color(0xFFE000), "±2σ expected"));
         g.items.add(band(m, s, 1, 3, new Color(0x00C000), "±1σ expected"));
@@ -1515,8 +1517,6 @@ public final class HepAnalysis {
         exp.lineStyle = 2;
         exp.lineWidth = 2;
         exp.option = "L";
-        exp.xTitle = "mass hypothesis";
-        exp.yTitle = "N_{signal} (95% CLs)";
         final Graph obs = new Graph();
         obs.kind = "g";
         obs.name = "observed";

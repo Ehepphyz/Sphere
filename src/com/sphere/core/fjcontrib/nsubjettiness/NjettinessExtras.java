@@ -10,7 +10,7 @@ import java.util.List;
  * carries, NjettinessExtras: the TauComponents, and which jet of the
  * clustering is which region.
  */
-public class NjettinessExtras extends TauComponents {
+public final class NjettinessExtras extends TauComponents {
 
     private final int[] clusterHistIndices;
 

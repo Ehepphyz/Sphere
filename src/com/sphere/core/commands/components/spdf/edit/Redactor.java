@@ -1,15 +1,15 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.render.Op;
-import com.sphere.components.spdf.render.PageRenderer;
-import com.sphere.components.spdf.render.TextGlyph;
-import com.sphere.components.spdf.text.PageText;
-import com.sphere.components.spdf.text.SmartSearch;
-import com.sphere.components.spdf.text.TextBlock;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.render.Op;
+import com.sphere.core.commands.components.spdf.render.PageRenderer;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.text.PageText;
+import com.sphere.core.commands.components.spdf.text.SmartSearch;
+import com.sphere.core.commands.components.spdf.text.TextBlock;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;

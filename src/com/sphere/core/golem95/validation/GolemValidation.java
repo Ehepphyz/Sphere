@@ -104,7 +104,6 @@ public final class GolemValidation {
         int values = 0;
         int identical = 0;
         int within = 0;
-        int sensitive = 0;
         int noNumber = 0;
         final List<Miss> misses = new ArrayList<>();
         for (int k = 0; k < count; k++) {
@@ -119,9 +118,6 @@ public final class GolemValidation {
                 values++;
                 final double[] b = o.ok() && i < o.value().size() ? o.value().get(i) : null;
                 final double sp = k < spread.size() && i < spread.get(k).length ? spread.get(k)[i] : 0;
-                if (sp > 1e-9) {
-                    sensitive++;
-                }
                 if (b == null) {
                     misses.add(new Miss(k + 1, LIST[n][i], Double.POSITIVE_INFINITY, sp));
                     continue;

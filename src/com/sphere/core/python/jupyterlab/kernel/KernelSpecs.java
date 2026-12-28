@@ -160,7 +160,6 @@ public final class KernelSpecs {
         return specs.isEmpty() ? null : specs.get(0);
     }
 
-    @SuppressWarnings("unchecked")
     private static Spec read(Path dir, String name, Path dataDir, Path python) {
         Path file = dir.resolve("kernel.json");
         if (!Files.isRegularFile(file)) {

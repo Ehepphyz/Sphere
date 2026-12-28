@@ -2,6 +2,8 @@ package com.sphere.core.cpp;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.*;
 import com.sphere.utils.AppLogger;
@@ -17,8 +19,12 @@ public final class CppIntellisenseBackend {
     private static final ExecutorService EXECUTOR = com.sphere.utils.ThreadUtils.createAdaptiveExecutor();
     
     private Process clangdProcess;
-    private BufferedWriter processWriter;
+    private ClangdSession session;
     private IntellisenseListener activeListener;
+
+    // Held while a message is written, so that messages leave whole and in the order they are sent. Not this
+    // backend's own lock: stop() needs that one, also when clangd no longer reads what is written to it.
+    private final Object pipe = new Object();
 
     public synchronized boolean isRunning() {
         return clangdProcess != null && clangdProcess.isAlive();
@@ -79,13 +85,15 @@ public final class CppIntellisenseBackend {
 
         ProcessBuilder pb = new ProcessBuilder(finalCommand);
         pb.redirectErrorStream(false);
+        Path declaredDatabase = compileCommandsPath == null || compileCommandsPath.isEmpty() ? null : folder(compileCommandsPath);
 
         try {
-            clangdProcess = pb.start();
-            processWriter = new BufferedWriter(new OutputStreamWriter(clangdProcess.getOutputStream(), StandardCharsets.UTF_8));
-            
+            Process process = pb.start();
+            clangdProcess = process;
+            session = new ClangdSession(json -> send(process, json), EXECUTOR, isWslTarget, declaredDatabase);
+
             // Spawn concurrent volatile task workers to safely empty OS stream pipe allocations
-            startStdoutConsumer();
+            startStdoutConsumer(process, session);
             startStderrConsumer();
             
             AppLogger.info("Clangd LSP Intellisense engine successfully initialized.");
@@ -95,43 +103,40 @@ public final class CppIntellisenseBackend {
         }
     }
 
-    /**
-     * Asynchronously transmits a raw JSON-RPC text frame payload directly into clangd's input stream.
-     */
-    public synchronized void sendRpcMessage(String jsonPayload) {
-        if (!isRunning()) {
-            AppLogger.error("Cannot dispatch payload frame: Clangd process is down.");
-            return;
+    private static Path folder(String name) throws IOException {
+        try {
+            return Path.of(name);
+        } catch (InvalidPathException notOne) {
+            throw new IOException("The folder of compile_commands.json cannot be named \"" + name + "\": " + notOne.getReason(), notOne);
         }
+    }
 
-        if (jsonPayload == null) return;
+    /** The conversation with the running clangd, or null when it is stopped. */
+    public synchronized ClangdSession session() {
+        return isRunning() ? session : null;
+    }
 
-        EXECUTOR.submit(() -> {
-            try {
-                synchronized (this) {
-                    if (processWriter == null) return;
-                    
-                    // Standard LSP Protocol Framing format definition
-                    byte[] bytes = jsonPayload.getBytes(StandardCharsets.UTF_8);
-                    processWriter.write("Content-Length: " + bytes.length + "\r\n\r\n");
-                    processWriter.write(jsonPayload);
-                    processWriter.flush();
-                }
-            } catch (IOException e) {
-                AppLogger.error("Failed to stream JSON-RPC message payload frame: " + e.getMessage());
-            }
-        });
+    /**
+     * Writes one JSON-RPC message to clangd, framed as the protocol wants it. The caller waits while clangd is busy
+     * reading: the messages that open a file and those that ask about it must reach it in that order.
+     */
+    private void send(Process process, String jsonPayload) throws IOException {
+        byte[] body = jsonPayload.getBytes(StandardCharsets.UTF_8);
+        synchronized (pipe) {
+            OutputStream toClangd = process.getOutputStream();
+            toClangd.write(("Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            toClangd.write(body);
+            toClangd.flush();
+        }
     }
 
     /**
      * Terminates the compilation context and safely closes internal streaming channels.
      */
     public synchronized void stop() {
-        if (processWriter != null) {
-            try {
-                processWriter.close();
-            } catch (IOException ignored) {}
-            processWriter = null;
+        if (session != null) {
+            session.hangUp();
+            session = null;
         }
 
         if (clangdProcess != null) {
@@ -145,6 +150,11 @@ public final class CppIntellisenseBackend {
                     clangdProcess.destroyForcibly();
                     Thread.currentThread().interrupt();
                 }
+            }
+            try {
+                clangdProcess.getOutputStream().close();
+            } catch (IOException ignored) {
+                // what was still to be written has nobody left to read it
             }
             clangdProcess = null;
         }
@@ -193,7 +203,7 @@ public final class CppIntellisenseBackend {
     /**
      * Processes incoming structural message sequences emitted on stdout by clangd.
      */
-    private void startStdoutConsumer() {
+    private void startStdoutConsumer(Process process, ClangdSession conversation) {
         EXECUTOR.submit(() -> {
             // Framed in bytes, not in characters. Content-Length counts bytes,
             // and a Reader hands back characters: one non-ASCII character in a
@@ -202,7 +212,7 @@ public final class CppIntellisenseBackend {
             // asked for that many characters waits for ones that only arrive
             // with the next message and every frame after it is misaligned.
             try (java.io.InputStream in = new java.io.BufferedInputStream(
-                    clangdProcess.getInputStream())) {
+                    process.getInputStream())) {
 
                 while (true) {
                     int contentLength = -1;
@@ -242,6 +252,7 @@ public final class CppIntellisenseBackend {
 
                     final String rpcResponse =
                         new String(payload, 0, filled, StandardCharsets.UTF_8);
+                    conversation.hear(rpcResponse);
                     IntellisenseListener currentListener = this.activeListener;
                     if (currentListener != null) {
                         currentListener.onLspResponse(rpcResponse);
@@ -249,6 +260,8 @@ public final class CppIntellisenseBackend {
                 }
             } catch (IOException e) {
                 AppLogger.error("Intellisense stdout channel loop closed: " + e.getMessage());
+            } finally {
+                conversation.hangUp();
             }
         });
     }

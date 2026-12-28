@@ -38,7 +38,6 @@ public class CASubJetTagger implements Transformer {
     private static final class JetAux {
         PseudoJet jet;
         double auxDistance;
-        double deltaR;
         double z;
     }
 
@@ -79,7 +78,6 @@ public class CASubJetTagger implements Transformer {
         final JetAux aux = new JetAux();
         aux.jet = new PseudoJet();
         aux.auxDistance = -Double.MAX_VALUE;
-        aux.deltaR = 0.0;
         aux.z = 1.0;
         recurse(jet, aux, jet);
         final PseudoJet res = aux.jet;
@@ -127,7 +125,6 @@ public class CASubJetTagger implements Transformer {
             if (dist > aux.auxDistance) {
                 aux.jet = jet.copy();
                 aux.auxDistance = dist;
-                aux.deltaR = Math.sqrt(p1.squaredDistance(p2));
                 aux.z = z2;
             }
         }

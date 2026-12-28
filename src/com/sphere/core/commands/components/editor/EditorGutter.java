@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
@@ -41,6 +41,7 @@ import java.util.Map;
  * a breakpoint on that line; right-clicking offers the rest.
  */
 public final class EditorGutter extends JPanel implements DocumentListener, CaretListener {
+    private static final long serialVersionUID = 1L;
 
     private static final int GLYPH_STRIP = 18;
     private static final int RIGHT_PAD = 10;
@@ -48,9 +49,9 @@ public final class EditorGutter extends JPanel implements DocumentListener, Care
     private static final int MIN_DIGITS = 3;
 
     private final JTextComponent component;
-    private final BreakpointModel breakpoints;
-    private final Map<Integer, EditorDiagnostic.Severity> markers = new HashMap<>();
-    private final Map<Integer, List<EditorDiagnostic>> byLine = new HashMap<>();
+    private final transient BreakpointModel breakpoints;
+    private final transient Map<Integer, EditorDiagnostic.Severity> markers = new HashMap<>();
+    private final transient Map<Integer, List<EditorDiagnostic>> byLine = new HashMap<>();
 
     private int currentLine = 1;
     private int executionLine = -1;
@@ -58,9 +59,9 @@ public final class EditorGutter extends JPanel implements DocumentListener, Care
     private int lastDigits = 0;
     private int lastWidth = 0;
     private byte[] changes = new byte[0];
-    private final BreakpointModel.Listener breakpointRepaint = m -> repaint();
+    private final transient BreakpointModel.Listener breakpointRepaint = m -> repaint();
     /** Adds the session's entries (Run to Line) to the menu of a line; null when nothing debugs. */
-    private java.util.function.BiConsumer<JPopupMenu, Integer> menuExtender;
+    private transient java.util.function.BiConsumer<JPopupMenu, Integer> menuExtender;
 
     public void setMenuExtender(java.util.function.BiConsumer<JPopupMenu, Integer> extender) {
         this.menuExtender = extender;

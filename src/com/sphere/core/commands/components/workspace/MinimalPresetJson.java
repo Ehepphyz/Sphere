@@ -1,10 +1,9 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
-import com.sphere.components.WorkspaceManager.PresetRule;
+import com.sphere.core.commands.components.WorkspaceManager.PresetRule;
 import com.sphere.utils.AppLogger;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;

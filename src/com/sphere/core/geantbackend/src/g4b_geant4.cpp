@@ -30,6 +30,8 @@
 #include "G4ParticleTable.hh"
 #include "G4PhysListFactory.hh"
 #include "G4PhysicalVolumeStore.hh"
+#include "G4PrimaryParticle.hh"
+#include "G4PrimaryVertex.hh"
 #include "G4Run.hh"
 #include "G4RunManager.hh"
 #include "G4RunManagerFactory.hh"
@@ -61,7 +63,9 @@
 #include <fstream>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <unordered_map>
+#include <vector>
 
 namespace g4b {
 
@@ -160,6 +164,12 @@ struct Track {
   std::vector<float> points;
 };
 
+// A particle of an event read from a file: its PDG code, four-momentum (MeV) and where and when it was made (mm, ns).
+struct Primary {
+  int pdg = 0;
+  double px = 0, py = 0, pz = 0, e = 0, x = 0, y = 0, z = 0, t = 0;
+};
+
 struct RunData {
   // configuration
   std::string particle = "e-";
@@ -168,6 +178,9 @@ struct RunData {
   G4ThreeVector direction{0, 0, 1};
   double spread = 0;   // cone half-angle
   double spot = 0;     // beam spot radius
+  // events read from a file, shot in place of the gun, taken in turn; and their particles Geant4 does not know
+  std::vector<std::vector<Primary>> events;
+  int unknown = 0;
   int trackEvents = 10;
   std::size_t maxPoints = 200000;
   double minTrackEnergy = 0;
@@ -209,9 +222,61 @@ void setField(const G4ThreeVector &b) {
   field = std::move(next);
 }
 
+/**
+ * The events of a primaries file: a line "E n" opens an event, a line "P pdg px py pz E x y z t" adds a particle to it
+ * (MeV, mm, ns); Sphere writes it from the particles that leave HepMC3 events.
+ */
+std::vector<std::vector<Primary>> readPrimaries(const std::string &path) {
+  std::ifstream in(path);
+  if (!in) {
+    throw Failure("cannot read the primaries " + path);
+  }
+  std::vector<std::vector<Primary>> out;
+  std::string line;
+  while (std::getline(in, line)) {
+    if (line.empty() || line[0] == '#') {
+      continue;
+    }
+    std::istringstream s(line);
+    std::string tag;
+    s >> tag;
+    if (tag == "E") {
+      out.emplace_back();
+    } else if (tag == "P") {
+      Primary p;
+      if (!(s >> p.pdg >> p.px >> p.py >> p.pz >> p.e >> p.x >> p.y >> p.z >> p.t)) {
+        throw Failure("a primary not understood in " + path + ": " + line);
+      }
+      if (out.empty()) {
+        out.emplace_back();
+      }
+      out.back().push_back(p);
+    }
+  }
+  return out;
+}
+
 class Gun : public G4VUserPrimaryGeneratorAction {
 public:
   void GeneratePrimaries(G4Event *event) override {
+    if (!g_run.events.empty()) {
+      // an event read: each particle from its own vertex, displaced as the generator flew its parent, the whole
+      // event placed where the gun would stand
+      const std::vector<Primary> &list =
+          g_run.events[static_cast<std::size_t>(event->GetEventID()) % g_run.events.size()];
+      G4ParticleTable *table = G4ParticleTable::GetParticleTable();
+      for (const Primary &p : list) {
+        G4ParticleDefinition *d = table->FindParticle(p.pdg);
+        if (d == nullptr) {
+          ++g_run.unknown;
+          continue;
+        }
+        auto *vertex = new G4PrimaryVertex(g_run.position + G4ThreeVector(p.x, p.y, p.z) * mm, p.t * ns);
+        vertex->SetPrimary(new G4PrimaryParticle(d, p.px * MeV, p.py * MeV, p.pz * MeV, p.e * MeV));
+        event->AddPrimaryVertex(vertex);
+      }
+      return;
+    }
     G4ParticleDefinition *def = G4ParticleTable::GetParticleTable()->FindParticle(g_run.particle);
     if (def == nullptr) {
       G4Exception("geant4-bridge", "Gun001", FatalErrorInArgument, ("unknown particle " + g_run.particle).c_str());
@@ -654,6 +719,13 @@ Json cmdRun(const Json &a, Context &ctx) {
   g_run.trackEvents = static_cast<int>(a.num("trackEvents", 10));
   g_run.maxPoints = static_cast<std::size_t>(a.num("maxPoints", 200000));
   g_run.minTrackEnergy = a.num("minTrackEnergy_MeV", 0) * MeV;
+  const std::string primaries = a.str("primaries", "");
+  if (!primaries.empty()) {
+    g_run.events = readPrimaries(primaries);
+    if (g_run.events.empty()) {
+      throw Failure("no event in the primaries " + primaries);
+    }
+  }
   const int events = static_cast<int>(a.num("events", 100));
   g_run.eventsWanted = events;
   g_run.ctx = &ctx;
@@ -672,7 +744,11 @@ Json cmdRun(const Json &a, Context &ctx) {
 
   Json j = Json::object();
   j.set("events", g_run.eventsDone);
-  j.set("particle", g_run.particle);
+  j.set("particle", g_run.events.empty() ? g_run.particle : std::string("primaries"));
+  if (!g_run.events.empty()) {
+    j.set("primaries_events", static_cast<int>(g_run.events.size()));
+    j.set("primaries_unknown", g_run.unknown);
+  }
   j.set("energy_MeV", g_run.energy / MeV);
   j.set("physics", g_physics);
   j.set("time_ms", ms);

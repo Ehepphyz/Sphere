@@ -1,13 +1,13 @@
 package com.sphere.core.rootbackend;
 
 import com.sphere.core.Backend;
+import com.sphere.core.hepmc3.cxx.NativeCalls;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 
 import java.io.RandomAccessFile;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.StructLayout;
@@ -279,7 +279,6 @@ public final class RootBackend implements AutoCloseable, Backend {
     private MemorySegment shmBaseSegment;
     private MemorySegment commandRingSegment;
     private MemorySegment eventRingSegment;
-    private MemorySegment dataHeapSegment;
     private MemorySegment offHeapLatencyHistogram;
 
     // Ring geometry read from the partition table at attach time.
@@ -306,7 +305,6 @@ public final class RootBackend implements AutoCloseable, Backend {
     private RootProcessBridge processBridge;
 
     // High-Performance Off-Heap Offsets & Statistics Counters
-    private final AtomicLong heapAllocationOffset = new AtomicLong(0L);
     // Shared with the pump's reply table: two instances must never mint the same id.
     private static final java.util.concurrent.atomic.AtomicInteger nextJobId =
         new java.util.concurrent.atomic.AtomicInteger(0);
@@ -368,7 +366,6 @@ public final class RootBackend implements AutoCloseable, Backend {
     private static final long SPAN_OFFSET_LEVEL     = SPAN_RECORD_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("level"));
 
     private static final long SPAN_CELL_OFFSET_RECORD = SPAN_CELL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("record"));
-    private static final long SPAN_CELL_OFFSET_SEQ    = SPAN_CELL_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("seq"));
 
     public static final StructLayout RING_HEADER_LAYOUT = MemoryLayout.structLayout(
         ValueLayout.JAVA_LONG.withName("write_idx"),          // 0
@@ -405,19 +402,8 @@ public final class RootBackend implements AutoCloseable, Backend {
         ValueLayout.JAVA_LONG.withByteAlignment(1).withName("req_id")
     );
 
-    private static final long OFFSET_TYPE           = PACKET_HEADER_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("type"));
-    private static final long OFFSET_FLAGS          = PACKET_HEADER_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("flags"));
-    private static final long OFFSET_PAYLOAD_SIZE   = PACKET_HEADER_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("payload_size"));
-    private static final long OFFSET_PAYLOAD_OFFSET = PACKET_HEADER_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("payload_offset"));
-    private static final long OFFSET_JOB_ID         = PACKET_HEADER_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("job_id"));
-    private static final long OFFSET_REQ_ID         = PACKET_HEADER_LAYOUT.byteOffset(MemoryLayout.PathElement.groupElement("req_id"));
 
     // Variable Handles for Atomic Access via FFM Memory Layouts
-    private static final VarHandle WRITE_IDX_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("write_idx"));
-    private static final VarHandle READ_IDX_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("read_idx"));
-    private static final VarHandle CAPACITY_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("capacity"));
-    private static final VarHandle SLOT_SIZE_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("slot_size"));
-    private static final VarHandle DROP_POLICY_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("drop_policy"));
     private static final VarHandle DROPPED_COUNT_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("dropped_count"));
     private static final VarHandle TSC_LAST_SAMPLE_HANDLE = RING_HEADER_LAYOUT.varHandle(MemoryLayout.PathElement.groupElement("tsc_last_sample"));
 
@@ -578,7 +564,7 @@ public final class RootBackend implements AutoCloseable, Backend {
 
         this.commandRingSegment = slicePartition(HDR_OFF_CMD_RING, HDR_SIZE_CMD_RING, "command ring");
         this.eventRingSegment   = slicePartition(HDR_OFF_EVT_RING, HDR_SIZE_EVT_RING, "event ring");
-        this.dataHeapSegment    = slicePartition(HDR_OFF_DATA_HEAP, HDR_SIZE_DATA_HEAP, "data heap");
+        slicePartition(HDR_OFF_DATA_HEAP, HDR_SIZE_DATA_HEAP, "data heap");   // checked: the heap is reached by its offsets
 
         // Allocate off-heap buffer for latency histogram tracking
         this.offHeapLatencyHistogram = this.sharedArena.allocate((long) HISTOGRAM_BUCKETS * Long.BYTES, Long.BYTES);
@@ -586,7 +572,6 @@ public final class RootBackend implements AutoCloseable, Backend {
         // Initialize Java canvas renderer and controller
         this.canvasRenderer = new RootShmCanvasRenderer(canvasWidth, canvasHeight);
         this.shmController = new RootShmController();
-        this.shmController.setCanvasRenderer(this.canvasRenderer);
         this.shmController.initialize(shmPath.toFile(), totalSizeBytes);
 
         // Resolve native root-bridge binary path
@@ -689,15 +674,14 @@ public final class RootBackend implements AutoCloseable, Backend {
         synchronized (RootBackend.class) {
             if (INSTANCE == null) {
                 INSTANCE = this;
+                // What Sphere asks for the canvases of this engine with, ready before the first is asked for.
+                com.sphere.core.bridge.RootExporter.VIEW.prepare(this);
             }
         }
 
         //AppLogger.success("RootBackend memory segments and C++ MPMC Ring Buffer interop initialized successfully.");
     }
 
-    /**
-    * Pushes a BridgeMessage into the C++ MPMC Ring Buffer using lock-free atomic operations.
-    */
     /** Same as pushCommandMessage, but the payload already sits in the heap. */
     public static boolean pushCommandRef(MemorySegment ringSegment, int capacityPow2,
                                          short opcode, int jobId, int reqId,
@@ -803,6 +787,9 @@ public final class RootBackend implements AutoCloseable, Backend {
         }
     }
 
+    /**
+    * Pushes a BridgeMessage into the C++ MPMC Ring Buffer using lock-free atomic operations.
+    */
     public static boolean pushCommandMessage(MemorySegment ringSegment, int capacityPow2,
                                       short opcode, int jobId, int reqId, byte[] payload) {
         final long capacity = 1L << capacityPow2;
@@ -1372,7 +1359,6 @@ public final class RootBackend implements AutoCloseable, Backend {
     // ---- Bulk transport ring ----------------------------------------------
     // Mirrors RingHeader: the two cursors sit on their own cache lines, and the
     // per-slot state arrays follow the payload.
-    private static final long RING_HDR_WRITE_IDX  = 0L;
     private static final long RING_HDR_READ_IDX   = 64L;
     private static final long RING_HDR_CAPACITY   = 128L;
     private static final long RING_HDR_SLOT_SIZE  = 136L;
@@ -1672,9 +1658,6 @@ public final class RootBackend implements AutoCloseable, Backend {
     private static final long ROOT_FIRST_BY_PROD_OFF   = 280L;
     private static final long ROOT_LAST_BY_PROD_OFF    = 408L;
     private static final long ROOT_PREFETCH_HEAD_OFF   = 536L;
-    private static final long ROOT_LAST_LVL2_OFF       = 544L;
-    private static final long ROOT_LAST_LVL4_OFF       = 552L;
-    private static final long ROOT_LAST_LVL8_OFF       = 560L;
     private static final long ROOT_PF_HEAD_BY_KIND_OFF = 568L;
     private static final long ROOT_PF_HEAD_BY_PROD_OFF = 696L;
 
@@ -1690,9 +1673,6 @@ public final class RootBackend implements AutoCloseable, Backend {
     private static final long CHUNK_NEXT_OFF      = 32L;
     private static final long CHUNK_NEXT_KIND_OFF = 40L;
     private static final long CHUNK_NEXT_PROD_OFF = 48L;
-    private static final long CHUNK_NEXT_LVL2_OFF = 56L;
-    private static final long CHUNK_NEXT_LVL4_OFF = 64L;
-    private static final long CHUNK_NEXT_LVL8_OFF = 72L;
     private static final long CHUNK_GENERATION_OFF = 28L;
     private static final long CHUNK_PREV_OFF       = 80L;
     private static final long CHUNK_PREV_KIND_OFF  = 88L;
@@ -1717,13 +1697,8 @@ public final class RootBackend implements AutoCloseable, Backend {
     // This is the one value that decides whether payloads land on a 128-byte
     // boundary; it must match heap_metadata_size() in inc/shm_layout.h.
     private static final long HEAP_METADATA_SIZE = 3072L;
-    private static final long CACHE_LINE         = 64L;
     private static final int  KIND_BUCKETS       = 16;
     private static final int  PRODUCER_BUCKETS   = 16;
-
-    private static long alignUp(long v, long a) {
-        return (v + a - 1L) & ~(a - 1L);
-    }
 
     /** One bucket of the quota table. False when the quota is already reached. */
     private boolean chargeBucket(long quotaSlot, long countSlot) {
@@ -1746,22 +1721,6 @@ public final class RootBackend implements AutoCloseable, Backend {
         RAW_LONG_HANDLE.getAndAdd(shmBaseSegment, countSlot, -1L);
     }
 
-    /** Appends the chunk to one of the heap's intrusive lists. */
-    private void spliceList(long lastSlot, long firstSlot, long nextFieldOffset, long chunk) {
-        final long previous = (long) RAW_LONG_HANDLE.getAndSet(shmBaseSegment, lastSlot, chunk);
-        if (previous == 0L) {
-            RAW_LONG_HANDLE.setRelease(shmBaseSegment, firstSlot, chunk);
-        } else {
-            RAW_LONG_HANDLE.setRelease(shmBaseSegment, previous + nextFieldOffset, chunk);
-        }
-    }
-
-    private void spliceLevel(long lastSlot, long nextFieldOffset, long chunk) {
-        final long previous = (long) RAW_LONG_HANDLE.getAndSet(shmBaseSegment, lastSlot, chunk);
-        if (previous != 0L) {
-            RAW_LONG_HANDLE.setRelease(shmBaseSegment, previous + nextFieldOffset, chunk);
-        }
-    }
 
     /** Which free list a payload of this size belongs to, or -1 when too large. */
     private static int sizeClassOf(long payloadSize) {
@@ -2371,25 +2330,24 @@ public final class RootBackend implements AutoCloseable, Backend {
 
     private void initNativeErrorHooks() {
         try {
-            Linker linker = Linker.nativeLinker();
             SymbolLookup lookup = SymbolLookup.loaderLookup();
 
             lookup.find("root_backend_handle_error").ifPresent(symbol -> 
-                this.nativeHandleErrorMH = linker.downcallHandle(
+                this.nativeHandleErrorMH = NativeCalls.function(
                     symbol, 
                     FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT, ValueLayout.ADDRESS)
                 )
             );
 
             lookup.find("root_backend_clear_errors").ifPresent(symbol -> 
-                this.nativeClearErrorsMH = linker.downcallHandle(
+                this.nativeClearErrorsMH = NativeCalls.function(
                     symbol, 
                     FunctionDescriptor.ofVoid()
                 )
             );
 
             lookup.find("root_backend_get_last_error").ifPresent(symbol -> 
-                this.nativeGetLastErrorMessageMH = linker.downcallHandle(
+                this.nativeGetLastErrorMessageMH = NativeCalls.function(
                     symbol, 
                     FunctionDescriptor.of(ValueLayout.ADDRESS)
                 )

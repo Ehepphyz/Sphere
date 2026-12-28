@@ -1,8 +1,8 @@
 package com.sphere.core.rootlab.suites;
 
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootHistogram;
-import com.sphere.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootHistogram;
+import com.sphere.core.commands.components.rootview.RootNode;
 import com.sphere.core.rootlab.bench.LabContext;
 import com.sphere.core.rootlab.bench.LabFailure;
 import com.sphere.core.rootlab.bench.LabSuite;

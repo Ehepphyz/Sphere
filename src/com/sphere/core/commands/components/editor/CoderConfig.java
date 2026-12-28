@@ -1,7 +1,8 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
-import com.sphere.components.workspace.MinimalJson;
+import com.sphere.core.commands.components.workspace.MinimalJson;
 import com.sphere.utils.AppLogger;
+import com.sphere.utils.JsonObject;
 
 import javax.swing.Timer;
 import java.io.File;
@@ -60,12 +61,11 @@ public final class CoderConfig {
         return found;
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> section(String name) {
-        if (ROOT.get(name) instanceof Map<?, ?> map) {
-            return (Map<String, Object>) map;
+        if (ROOT.get(name) instanceof JsonObject map) {
+            return map;
         }
-        Map<String, Object> fresh = new LinkedHashMap<>();
+        JsonObject fresh = JsonObject.orNew(ROOT.get(name));
         ROOT.put(name, fresh);
         return fresh;
     }

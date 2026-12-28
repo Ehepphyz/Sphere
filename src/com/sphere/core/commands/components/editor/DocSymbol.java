@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 /**
  * A named thing in a file: a class, a function, a CMake target, a heading.

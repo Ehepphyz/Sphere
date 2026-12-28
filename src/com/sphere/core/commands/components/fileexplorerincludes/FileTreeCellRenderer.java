@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import javax.swing.*;
 import javax.swing.tree.DefaultMutableTreeNode;
@@ -8,11 +8,10 @@ import java.awt.*;
 import java.io.File;
 
 import com.sphere.utils.IconManager;
-import com.sphere.theme.ThemeManager;
-import com.sphere.fonts.FontLoader;
-import com.sphere.components.FileExplorer;
+import com.sphere.core.commands.components.FileExplorer;
 
-public class FileTreeCellRenderer extends DefaultTreeCellRenderer {
+public final class FileTreeCellRenderer extends DefaultTreeCellRenderer {
+    private static final long serialVersionUID = 1L;
 
     private static final Color HIGHLIGHT_COLOR = new Color(0, 120, 215, 60);
 

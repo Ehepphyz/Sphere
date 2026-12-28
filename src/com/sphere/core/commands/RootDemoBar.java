@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 import com.sphere.core.rootbackend.RootDemos.Demo;
 
 import javax.swing.BorderFactory;
@@ -79,7 +79,7 @@ final class RootDemoBar {
 
     private static void run(JButton button, Demo demo) {
         if (RootDemoCommands.isBrowser(demo)) {
-            com.sphere.components.spherebrowser.SphereBrowser.open();
+            com.sphere.core.commands.components.spherebrowser.SphereBrowser.open();
             return;
         }
         final String label = demo.label();
@@ -91,14 +91,14 @@ final class RootDemoBar {
             try {
                 final java.util.List<com.sphere.core.rootbackend.RootDemos.Outcome> done =
                     com.sphere.core.rootbackend.RootDemos.run(List.of(demo),
-                        com.sphere.components.rootview.RootPlotsPanel.plotsFolder(), RootDemoCommands.workFolder(),
+                        com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder(), RootDemoCommands.workFolder(),
                         RootDemoCommands.demoFormats(false), 1, o -> {
                             RootDemoCommands.report(o, true);
                             for (java.nio.file.Path p : o.pictures()) {
-                                com.sphere.components.rootview.RootPlotsPanel.showFile(p.toFile());
+                                com.sphere.core.commands.components.rootview.RootPlotsPanel.showFile(p.toFile());
                             }
                             if (!o.scenes().isEmpty() || !o.pictures().isEmpty()) {
-                                com.sphere.components.spherebrowser.SphereBrowser.showDemo(label, o.scenes(),
+                                com.sphere.core.commands.components.spherebrowser.SphereBrowser.showDemo(label, o.scenes(),
                                     o.pictures());
                             }
                         });

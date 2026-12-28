@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Geometry;
 import com.sphere.core.geant4.LogicalVolume;
@@ -652,7 +652,6 @@ final class SmartTools {
         private String startSection;
         private final Map<PhysicalVolume, String[]> startPos = new LinkedHashMap<>();
         private double grab, amount;
-        private String amountExpr;
         private boolean dragging, moved, confirm;
         private int pressX, pressY;
 
@@ -964,7 +963,6 @@ final class SmartTools {
             startSection = f.section() >= 0 ? f.solid().table("section").rows().get(f.section())[0] : null;
             grab = vp.axisParam(f.point(), f.normal(), x, y);
             amount = 0;
-            amountExpr = null;
             m.checkpoint();
             phase = 1;
             fields();
@@ -1042,7 +1040,6 @@ final class SmartTools {
                 d = f.localNormal().z() > 0 ? Math.max(d, other + 1e-6 - z0) : Math.max(d, z0 - other + 1e-6);
             }
             amount = d;
-            amountExpr = expr0;
             final double dd = d;
             vp.model.live(() -> {
                 for (int i = 0; i < f.params().length; i++) {

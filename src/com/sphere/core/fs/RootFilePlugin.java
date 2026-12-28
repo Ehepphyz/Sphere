@@ -11,7 +11,6 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -135,6 +134,8 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
     /* ------------------------------------------------------------------ */
 
     private static final class NotRootFile extends IOException {
+        private static final long serialVersionUID = 1L;
+
         NotRootFile(String message) { super(message); }
     }
 
@@ -144,14 +145,11 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
         int nbytes;
         short version;
         int objlen;
-        int datime;
         short keylen;
         short cycle;
         long seekKey;
-        long seekPdir;
         String className = "";
         String name = "";
-        String title = "";
 
         boolean compressed() { return nbytes - keylen != objlen; }
         long payloadAt() { return offset + keylen; }
@@ -257,7 +255,7 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
             k.nbytes = fixed.getInt();
             k.version = fixed.getShort();
             k.objlen = fixed.getInt();
-            k.datime = fixed.getInt();
+            fixed.getInt();                     // the date and time
             k.keylen = fixed.getShort();
             k.cycle = fixed.getShort();
 
@@ -268,10 +266,9 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
 
             ByteBuffer rest = read(at + 18, k.keylen - 18);
             k.seekKey = wide ? rest.getLong() : Integer.toUnsignedLong(rest.getInt());
-            k.seekPdir = wide ? rest.getLong() : Integer.toUnsignedLong(rest.getInt());
+            rest.position(rest.position() + pointerBytes / 2);   // the directory the key is in
             k.className = readString(rest);
             k.name = readString(rest);
-            k.title = readString(rest);
             return k;
         }
 
@@ -333,8 +330,7 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
                 ByteBuffer block = read(at, packed);
                 byte[] packedBytes = new byte[packed];
                 block.get(packedBytes);
-                Inflater inflater = new Inflater();
-                try {
+                try (Inflater inflater = new Inflater()) {
                     inflater.setInput(packedBytes);
                     int written = inflater.inflate(result, filled,
                             Math.min(unpacked, result.length - filled));
@@ -342,8 +338,6 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
                     filled += written;
                 } catch (DataFormatException bad) {
                     throw new IOException("compressed block at " + at + " is damaged");
-                } finally {
-                    inflater.end();
                 }
                 at += packed;
             }
@@ -394,7 +388,7 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
         private long topDirectoryKeyTable(Key top) throws IOException {
             // The TFile record repeats the directory fields after the name and title
             long at = top.payloadAt();
-            ByteBuffer buffer = read(at, (int) Math.min(top.objlen, 256));
+            ByteBuffer buffer = read(at, Math.min(top.objlen, 256));
             // fName and fTitle again, then the directory block
             readString(buffer);
             readString(buffer);
@@ -475,16 +469,16 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
             k.nbytes = buffer.getInt();
             k.version = buffer.getShort();
             k.objlen = buffer.getInt();
-            k.datime = buffer.getInt();
+            buffer.getInt();                    // the date and time
             k.keylen = buffer.getShort();
             k.cycle = buffer.getShort();
             boolean wide = k.version > 1000;
             if (buffer.remaining() < (wide ? 16 : 8)) return null;
             k.seekKey = wide ? buffer.getLong() : Integer.toUnsignedLong(buffer.getInt());
-            k.seekPdir = wide ? buffer.getLong() : Integer.toUnsignedLong(buffer.getInt());
+            buffer.position(buffer.position() + (wide ? 8 : 4));   // the directory the key is in
             k.className = readString(buffer);
             k.name = readString(buffer);
-            k.title = readString(buffer);
+            readString(buffer);                 // the title
             k.offset = k.seekKey;
             return k;
         }
@@ -579,6 +573,8 @@ public class RootFilePlugin implements CommandRouter.CommandPlugin {
     }
 
     private static final class UnsupportedPayload extends IOException {
+        private static final long serialVersionUID = 1L;
+
         final String algorithm;
         UnsupportedPayload(String algorithm) {
             super("compressed with " + algorithm);

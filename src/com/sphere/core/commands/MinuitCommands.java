@@ -1,8 +1,8 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootFitter;
-import com.sphere.components.rootview.RootFormula;
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootFitter;
+import com.sphere.core.commands.components.rootview.RootFormula;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.minuit.TMinuit;
 import com.sphere.core.minuit.TMinuitGraph;
 import com.sphere.core.minuit.validation.TMinuitTests;
@@ -276,7 +276,7 @@ public final class MinuitCommands {
                 + "[--up u] [--strategy s] [--grad] [--print p] [--do \"MIGRAD; MINOS\"]");
             return;
         }
-        final RootFormula f = RootFormula.parse(a.plain.get(0));
+        final RootFormula f = RootFormula.typed(a.plain.get(0));
         final int n = Math.max(f.parameters(), a.plain.size() - 1);
         if (n == 0) {
             AppLogger.error("The formula has no parameter: write them [0], [1]... or [name].");
@@ -425,7 +425,7 @@ public final class MinuitCommands {
             Handlers.usage(":minuit compare \"<formula>\" [start values] [--err ...] [--limit i:lo:hi] [--up u] [--strategy s]");
             return;
         }
-        final RootFormula f = RootFormula.parse(a.plain.get(0));
+        final RootFormula f = RootFormula.typed(a.plain.get(0));
         final int n = Math.max(f.parameters(), a.plain.size() - 1);
         if (n == 0) {
             AppLogger.error("The formula has no parameter: write them [0], [1]... or [name].");

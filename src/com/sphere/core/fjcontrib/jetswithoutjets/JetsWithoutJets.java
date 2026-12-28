@@ -543,7 +543,7 @@ public final class JetsWithoutJets {
         }
 
         protected void buildStepFunction() {
-            StdSort.sort(functionArray, BY_FIRST_DESC);
+            StdSort.sort(functionArray, double[][]::new, BY_FIRST_DESC);
             for (int i = 1; i < functionArray.size(); i++) functionArray.get(i)[1] += functionArray.get(i - 1)[1];
         }
     }

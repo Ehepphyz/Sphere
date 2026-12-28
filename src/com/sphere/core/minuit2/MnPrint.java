@@ -18,6 +18,7 @@ import java.util.function.Consumer;
 public final class MnPrint {
 
     /** Something Minuit2 prints with operator&lt;&lt;. */
+    @FunctionalInterface
     public interface Printable {
         void print(COStream os);
     }
@@ -141,7 +142,6 @@ public final class MnPrint {
     }
 
     /** os &lt;&lt; a, for what Minuit2 passes to its log functions. */
-    @SuppressWarnings("unchecked")
     static void stream(COStream os, Object a) {
         if (a instanceof Printable p) {
             p.print(os);
@@ -157,8 +157,6 @@ public final class MnPrint {
             os.put(c.charValue());
         } else if (a instanceof Boolean b) {
             os.put(b.booleanValue());
-        } else if (a instanceof Consumer<?> c) {
-            ((Consumer<COStream>) c).accept(os);
         } else if (a instanceof double[] arr) {
             MnMatrix.print(os, new LAVector(arr));
         } else {

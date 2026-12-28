@@ -1,8 +1,8 @@
 package com.sphere.core.rootlab;
 
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootKey;
-import com.sphere.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootNode;
 import com.sphere.core.rootio.RObject;
 import com.sphere.core.rootio.RTree;
 import com.sphere.core.rootio.RootIO;

@@ -1,9 +1,9 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.editor.CodeTextPane;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.editor.SyntaxHighlighter;
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.editor.CodeTextPane;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.SyntaxHighlighter;
+import com.sphere.core.commands.components.rootview.Json;
 import com.sphere.core.ml.MlLink;
 import com.sphere.core.snn.Snn;
 import com.sphere.core.snn.graph.GraphCatalog.Kind;
@@ -12,6 +12,7 @@ import com.sphere.core.snn.graph.GraphCatalog.ParamInfo;
 import com.sphere.core.snn.graph.GraphCatalog.PortInfo;
 import com.sphere.core.snn.graph.GraphModel.Cell;
 import com.sphere.core.snn.graph.GraphModel.Wire;
+import com.sphere.utils.JsonObject;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -124,6 +125,7 @@ import java.util.function.Consumer;
  * light, and keeps its own look when Sphere's theme changes.
  */
 public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
+    private static final long serialVersionUID = 1L;
 
     private static GraphWindow current;
 
@@ -165,14 +167,14 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
     private final GraphCanvas canvas = new GraphCanvas(this);
     /** The program in SphereCoder (:scode), one with the graph both ways. */
-    private final GraphCodeLink link = new GraphCodeLink(this);
+    private final transient GraphCodeLink link = new GraphCodeLink(this);
 
     GraphCanvas canvas() {
         return canvas;
     }
 
     // ---- the graph cortex kept running, one per platform: programs written and read back in hundredths of a second
-    private final Map<String, GraphServer> servers = new java.util.concurrent.ConcurrentHashMap<>();
+    private final transient Map<String, GraphServer> servers = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** What a program written off Swing's thread needs, taken on it: the language, where it runs, the graph as held. */
     record ProgramAsk(String lang, String distro, String path, String graph) {
@@ -235,11 +237,11 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     void statusChanged() {
         updateStatus();
     }
-    private GraphCatalog catalog = GraphCatalog.fallback();
+    private transient GraphCatalog catalog = GraphCatalog.fallback();
     private final JPanel ribbonCards = new JPanel(new CardLayout());
     private final JPanel ribbonTabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-    private final Map<String, JLabel> tabs = new LinkedHashMap<>();
-    private final Map<String, JPanel> ribbonPages = new LinkedHashMap<>();
+    private final transient Map<String, JLabel> tabs = new LinkedHashMap<>();
+    private final transient Map<String, JPanel> ribbonPages = new LinkedHashMap<>();
     private String page = "cells";
     private final DefaultMutableTreeNode treeRoot = new DefaultMutableTreeNode("graph");
     private final DefaultTreeModel treeModel = new DefaultTreeModel(treeRoot);
@@ -256,7 +258,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     private int sideBuiltWidth = -1;                  // the column's width when it was built last
     private boolean sidePending;                      // a build asked for while a field of the column had the keys
     /** The keyboard has left the column: what was asked for meanwhile is built now. */
-    private final PropertyChangeListener focusWatch = e -> {
+    private final transient PropertyChangeListener focusWatch = e -> {
         if (sidePending && !typingInSide()) {
             SwingUtilities.invokeLater(() -> {
                 if (sidePending) {
@@ -271,23 +273,23 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     private final JTextPane log = new JTextPane();
     private final JLabel status = new JLabel(" ");
     private final JLabel statusRight = new JLabel(" ");
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+    private final transient ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         final Thread t = new Thread(r, "sphere-snn-graph");
         t.setDaemon(true);
         return t;
     });
-    private volatile Process running;
+    private transient volatile Process running;
     private volatile boolean busy;
     private String language = "cpp";
-    private final Map<String, Flat> languageButtons = new LinkedHashMap<>();
-    private final Map<String, Flat> functionButtons = new LinkedHashMap<>();
+    private final transient Map<String, Flat> languageButtons = new LinkedHashMap<>();
+    private final transient Map<String, Flat> functionButtons = new LinkedHashMap<>();
     private boolean refreshing;
     private JSpinner eventsSpinner;
     private JSpinner seedSpinner;
     private final Timer reflow = new Timer(150, e -> showProperties());
     private final JTextField ask = QuickAdd.hinted("Ask the network: a cell, a module, a command, or a whole sentence   (Ctrl+K)");
-    private List<GraphDoctor.Problem> problems = List.of();
-    private GraphPlanner.Built lastBuild;
+    private transient List<GraphDoctor.Problem> problems = List.of();
+    private transient GraphPlanner.Built lastBuild;
 
     /** Graphs to start from, said in words: a click builds them, and shows how a sentence is read. */
     private static final String[][] RECIPES = {
@@ -307,7 +309,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         GraphSense.recipes = List.copyOf(said);
     }
     private boolean restylePending;
-    private final PropertyChangeListener themeListener = e -> themeChanged();
+    private final transient PropertyChangeListener themeListener = e -> themeChanged();
 
     private GraphWindow(Path file) {
         super("Sphere Neural Network");
@@ -438,6 +440,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
     /** A button of the ribbon, the same under every look and feel: flat, cyan under the mouse, held when on. */
     static final class Flat extends JButton {
+        private static final long serialVersionUID = 1L;
+
         boolean on;
         private boolean fixed;
 
@@ -1673,7 +1677,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     // ------------------------------------------------------------------------------------------------------------------
 
     /** The platform each language's installed modules were read on (the one holding the most of them). */
-    private final Map<String, String> installedFrom = new java.util.concurrent.ConcurrentHashMap<>();
+    private final transient Map<String, String> installedFrom = new java.util.concurrent.ConcurrentHashMap<>();
 
     private static Path graphsFolder() {
         return Snn.folder().resolve("graphs");
@@ -1793,7 +1797,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     private static Map<String, String> extraEnvironment(String distro) {
         final Map<String, String> env = new LinkedHashMap<>();
         try {
-            final Path plots = com.sphere.components.rootview.RootPlotsPanel.plotsFolder();
+            final Path plots = com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder();
             Files.createDirectories(plots);
             env.put("SPHERE_PLOTS", distro == null ? plots.toString() : MlLink.wslPath(plots));
         } catch (IOException | RuntimeException e) {
@@ -1864,13 +1868,9 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
     }
 
-    /**
-     * An example as the cortex writes it, always the same (graphs/examples/), opened as a graph of one's own: kept
-     * under the first free name of the graphs folder once saved or run, so that nothing edited is ever written over.
-     */
     /** An example being written by the cortex (it will replace the graph shown), and what waits for it. */
     private boolean exampleLoading;
-    private final List<Runnable> afterExample = new ArrayList<>();
+    private final transient List<Runnable> afterExample = new ArrayList<>();
 
     private void exampleDone() {
         exampleLoading = false;
@@ -1881,6 +1881,10 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         }
     }
 
+    /**
+     * An example as the cortex writes it, always the same (graphs/examples/), opened as a graph of one's own: kept
+     * under the first free name of the graphs folder once saved or run, so that nothing edited is ever written over.
+     */
     private void example(String name) {
         say("The cortex writes the example '" + name + "'...", false);
         exampleLoading = true;
@@ -2044,8 +2048,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
                     say("Not saved: the cortex wrote nothing in " + languageTitle(lang), true);
                     return;
                 }
-                @SuppressWarnings("unchecked")
-                final Map<String, Object> m = (Map<String, Object>) Json.parse(json);
+                final JsonObject m = (JsonObject) Json.parse(json);
                 final String text = Json.text(m, "text", "");
                 if (text.isEmpty()) {
                     say("Not saved: this graph cannot be written in " + languageTitle(lang)
@@ -2194,8 +2197,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     private JDialog propertiesDialog;
     private JTabbedPane propertiesTabs;
     private JCheckBox propertiesFollow;
-    private Object propertiesSubject;            // the cell, the arrow, the cells or the graph shown
-    private Object shownSubject;
+    private transient Object propertiesSubject;            // the cell, the arrow, the cells or the graph shown
+    private transient Object shownSubject;
     private Rectangle propertiesBounds;
 
     /** Builds a panel with the side panel's own builders, as wide as the window it goes in. */
@@ -2307,8 +2310,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     private int propertiesWidth;
     private boolean propertiesPending;
     private boolean propertiesFilling;
-    private final Map<Component, Runnable> propertiesLazy = new java.util.HashMap<>();
-    private final Map<String, Integer> propertiesScrolled = new LinkedHashMap<>();
+    private final transient Map<Component, Runnable> propertiesLazy = new java.util.HashMap<>();
+    private final transient Map<String, Integer> propertiesScrolled = new LinkedHashMap<>();
 
     /** A tab whose content is made when it is first shown (an HTML label costs: four tabs at once were too slow). */
     private void tab(String title, Runnable builder, int width) {
@@ -2913,6 +2916,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     }
 
     private final class TreeRenderer extends DefaultTreeCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getTreeCellRendererComponent(JTree t, Object value, boolean sel, boolean expanded, boolean leaf, int row, boolean focus) {
             setBackgroundNonSelectionColor(CreoLook.panel());
@@ -2948,6 +2953,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
 
     /** The properties' panel: as wide as the space it is shown in, scrolled down only. */
     private static final class Props extends JPanel implements Scrollable {
+        private static final long serialVersionUID = 1L;
+
         Props() {
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
             setBorder(BorderFactory.createEmptyBorder(2, 10, 12, 10));
@@ -3112,7 +3119,6 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         properties.add(l);
     }
 
-    /** The doctor's problems (of one cell, or all), each with its fix in one click. */
     /** A problem's or a suggestion's fix, one click and one step of the history. */
     private void fixButton(GraphDoctor.Problem x, String said) {
         if (x.apply() == null) {
@@ -3136,6 +3142,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         return (int) problems.stream().filter(x -> !"info".equals(x.severity())).count();
     }
 
+    /** The doctor's problems (of one cell, or all), each with its fix in one click. */
     private void problemsSection(String onlyCell) {
         final List<GraphDoctor.Problem> these = problems.stream().filter(x -> onlyCell == null || onlyCell.equals(x.cell())).toList();
         final List<GraphDoctor.Problem> mine = these.stream().filter(x -> !"info".equals(x.severity())).toList();
@@ -3641,13 +3648,10 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     }
 
     /** What a run said, onto the cells: their errors, their results. True when it went to its end. */
-    @SuppressWarnings("unchecked")
     private boolean apply(String json, String lang) {
-        final Object root = Json.parse(json);
-        if (!(root instanceof Map<?, ?> rm)) {
+        if (!(Json.parse(json) instanceof JsonObject m)) {
             return false;
         }
-        final Map<String, Object> m = (Map<String, Object>) rm;
         if (m.get("error") != null && m.get("status") == null) {
             final String cell = m.get("cell") == null ? null : String.valueOf(m.get("cell"));
             final String why = String.valueOf(m.get("error"));
@@ -3665,7 +3669,7 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         final double seconds = m.get("seconds") instanceof Number n ? n.doubleValue() : 0;
         final List<String[]> errors = new ArrayList<>();
         for (Object e : Json.list(m, "errors")) {
-            final Map<String, Object> em = (Map<String, Object>) e;
+            final JsonObject em = (JsonObject) e;
             errors.add(new String[]{em.get("cell") == null ? null : String.valueOf(em.get("cell")), String.valueOf(em.get("message")),
                 em.get("line") == null ? "" : String.valueOf(em.get("line"))});
         }
@@ -3673,17 +3677,17 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         final Map<String, Map<String, Object>> results = new LinkedHashMap<>();
         if (m.get("results") instanceof Map<?, ?> res && res.get("cells") instanceof Map<?, ?> cells) {
             for (Map.Entry<?, ?> e : cells.entrySet()) {
-                if (e.getValue() instanceof Map<?, ?> v) {
-                    summaries.put(String.valueOf(e.getKey()), summary((Map<String, Object>) v));
-                    results.put(String.valueOf(e.getKey()), (Map<String, Object>) v);
+                if (e.getValue() instanceof JsonObject v) {
+                    summaries.put(String.valueOf(e.getKey()), summary(v));
+                    results.put(String.valueOf(e.getKey()), v);
                 }
             }
         }
         final Map<String, Map<String, Object>> probes = new LinkedHashMap<>();
         if (m.get("results") instanceof Map<?, ?> res && res.get("probes") instanceof Map<?, ?> pm) {
             for (Map.Entry<?, ?> e : pm.entrySet()) {
-                if (e.getValue() instanceof Map<?, ?> v) {
-                    probes.put(String.valueOf(e.getKey()), (Map<String, Object>) v);
+                if (e.getValue() instanceof JsonObject v) {
+                    probes.put(String.valueOf(e.getKey()), v);
                 }
             }
         }
@@ -3789,9 +3793,8 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
     record Comparison(List<String> languages, List<Object[]> rows, boolean agree, int probes, Boolean probesAgree, List<String> probeDiffs) {
     }
 
-    @SuppressWarnings("unchecked")
     static Comparison comparison(String text) {
-        final Map<String, Object> m = (Map<String, Object>) Json.parse(text);
+        final JsonObject m = (JsonObject) Json.parse(text);
         final List<String> langs = new ArrayList<>();
         for (Object o : Json.list(m, "languages")) {
             langs.add(String.valueOf(o));
@@ -3799,13 +3802,13 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         final List<Object[]> rows = new ArrayList<>();
         if (m.get("cells") instanceof Map<?, ?> cells) {
             for (Map.Entry<?, ?> e : cells.entrySet()) {
-                final Map<String, Object> entry = (Map<String, Object>) e.getValue();
+                final JsonObject entry = (JsonObject) e.getValue();
                 final Object[] row = new Object[langs.size() + 1];
                 row[0] = e.getKey() + "  " + Json.text(entry, "title", "");
                 row[1] = "reference";
                 if (entry.get("languages") instanceof Map<?, ?> ls) {
                     for (int k = 1; k < langs.size(); k++) {
-                        final Map<String, Object> x = (Map<String, Object>) ls.get(langs.get(k));
+                        final JsonObject x = (JsonObject) ls.get(langs.get(k));
                         row[k + 1] = x == null ? "—" : (Boolean.TRUE.equals(x.get("agree")) ? "✓ " : "✗ ") + Json.text(x, "said", "");
                     }
                 }
@@ -3979,13 +3982,12 @@ public final class GraphWindow extends JFrame implements GraphCanvas.Listener {
         return d;
     }
 
-    @SuppressWarnings("unchecked")
     private void fillCode(CodeTextPane area, Map<String, int[]> map, String json, String lang, JLabel said) {
         if (json == null) {
             area.setText("// the cortex wrote nothing");
             return;
         }
-        final Map<String, Object> m = (Map<String, Object>) Json.parse(json);
+        final JsonObject m = (JsonObject) Json.parse(json);
         if (m.get("error") != null && m.get("text") == null) {
             area.setText(("cpp".equals(lang) ? "// " : "# ") + "This graph cannot be written in " + languageTitle(lang) + ": " + m.get("error"));
             return;

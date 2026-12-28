@@ -12,6 +12,8 @@ import java.util.concurrent.TimeUnit;
 import javax.swing.JPanel;
 
 public final class RootShmCanvasRenderer extends JPanel {
+    private static final long serialVersionUID = 1L;
+
     /**
      * How long a canvas has to stay still before it is handed to the Plots tab.
      * ROOT repaints a canvas several times while a macro builds it up; only
@@ -19,17 +21,17 @@ public final class RootShmCanvasRenderer extends JPanel {
      */
     private static final long SETTLE_MILLIS = 400;
 
-    private final BufferedImage bufferedImage;
+    private final transient BufferedImage bufferedImage;
     private final byte[] targetPixelArray;
     private final int width;
     private final int height;
 
-    private final ScheduledExecutorService settle = Executors.newSingleThreadScheduledExecutor(r -> {
+    private final transient ScheduledExecutorService settle = Executors.newSingleThreadScheduledExecutor(r -> {
         final Thread t = new Thread(r, "sphere-root-canvas");
         t.setDaemon(true);
         return t;
     });
-    private ScheduledFuture<?> pending;
+    private transient ScheduledFuture<?> pending;
 
     public RootShmCanvasRenderer(int width, int height) {
         this.width = width;
@@ -84,7 +86,7 @@ public final class RootShmCanvasRenderer extends JPanel {
             } finally {
                 g.dispose();
             }
-            com.sphere.components.rootview.RootPlotsPanel.showRendered(copy, "root_canvas");
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.showRendered(copy, "root_canvas");
         }, SETTLE_MILLIS, TimeUnit.MILLISECONDS);
     }
 

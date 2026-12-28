@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import javax.imageio.ImageIO;
 import java.io.IOException;

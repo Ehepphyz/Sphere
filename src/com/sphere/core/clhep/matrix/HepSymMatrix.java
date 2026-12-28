@@ -13,7 +13,7 @@ import com.sphere.core.hepmc3.cxx.StdStreams;
  * definite, by Kramer's rule otherwise: CLHEP's adaptive choice, its statistics per thread
  * ({@link #resetThread()} forgets them).
  */
-public class HepSymMatrix extends HepGenMatrix {
+public final class HepSymMatrix extends HepGenMatrix {
 
     double[] m;
     int nrow;

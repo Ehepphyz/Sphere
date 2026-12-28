@@ -2,6 +2,7 @@ package com.sphere.core.fastjet;
 
 /** What FastJet calls fastjet::Error: a misuse or an impossible request. */
 public class FastJetException extends RuntimeException {
+    private static final long serialVersionUID = 1L;
 
     public FastJetException(String message) {
         super(message);
@@ -13,6 +14,8 @@ public class FastJetException extends RuntimeException {
      * strategy.
      */
     public static class Internal extends FastJetException {
+        private static final long serialVersionUID = 1L;
+
         public Internal(String message) {
             super(message);
         }

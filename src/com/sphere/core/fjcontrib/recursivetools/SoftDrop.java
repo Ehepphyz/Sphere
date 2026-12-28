@@ -14,7 +14,7 @@ import com.sphere.core.fjcontrib.ContribCitations;
  * z &gt; z_cut (theta/R0)^beta. A groomer by default; beta &lt; 0 is meant
  * for tagging mode.
  */
-public class SoftDrop extends RecursiveSymmetryCutBase {
+public sealed class SoftDrop extends RecursiveSymmetryCutBase permits RecursiveSoftDrop {
 
     static {
         ContribCitations.use("softdrop");

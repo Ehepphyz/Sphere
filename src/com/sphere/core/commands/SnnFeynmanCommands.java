@@ -1553,7 +1553,7 @@ final class SnnFeynmanCommands {
         for (int i = 0; i < ds.size(); i++) {
             final java.awt.image.BufferedImage img = FeynPainter.image(FeynGeometry.of(ds.get(i), geo), 220, false);
             try {
-                final java.io.File f = com.sphere.components.rootview.RootPlotsPanel.showRendered(img,
+                final java.io.File f = com.sphere.core.commands.components.rootview.RootPlotsPanel.showRendered(img,
                     "feynman_" + name + (ds.size() > 1 ? "_" + (i + 1) : ""));
                 if (f != null) {
                     shown++;

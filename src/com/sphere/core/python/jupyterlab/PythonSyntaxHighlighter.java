@@ -21,7 +21,6 @@ public final class PythonSyntaxHighlighter {
 
     private final ThemePalette palette;
     private final Timer timer;
-    private final JTextPane pane;
     private final DocumentListener docListener;
     private boolean isHighlighting = false;
 
@@ -31,7 +30,6 @@ public final class PythonSyntaxHighlighter {
 
     public PythonSyntaxHighlighter(ThemePalette themePalette, JTextPane pane) {
         this.palette = themePalette;
-        this.pane = pane;
         setupStyles(pane);
 
         StyledDocument doc = pane.getStyledDocument();

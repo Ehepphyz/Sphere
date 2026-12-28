@@ -1,6 +1,5 @@
 package com.sphere.core.fastjet;
 
-import java.util.Locale;
 
 /**
  * Numbers written the way a C++ ostream writes them by default, so that the

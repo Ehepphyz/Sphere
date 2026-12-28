@@ -1,7 +1,7 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootFitter;
-import com.sphere.components.rootview.RootFormula;
+import com.sphere.core.commands.components.rootview.RootFitter;
+import com.sphere.core.commands.components.rootview.RootFormula;
 import com.sphere.core.hepmc3.cxx.COStream;
 import com.sphere.core.hepmc3.cxx.LongDouble;
 import com.sphere.core.hepmc3.cxx.NativeMath;
@@ -359,7 +359,7 @@ public final class Minuit2Commands {
                 + "[--up u] [--algo a] [--strategy s] [--grad] [--minos] [--auto] [--multistart k]");
             return;
         }
-        final RootFormula f = RootFormula.parse(a.plain.get(0));
+        final RootFormula f = RootFormula.typed(a.plain.get(0));
         final int n = Math.max(f.parameters(), a.plain.size() - 1);
         if (n == 0) {
             AppLogger.error("The formula has no parameter: write them [0], [1]... or [name].");
@@ -515,7 +515,7 @@ public final class Minuit2Commands {
             if (errPlus != null) errPlus = java.util.Arrays.copyOfRange(errPlus, first, last + 1);
             if (errMinus != null) errMinus = java.util.Arrays.copyOfRange(errMinus, first, last + 1);
         }
-        final RootFormula f = RootFormula.parse(a.plain.get(1));
+        final RootFormula f = RootFormula.typed(a.plain.get(1));
         final int m = Math.max(1, f.parameters());
         final double[][] xs = new double[values.length][];
         for (int k = 0; k < values.length; k++) xs[k] = new double[] {0.5 * (edges[k] + edges[k + 1])};
@@ -901,7 +901,7 @@ public final class Minuit2Commands {
         final int k = (int) a.opt("multistart", 0);
         final double cl = a.opt("cl", 0);
         // Java
-        final RootFormula f = RootFormula.parse(expr);
+        final RootFormula f = RootFormula.typed(expr);
         final SmartFCN fcn = new SmartFCN(function(f, up, false));
         final MnUserParameters upar = new MnUserParameters();
         for (int i = 0; i < n; i++) upar.add("p" + i, start[i], start[i] != 0 ? 0.1 * Math.abs(start[i]) : 0.1);
@@ -948,7 +948,7 @@ public final class Minuit2Commands {
             return;
         }
         final String expr = a.plain.get(0);
-        final RootFormula f = RootFormula.parse(expr);
+        final RootFormula f = RootFormula.typed(expr);
         final int n = a.plain.size() - 1;
         final double[] start = new double[n];
         for (int i = 0; i < n; i++) start[i] = a.num(i + 1, 0);

@@ -1,12 +1,19 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.hepstats.HepstatsSettings;
+import com.sphere.core.hepstats.Pointed;
+import com.sphere.core.hepstats.Sample;
+import com.sphere.core.hepstats.ui.HepstatsLens;
+import com.sphere.core.hepstats.ui.HepstatsMenu;
 
 import javax.swing.JComponent;
+import javax.swing.JPopupMenu;
 import javax.swing.ToolTipManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
@@ -17,10 +24,13 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.ToDoubleFunction;
 
 /** Draws a histogram or a graph, with the axes and the probe under the cursor. */
 public final class RootPlot extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     public enum Style { BARS, STEPS, POINTS, LINE }
 
@@ -29,9 +39,9 @@ public final class RootPlot extends JComponent {
     private static final int TOP = 34;
     private static final int BOTTOM = 52;
 
-    private RootHistogram histogram;
-    private RootGraph graph;
-    private RootGraph2D scatter;
+    private transient RootHistogram histogram;
+    private transient RootGraph graph;
+    private transient RootGraph2D scatter;
     private String message = "Select an object";
 
     private Style style = Style.BARS;
@@ -64,11 +74,119 @@ public final class RootPlot extends JComponent {
         };
         addMouseListener(probe);
         addMouseMotionListener(probe);
+        // Hepstats: the statistics and errors of what is drawn, by a right click
+        addMouseListener(new MouseAdapter() {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                popup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                popup(e);
+            }
+
+            private void popup(MouseEvent e) {
+                if (!e.isPopupTrigger()) {
+                    return;
+                }
+                final Sample s = hepstatsSample();
+                if (s == null) {
+                    return;
+                }
+                final JPopupMenu menu = new JPopupMenu();
+                menu.add(HepstatsMenu.menu(hepstatsContext(), () -> s));
+                menu.show(RootPlot.this, e.getX(), e.getY());
+            }
+        });
+    }
+
+    // ---- Hepstats -----------------------------------------------------------
+
+    /** The values a histogram of a branch was binned from; null when the plot shows none. */
+    private double[] values;
+    private transient Object sampleOf;
+    private int sampleRebin;
+    private transient Sample sample;
+
+    /** The values the histogram shown was binned from (a branch): Hepstats then reads them too, unbinned. */
+    public void setValues(double[] v) {
+        this.values = v;
+        this.sample = null;
+    }
+
+    /** A branch's values are a tree's; the rest is a plot's. */
+    public HepstatsSettings.Context hepstatsContext() {
+        return values != null ? HepstatsSettings.Context.TREE : HepstatsSettings.Context.PLOT;
+    }
+
+    /** What is drawn, as Hepstats reads it, at the mouse's x when it is over the frame; null when it reads none of it. */
+    public Sample hepstatsSample() {
+        final Object of = histogram != null ? histogram : graph != null ? graph : scatter;
+        if (of == null) {
+            return null;
+        }
+        if (sample == null || sampleOf != of || sampleRebin != rebin) {
+            sample = buildSample();
+            sampleOf = of;
+            sampleRebin = rebin;
+        }
+        if (sample == null) {
+            return null;
+        }
+        return hovering ? sample.at(hoverX) : sample;
+    }
+
+    private Sample buildSample() {
+        if (histogram != null) {
+            final RootHistogram h = effective();
+            final int n = h == null ? 0 : h.xAxis.bins;
+            if (h == null || h.dimensions != 1 || n <= 0) {
+                return null;
+            }
+            final double[] edges = new double[n + 1];
+            for (int i = 0; i <= n; i++) {
+                edges[i] = h.xAxis.edge(i);
+            }
+            final double[] counts = new double[n];
+            final double[] errors = h.sumw2.length == h.contents.length ? new double[n] : null;
+            for (int b = 1; b <= n; b++) {
+                counts[b - 1] = h.content(b);
+                if (errors != null) {
+                    errors[b - 1] = h.error(b);
+                }
+            }
+            final Sample s = Sample.histogram(h.name.isEmpty() ? h.title : h.name, edges, counts, errors);
+            return values == null ? s : s.withValues(values, null);
+        }
+        if (graph != null && graph.size() > 0) {
+            final int n = graph.size();
+            double[] ex = null;
+            double[] ey = null;
+            if (graph.hasWidths()) {
+                ex = new double[n];
+                for (int i = 0; i < n; i++) {
+                    ex[i] = 0.5 * (graph.widthLow(i) + graph.widthHigh(i));
+                }
+            }
+            if (graph.hasErrors()) {
+                ey = new double[n];
+                for (int i = 0; i < n; i++) {
+                    ey[i] = 0.5 * (graph.errorLow(i) + graph.errorHigh(i));
+                }
+            }
+            return Sample.points(graph.name.isEmpty() ? graph.title : graph.name, graph.x, graph.y, ex, ey);
+        }
+        if (scatter != null && scatter.x.length > 0) {
+            return Sample.points(scatter.name.isEmpty() ? scatter.title : scatter.name, scatter.x, scatter.y, null, null);
+        }
+        return null;
     }
 
     // ---- what to draw ------------------------------------------------------
 
     public void showHistogram(RootHistogram h) {
+        this.values = null;
         this.histogram = h;
         this.graph = null;
         this.scatter = null;
@@ -77,6 +195,7 @@ public final class RootPlot extends JComponent {
     }
 
     public void showGraph(RootGraph g) {
+        this.values = null;
         this.graph = g;
         this.histogram = null;
         this.scatter = null;
@@ -87,6 +206,7 @@ public final class RootPlot extends JComponent {
 
     /** Points carrying a third value, drawn with that value as their color. */
     public void showGraph2D(RootGraph2D g) {
+        this.values = null;
         this.scatter = g;
         this.graph = null;
         this.histogram = null;
@@ -100,6 +220,7 @@ public final class RootPlot extends JComponent {
     }
 
     public void showMessage(String text) {
+        this.values = null;
         this.histogram = null;
         this.graph = null;
         this.scatter = null;
@@ -788,14 +909,15 @@ public final class RootPlot extends JComponent {
         final boolean categories = h != null && h.dimensions == 1 && h.xAxis.hasLabels() && !logX;
         final double[] xTicks = categories ? new double[0] : ticks(xLow, xHigh, logX);
         final double[] yTicks = ticks(yLow, yHigh, logY);
-        final int xDecimals = decimalsFor(xTicks);
-        final int yDecimals = decimalsFor(yTicks);
+        final FontMetrics fm = g.getFontMetrics();
+        final String[] xNumbers = numbers(xTicks, xLow, xHigh, logX, box.width, fm::stringWidth);
+        final String[] yNumbers = numbers(yTicks, yLow, yHigh, logY, box.height, s -> fm.getAscent());
         if (categories) {
             paintCategories(g, box, h);
         }
 
-        for (double t : xTicks) {
-            final double px = mapX(t, xLow, xHigh, box);
+        for (int i = 0; i < xTicks.length; i++) {
+            final double px = mapX(xTicks[i], xLow, xHigh, box);
             if (px < box.x - 1 || px > box.getMaxX() + 1) {
                 continue;
             }
@@ -805,13 +927,13 @@ public final class RootPlot extends JComponent {
             }
             g.setColor(ImagingTheme.subduedText());
             g.draw(new Line2D.Double(px, box.getMaxY(), px, box.getMaxY() + 5));
-            final String label = formatTick(t, xDecimals);
+            final String label = xNumbers[i];
             final int width = g.getFontMetrics().stringWidth(label);
             g.drawString(label, (int) (px - width / 2.0), (int) box.getMaxY() + 18);
         }
 
-        for (double t : yTicks) {
-            final double py = mapY(t, yLow, yHigh, box);
+        for (int i = 0; i < yTicks.length; i++) {
+            final double py = mapY(yTicks[i], yLow, yHigh, box);
             if (py < box.y - 1 || py > box.getMaxY() + 1) {
                 continue;
             }
@@ -821,7 +943,7 @@ public final class RootPlot extends JComponent {
             }
             g.setColor(ImagingTheme.subduedText());
             g.draw(new Line2D.Double(box.x - 5, py, box.x, py));
-            final String label = formatTick(t, yDecimals);
+            final String label = yNumbers[i];
             final int width = g.getFontMetrics().stringWidth(label);
             g.drawString(label, box.x - 9 - width, (int) py + 4);
         }
@@ -1030,19 +1152,13 @@ public final class RootPlot extends JComponent {
         return best == Double.POSITIVE_INFINITY ? 1 : best;
     }
 
-    /** Tick positions at a round step, or one per decade on a log axis. */
+    /** Tick positions at a round step, or one per decade on a log axis that has at least two of them. */
     private static double[] ticks(double low, double high, boolean log) {
         if (log && low > 0 && high > low) {
-            java.util.List<Double> out = new java.util.ArrayList<>();
-            for (int e = (int) Math.floor(Math.log10(low));
-                 e <= Math.ceil(Math.log10(high)) && out.size() < 40; e++) {
-                out.add(Math.pow(10, e));
+            final double[] decades = RootLogAxis.decades(low, high);
+            if (decades.length > 1) {
+                return decades;
             }
-            double[] result = new double[out.size()];
-            for (int i = 0; i < result.length; i++) {
-                result[i] = out.get(i);
-            }
-            return result;
         }
         if (high <= low) {
             return new double[] {low};
@@ -1063,6 +1179,18 @@ public final class RootPlot extends JComponent {
             result[i] = out.get(i);
         }
         return result;
+    }
+
+    /** The numbers of an axis: powers of ten at decades, else all with as many decimals; on a log axis none touches another. */
+    private static String[] numbers(double[] ticks, double low, double high, boolean log, double length,
+                                    ToDoubleFunction<String> size) {
+        final int decimals = decimalsFor(ticks);
+        final String[] round = Arrays.stream(ticks).mapToObj(t -> formatTick(t, decimals)).toArray(String[]::new);
+        if (!log || low <= 0 || high <= low) {
+            return round;
+        }
+        return RootLogAxis.apart(ticks, RootLogAxis.areDecades(ticks) ? RootLogAxis.numbers(ticks, low, high, 10, false) : round,
+                                 length / Math.log10(high / low), size);
     }
 
     /** How many decimals the whole tick row needs, so they all read the same. */
@@ -1138,6 +1266,24 @@ public final class RootPlot extends JComponent {
 
     @Override
     public String getToolTipText(MouseEvent event) {
+        final String base = baseToolTip(event);
+        final Sample s = hovering ? hepstatsSample() : null;
+        if (s == null) {
+            return base;
+        }
+        final HepstatsSettings.Context c = hepstatsContext();
+        Pointed.set(s, c, values != null ? "a branch's plot" : "a plot");
+        final String lens = HepstatsLens.html(c, s, 14, () -> HepstatsLens.refreshTooltip(this));
+        if (lens.isEmpty()) {
+            return base;
+        }
+        final String inner = base == null ? "<b>" + escape(s.name) + "</b>"
+            : base.startsWith("<html>") ? base.substring(6, base.endsWith("</html>") ? base.length() - 7 : base.length())
+            : escape(base);
+        return "<html>" + inner + lens + "</html>";
+    }
+
+    private String baseToolTip(MouseEvent event) {
         if (histogram != null && histogram.dimensions >= 2 && hovering) {
             final int i = binOf(histogram.xAxis, hoverX);
             final int j = binOf(histogram.yAxis, hoverY);

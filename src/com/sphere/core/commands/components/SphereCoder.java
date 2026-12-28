@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicTabbedPaneUI;
@@ -24,30 +24,30 @@ import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-import com.sphere.components.editor.CodeInsight;
-import com.sphere.components.editor.CoderConfig;
-import com.sphere.components.editor.CodeTab;
-import com.sphere.components.editor.CommandPalette;
-import com.sphere.components.editor.CompanionFiles;
-import com.sphere.components.editor.DocSymbol;
-import com.sphere.components.editor.EditorActions;
-import com.sphere.components.editor.EditorDiagnostic;
-import com.sphere.components.editor.EditorGrid;
-import com.sphere.components.editor.EditorIcons;
-import com.sphere.components.editor.EditorState;
-import com.sphere.components.editor.EditorStatusBar;
-import com.sphere.components.editor.EditorWidgets;
-import com.sphere.components.editor.ExplorerPanel;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.editor.ProblemsPanel;
-import com.sphere.components.editor.TextBuffer;
-import com.sphere.components.fileexplorerincludes.FlatFileChooser;
+import com.sphere.core.commands.components.editor.CodeInsight;
+import com.sphere.core.commands.components.editor.CoderConfig;
+import com.sphere.core.commands.components.editor.CodeTab;
+import com.sphere.core.commands.components.editor.CommandPalette;
+import com.sphere.core.commands.components.editor.CompanionFiles;
+import com.sphere.core.commands.components.editor.DocSymbol;
+import com.sphere.core.commands.components.editor.EditorActions;
+import com.sphere.core.commands.components.editor.EditorDiagnostic;
+import com.sphere.core.commands.components.editor.EditorGrid;
+import com.sphere.core.commands.components.editor.EditorIcons;
+import com.sphere.core.commands.components.editor.EditorState;
+import com.sphere.core.commands.components.editor.EditorStatusBar;
+import com.sphere.core.commands.components.editor.EditorWidgets;
+import com.sphere.core.commands.components.editor.ExplorerPanel;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.ProblemsPanel;
+import com.sphere.core.commands.components.editor.TextBuffer;
+import com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser;
 import com.sphere.fonts.FontLoader;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.BreakpointModel;
-import com.sphere.components.editor.debug.DebugPanel;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.BreakpointModel;
+import com.sphere.core.commands.components.editor.debug.DebugPanel;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.IconManager;
 
@@ -68,7 +68,8 @@ import com.sphere.utils.IconManager;
  * worked in, WorkSpace/ or another, kept in config/config.spherecoder.
  * Public API kept for compatibility.
  */
-public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHost {
+public final class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHost {
+    private static final long serialVersionUID = 1L;
 
     /* Global editor mode enum (used by menu, applied to active tab only) */
     public enum EditorMode { PLAIN_TEXT, MARKDOWN, LATEX }
@@ -79,18 +80,18 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
 
     /* UI optional items */
     private final EditorStatusBar status = new EditorStatusBar();
-    private final Map<String, JCheckBoxMenuItem> toggles = new HashMap<>();
+    private final transient Map<String, JCheckBoxMenuItem> toggles = new HashMap<>();
     private JCheckBoxMenuItem alwaysOnTopItem;
 
     /* Split groups: the grid lays them out, one of them has the keyboard. */
     private static final int STRIP_HEIGHT = 39;
     private final EditorGrid grid;
     private EditorGroup activeGroup;
-    private final Deque<EditorGroup> groupHistory = new ArrayDeque<>();
+    private final transient Deque<EditorGroup> groupHistory = new ArrayDeque<>();
     private final DropIndicator dropIndicator = new DropIndicator();
     private boolean lockedScrolling;
     private boolean syncingScroll;
-    private final Set<TextBuffer> watchedBuffers = Collections.newSetFromMap(new WeakHashMap<>());
+    private final transient Set<TextBuffer> watchedBuffers = Collections.newSetFromMap(new WeakHashMap<>());
 
     /*
      * Windows: a group moved out gets a window of its own, run by a SphereCoder
@@ -99,13 +100,13 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * its main editor and gives its tabs back to it when it closes.
      */
     private final SphereCoder main;
-    private final List<SphereCoder> windows = new ArrayList<>();
+    private final transient List<SphereCoder> windows = new ArrayList<>();
     private SphereCoder lastUsedWindow;
     private boolean docking;
 
     /* Tabs */
     private File currentFile;
-    private final Deque<File> closedFiles = new ArrayDeque<>();
+    private final transient Deque<File> closedFiles = new ArrayDeque<>();
     private int untitledCounter = 0;
 
     /* Session: the layout and its files, brought back on the next start. */
@@ -117,13 +118,13 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
     private JMenu recentMenu;
 
     /* Debugging: breakpoints already existed, nothing consumed them. */
-    private final com.sphere.utils.SettingsManager settings = new com.sphere.utils.SettingsManager();
+    private final transient com.sphere.utils.SettingsManager settings = new com.sphere.utils.SettingsManager();
     private DebugPanel debugPanel;
     private final ProblemsPanel problemsPanel = new ProblemsPanel();
     private final JPanel bottomPanel = new JPanel(new BorderLayout());
     private final CardLayout bottomCards = new CardLayout();
     private final JPanel bottomContent = new JPanel(bottomCards);
-    private final Map<String, EditorWidgets.FlatToggle> bottomTabs = new LinkedHashMap<>();
+    private final transient Map<String, EditorWidgets.FlatToggle> bottomTabs = new LinkedHashMap<>();
     private String bottomShown;
     private JSplitPane debugSplit;
     private JCheckBoxMenuItem debugPanelItem;
@@ -136,8 +137,8 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
     private final CommandPalette palette = new CommandPalette();
     private final Toast toast = new Toast();
     private final EditorWidgets.OverlayPane overlay;
-    private final Map<String, Command> commands = new LinkedHashMap<>();
-    private final ChordKeys chords = new ChordKeys();
+    private final transient Map<String, Command> commands = new LinkedHashMap<>();
+    private final transient ChordKeys chords = new ChordKeys();
     private final Timer diskWatch;
     private final Timer problemsRefresh;
 
@@ -282,6 +283,8 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * down, maximize (with two groups or more), and the group menu.
      */
     private final class EditorGroup extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         final JTabbedPane tabs;
         private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 1, 0));
         private final EditorWidgets.FlatButton maximizeButton;
@@ -1269,7 +1272,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         @Override
         protected JButton createScrollButton(int direction) {
             boolean east = direction == EAST;
-            StripScrollButton b = new StripScrollButton(
+            EditorWidgets.StripScrollButton b = new EditorWidgets.StripScrollButton(
                     east ? EditorIcons.chevron(14, EditorTheme::foreground, false)
                          : new FlippedIcon(EditorIcons.chevron(14, EditorTheme::foreground, false)),
                     east ? "Scroll tabs right" : "Scroll tabs left");
@@ -1277,18 +1280,6 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
             // Moved left of the group's actions when the strip lays out.
             b.putClientProperty("sphere.scroll", Boolean.TRUE);
             return b;
-        }
-    }
-
-    /**
-     * A scroll arrow of a tab strip. It has to be a UIResource: JTabbedPane.add
-     * turns anything else into a tab, and the arrows used to become two empty
-     * tabs that never scrolled anything.
-     */
-    private static final class StripScrollButton extends EditorWidgets.FlatButton
-            implements javax.swing.plaf.UIResource {
-        StripScrollButton(Icon icon, String tooltip) {
-            super(icon, tooltip);
         }
     }
 
@@ -1318,7 +1309,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * underlines its errors in the source rather than only listing them in the
      * console, in each split showing it, whichever window it is in.
      */
-    public void showDiagnostics(File file, java.util.List<com.sphere.components.editor.EditorDiagnostic> diagnostics) {
+    public void showDiagnostics(File file, java.util.List<com.sphere.core.commands.components.editor.EditorDiagnostic> diagnostics) {
         if (file == null) {
             return;
         }
@@ -1362,11 +1353,6 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
             case PLAIN_TEXT -> theme().getEdBorderPtext(); // Muted Golden Rod
             default -> theme().getEdBorderDefault();          // Neutral Medium Gray
         };
-    }
-
-    /* Adds a new tab to the active group, optionally bound to an existing file. */
-    private void addNewTab(File file) {
-        addNewTab(activeGroup, file);
     }
 
     private CodeTab addNewTab(EditorGroup group, File file) {
@@ -1535,6 +1521,8 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * onto another strip or the edge of a group, it moves there or splits.
      */
     private final class TabHeader extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         private final CodeTab tab;
         private final JLabel badge = new JLabel();
         private final JLabel title = new JLabel();
@@ -1737,6 +1725,8 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
 
     /** The close cross of a tab; a dot instead while the file has unsaved changes. */
     private final class CloseButton extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private final CodeTab tab;
         private boolean hover;
         private boolean headerHover;
@@ -1806,6 +1796,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * dropping copies the tab instead, as a second view of the file.
      */
     private final class DropIndicator extends JComponent {
+        private static final long serialVersionUID = 1L;
 
         /** A place to drop: a group, and the side to split it on (null: into it). */
         final class Target {
@@ -1820,7 +1811,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
             }
         }
 
-        private Target target;
+        private transient Target target;
         private Rectangle highlight;
         private String label = "";
 
@@ -2056,7 +2047,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         if (tab == null) {
             return;
         }
-        com.sphere.components.editor.CodeTextPane area = tab.getEditorArea();
+        com.sphere.core.commands.components.editor.CodeTextPane area = tab.getEditorArea();
         try {
             int caretPos = area.getCaretPosition();
             javax.swing.text.Element root = area.getDocument().getDefaultRootElement();
@@ -2316,7 +2307,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         // Unsaved PDF and picture edits are asked about too, each in its own tab: the pictures first,
         // since putting one back into its PDF gives that PDF changes to ask about in turn.
         List<CoderPanel> panels = new ArrayList<>(pdfPanels());
-        panels.sort(java.util.Comparator.comparingInt(p -> p instanceof com.sphere.components.spdf.SpdfPanel ? 1 : 0));
+        panels.sort(java.util.Comparator.comparingInt(p -> p instanceof com.sphere.core.commands.components.spdf.SpdfPanel ? 1 : 0));
         for (CoderPanel pdf : panels) {
             if (pdf.isDirty()) {
                 EditorGroup g = (EditorGroup) SwingUtilities.getAncestorOfClass(EditorGroup.class, (Component) pdf);
@@ -2455,10 +2446,10 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * and editor; a PDF already open is brought forward. With no file, an
      * empty :spdf tab waits for one (Ctrl+O, or a file dropped on it).
      */
-    public com.sphere.components.spdf.SpdfPanel openPdf(File file) {
+    public com.sphere.core.commands.components.spdf.SpdfPanel openPdf(File file) {
         for (EditorGroup g : groups()) {
             for (int i = 0; i < g.tabs.getTabCount(); i++) {
-                if (g.tabs.getComponentAt(i) instanceof com.sphere.components.spdf.SpdfPanel p && file != null
+                if (g.tabs.getComponentAt(i) instanceof com.sphere.core.commands.components.spdf.SpdfPanel p && file != null
                     && p.file() != null && p.file().toFile().getAbsoluteFile().equals(file.getAbsoluteFile())) {
                     setActiveGroup(g);
                     g.tabs.setSelectedIndex(i);
@@ -2471,7 +2462,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         boolean replace = pristine != null && !pristine.isModified() && pristine.getFile() == null
                           && !pristine.getBuffer().isShared() && pristine.getEditorArea().getDocument().getLength() == 0
                           && g.tabs.getTabCount() == 1;
-        com.sphere.components.spdf.SpdfPanel p = new com.sphere.components.spdf.SpdfPanel();
+        com.sphere.core.commands.components.spdf.SpdfPanel p = new com.sphere.core.commands.components.spdf.SpdfPanel();
         addPdfTab(g, p, g.tabs.getSelectedIndex() + 1, true);
         if (replace) {
             // the empty untitled tab of a fresh window gives its place
@@ -2496,7 +2487,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         g.tabs.insertTab(f == null ? p.badge() : f.getFileName().toString(), null, c, f == null ? null : f.toString(), at);
         PdfTabHeader header = new PdfTabHeader(p);
         g.tabs.setTabComponentAt(at, header);
-        if (p instanceof com.sphere.components.spdf.SpdfPanel pdf) {
+        if (p instanceof com.sphere.core.commands.components.spdf.SpdfPanel pdf) {
             // a picture of the PDF edited in Sphere Image opens in a tab beside it
             pdf.setImageEditorHost(this::openLinkedImage);
         }
@@ -2519,9 +2510,9 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * from, and the PDF shows the edits while they are made.
      */
     public void openLinkedImage(java.awt.image.BufferedImage image, String name,
-                                com.sphere.components.imaging.ImageEditorPanel.Link link) {
+                                com.sphere.core.commands.components.imaging.ImageEditorPanel.Link link) {
         for (CoderPanel p : pdfPanels()) {
-            if (p instanceof com.sphere.components.imaging.ImageTab t && t.linkedTo(link)) {
+            if (p instanceof com.sphere.core.commands.components.imaging.ImageTab t && t.linkedTo(link)) {
                 EditorGroup g = (EditorGroup) SwingUtilities.getAncestorOfClass(EditorGroup.class, t);
                 if (g != null) {
                     setActiveGroup(g);
@@ -2530,7 +2521,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
                 return;
             }
         }
-        com.sphere.components.imaging.ImageTab tab = new com.sphere.components.imaging.ImageTab();
+        com.sphere.core.commands.components.imaging.ImageTab tab = new com.sphere.core.commands.components.imaging.ImageTab();
         tab.openLinked(image, name, link);
         EditorGroup side = sideGroup(activeGroup, true);
         addPdfTab(side, tab, side.tabs.getTabCount(), true);
@@ -2582,7 +2573,9 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
 
     /** The header of a PDF or picture tab: a colored badge (PDF, IMG), the name (marked while unsaved), a close button. */
     private final class PdfTabHeader extends JPanel {
-        private final CoderPanel pdf;
+        private static final long serialVersionUID = 1L;
+
+        private final transient CoderPanel pdf;
         private final JLabel title = new JLabel();
 
         PdfTabHeader(CoderPanel pdf) {
@@ -2605,7 +2598,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
             badge.setForeground(Color.WHITE);
             badge.setBorder(BorderFactory.createEmptyBorder(1, 4, 1, 4));
             title.setFont(FontLoader.getGlobalFont(Font.PLAIN, 13));
-            JLabel close = new JLabel(com.sphere.components.spdf.SpdfTheme.icon("close", 12, EditorTheme.textMuted()));
+            JLabel close = new JLabel(com.sphere.core.commands.components.spdf.SpdfTheme.icon("close", 12, EditorTheme.textMuted()));
             close.setBorder(BorderFactory.createEmptyBorder(0, 4, 0, 2));
             close.setToolTipText("Close");
             close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -2617,12 +2610,12 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
 
                 @Override
                 public void mouseEntered(MouseEvent e) {
-                    close.setIcon(com.sphere.components.spdf.SpdfTheme.icon("close", 12, EditorTheme.foreground()));
+                    close.setIcon(com.sphere.core.commands.components.spdf.SpdfTheme.icon("close", 12, EditorTheme.foreground()));
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e) {
-                    close.setIcon(com.sphere.components.spdf.SpdfTheme.icon("close", 12, EditorTheme.textMuted()));
+                    close.setIcon(com.sphere.core.commands.components.spdf.SpdfTheme.icon("close", 12, EditorTheme.textMuted()));
                 }
             });
             add(badge, BorderLayout.WEST);
@@ -2652,7 +2645,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
             title.setText(pdf.title());
             title.setForeground(EditorTheme.foreground());
             java.nio.file.Path f = pdf.file();
-            setToolTipText(f == null ? (pdf instanceof com.sphere.components.spdf.SpdfPanel ? ":spdf" : pdf.title())
+            setToolTipText(f == null ? (pdf instanceof com.sphere.core.commands.components.spdf.SpdfPanel ? ":spdf" : pdf.title())
                 : f.toString());
             revalidate();
             repaint();
@@ -2670,10 +2663,10 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
      * file's name on it: one save would have overwritten the file with nothing.
      */
     private boolean tooLargeToEdit(File file) {
-        if (file.length() <= com.sphere.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
+        if (file.length() <= com.sphere.core.commands.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
             return false;
         }
-        com.sphere.components.editor.LargeFileViewer.show(file);
+        com.sphere.core.commands.components.editor.LargeFileViewer.show(file);
         addToRecentFiles(file);
         return true;
     }
@@ -3093,7 +3086,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
             for (int k = 1; k < parts.length; k++) {
                 File f = new File(parts[k]);
                 // a file grown past the editor's limit since is not brought back as an empty tab
-                if (f.isFile() && f.length() <= com.sphere.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
+                if (f.isFile() && f.length() <= com.sphere.core.commands.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
                     list.add(f);
                 } else if (k - 1 < sel) {
                     sel--;
@@ -3879,7 +3872,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
 
     /** The selected text, else the name at the caret: what Watch and Evaluate take. */
     private static String selectionOrWord(CodeTab t) {
-        com.sphere.components.editor.CodeTextPane a = t.getEditorArea();
+        com.sphere.core.commands.components.editor.CodeTextPane a = t.getEditorArea();
         String s = a.getSelectedText();
         if (s != null && !s.isBlank()) {
             return s.strip();
@@ -4570,7 +4563,10 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
     private final class EditorExplorerHost implements ExplorerPanel.Host {
         @Override
         public void openFile(File file) {
-            SphereCoder.this.openFile(file);
+            // A text clicked in the explorer goes to sedit, as in the other explorers.
+            if (!com.sphere.core.commands.components.sedit.SeditFrame.showText(file)) {
+                SphereCoder.this.openFile(file);
+            }
         }
 
         @Override
@@ -4930,6 +4926,11 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         menuBar.add(goMenu);
         menuBar.add(runMenu);
         menuBar.add(feynmanMenu);
+        // Hepstats: a branch or all of the statistics and errors put into the program at the caret, or a new program
+        JMenu hepstatsMenu = com.sphere.core.hepstats.ui.HepstatsMenu.coderMenu(this);
+        hepstatsMenu.setForeground(theme().getTextPrimary());
+        hepstatsMenu.setFont(FontLoader.getGlobalFont(Font.PLAIN, 12));
+        menuBar.add(hepstatsMenu);
         menuBar.add(prefMenu);
 
         frame.setJMenuBar(menuBar);
@@ -4956,7 +4957,7 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
         CodeTab tab = lastUsed().getActiveTab();
         if (tab == null) return;
 
-        com.sphere.components.editor.CodeTextPane area = tab.getEditorArea();
+        com.sphere.core.commands.components.editor.CodeTextPane area = tab.getEditorArea();
         int index = area.getText().indexOf(text, area.getCaretPosition());
         if (index >= 0) {
             area.setCaretPosition(index);
@@ -4979,6 +4980,8 @@ public class SphereCoder extends JPanel implements CodeTab.Host, CodeTab.ZoomHos
 
     /** A short message in the bottom right corner that fades away by itself. */
     private static final class Toast extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private String text = "";
         private float alpha;
         private final Timer hold;

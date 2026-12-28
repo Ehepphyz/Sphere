@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import javax.swing.*;
 import javax.swing.plaf.basic.BasicSplitPaneUI;
@@ -15,7 +15,8 @@ import java.util.prefs.Preferences;
  * it, and what is kept is the width itself, in pixels: a panel asked to be 300
  * wide opens 300 wide, launch after launch.
  */
-public class PersistentSplitPane extends JSplitPane {
+public final class PersistentSplitPane extends JSplitPane {
+    private static final long serialVersionUID = 1L;
 
     /** Below this the pane is still being laid out and its divider means nothing. */
     private static final int MIN_SPAN = 50;
@@ -35,11 +36,11 @@ public class PersistentSplitPane extends JSplitPane {
         int locationFor(int span);
     }
 
-    private final Preferences prefs;
+    private final transient Preferences prefs;
     private final String key;
     private final int defaultLocation;
     private final double defaultProportion;
-    private final Placement placement;
+    private final transient Placement placement;
 
     /** True once the user has taken hold of the divider; nothing else places it after. */
     private boolean userMoved;
@@ -55,7 +56,7 @@ public class PersistentSplitPane extends JSplitPane {
      * the place of the preferences, so the width has a single home rather than two
      * that can disagree.
      */
-    private java.util.function.IntConsumer onUserMoved;
+    private transient java.util.function.IntConsumer onUserMoved;
 
     /** Opens at a fixed number of pixels the first time it is ever shown. */
     public PersistentSplitPane(int orientation, java.awt.Component left, java.awt.Component right,

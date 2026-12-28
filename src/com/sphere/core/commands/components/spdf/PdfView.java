@@ -1,18 +1,18 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.edit.Annotator;
-import com.sphere.components.spdf.edit.Redactor;
-import com.sphere.components.spdf.edit.RichText;
-import com.sphere.components.spdf.edit.TextEdit;
-import com.sphere.components.spdf.render.PageImage;
-import com.sphere.components.spdf.render.PageRenderer;
-import com.sphere.components.spdf.render.TextGlyph;
-import com.sphere.components.spdf.text.Insights;
-import com.sphere.components.spdf.text.PageText;
-import com.sphere.components.spdf.text.SmartSearch;
-import com.sphere.components.spdf.text.TextBlock;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.edit.Annotator;
+import com.sphere.core.commands.components.spdf.edit.Redactor;
+import com.sphere.core.commands.components.spdf.edit.RichText;
+import com.sphere.core.commands.components.spdf.edit.TextEdit;
+import com.sphere.core.commands.components.spdf.render.PageImage;
+import com.sphere.core.commands.components.spdf.render.PageRenderer;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.text.Insights;
+import com.sphere.core.commands.components.spdf.text.PageText;
+import com.sphere.core.commands.components.spdf.text.SmartSearch;
+import com.sphere.core.commands.components.spdf.text.TextBlock;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
@@ -41,7 +41,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.swing.JComponent;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
@@ -60,14 +59,15 @@ import javax.swing.Timer;
  * reference it points to; hovering "Fig. 3" shows the figure.
  */
 final class PdfView extends JComponent implements Scrollable {
+    private static final long serialVersionUID = 1L;
 
     enum Tool { SELECT, EDIT, ADDTEXT, HIGHLIGHT, NOTE, INK, RECT, ELLIPSE, LINE, ARROW, REDACT, HAND }
 
     static final int GAP = 18;
 
     final SpdfPanel panel;
-    SpdfDoc doc;
-    RenderService render;
+    transient SpdfDoc doc;
+    transient RenderService render;
     double zoom = 1.0;
     Tool tool = Tool.SELECT;
     boolean night;
@@ -81,42 +81,42 @@ final class PdfView extends JComponent implements Scrollable {
     int selStart;
     int selEnd;
     // search
-    List<SmartSearch.Hit> hits = new ArrayList<>();
+    transient List<SmartSearch.Hit> hits = new ArrayList<>();
     int currentHit = -1;
     // editing
-    TextEditor editor;
+    transient TextEditor editor;
     private boolean caretOn = true;
     private final Timer blink;
     // hover
-    private TextBlock hoverBlock;
+    private transient TextBlock hoverBlock;
     private int hoverPage = -1;
-    private SpdfDoc.Link hoverLink;
+    private transient SpdfDoc.Link hoverLink;
     // drawing
-    private List<Point2D> ink;
-    private final List<List<Point2D>> inkStrokes = new ArrayList<>();
+    private transient List<Point2D> ink;
+    private final transient List<List<Point2D>> inkStrokes = new ArrayList<>();
     private int drawPage = -1;
-    private Point2D dragStart;
-    private Point2D dragEnd;
+    private transient Point2D dragStart;
+    private transient Point2D dragEnd;
     private Point pressView;
     private Point panFrom;
     private Point panViewFrom;
     // annotation selected
-    PdfDict selectedAnnot;
+    transient PdfDict selectedAnnot;
     int selectedAnnotPage = -1;
     // picture selected (select tool), hovered, and being dragged: 0 the picture itself, 1-8 a handle
-    PageImage selImage;
+    transient PageImage selImage;
     int selImagePage = -1;
-    private PageImage hoverImage;
+    private transient PageImage hoverImage;
     private int hoverImagePage = -1;
     private int imageGrab = -1;
-    private Point2D imageGrabFrom;
+    private transient Point2D imageGrabFrom;
     private AffineTransform imageTo;
     /** The handles of a picture, in its own unit square (y up): corners and edge middles, clockwise from top left. */
     private static final double[][] HANDLES = { {}, { 0, 1 }, { 0.5, 1 }, { 1, 1 }, { 1, 0.5 }, { 1, 0 }, { 0.5, 0 },
         { 0, 0 }, { 0, 0.5 } };
     // preview popup
-    private final Preview preview = new Preview();
-    private Map<Integer, Integer> pageOf;
+    private final transient Preview preview = new Preview();
+    private transient Map<Integer, Integer> pageOf;
 
     PdfView(SpdfPanel panel) {
         this.panel = panel;
@@ -298,7 +298,7 @@ final class PdfView extends JComponent implements Scrollable {
             toDisplay = doc.page(i).userToDisplay();
             toDisplay.concatenate(imageTo);
             BufferedImage img = selImage.objNum >= 0 && doc.pdf.getObject(selImage.objNum)
-                instanceof com.sphere.components.spdf.cos.PdfStream s ? doc.cache.image(s) : null;
+                instanceof com.sphere.core.commands.components.spdf.cos.PdfStream s ? doc.cache.image(s) : null;
             if (img != null) {
                 AffineTransform at = new AffineTransform(toDisplay);
                 at.concatenate(new AffineTransform(1.0 / img.getWidth(), 0, 0, -1.0 / img.getHeight(), 0, 1));
@@ -707,7 +707,7 @@ final class PdfView extends JComponent implements Scrollable {
         }
         // selected annotation
         if (selectedAnnot != null && selectedAnnotPage == i) {
-            com.sphere.components.spdf.cos.PdfArray rect = selectedAnnot.getArray("Rect");
+            com.sphere.core.commands.components.spdf.cos.PdfArray rect = selectedAnnot.getArray("Rect");
             if (rect != null && rect.size() == 4) {
                 double[] v = rect.toDoubles();
                 Rectangle2D u = new Rectangle2D.Double(Math.min(v[0], v[2]), Math.min(v[1], v[3]), Math.abs(v[2] - v[0]),
@@ -1548,19 +1548,19 @@ final class PdfView extends JComponent implements Scrollable {
         }
         doc.history.begin("Edit note");
         try {
-            com.sphere.components.spdf.cos.PdfObject raw = null;
-            for (com.sphere.components.spdf.cos.PdfObject o : doc.page(page).annotsForWriting().rawList()) {
-                if (com.sphere.components.spdf.cos.PdfRef.deref(o) == a) {
+            com.sphere.core.commands.components.spdf.cos.PdfObject raw = null;
+            for (com.sphere.core.commands.components.spdf.cos.PdfObject o : doc.page(page).annotsForWriting().rawList()) {
+                if (com.sphere.core.commands.components.spdf.cos.PdfRef.deref(o) == a) {
                     raw = o;
                 }
             }
-            if (raw instanceof com.sphere.components.spdf.cos.PdfRef r) {
+            if (raw instanceof com.sphere.core.commands.components.spdf.cos.PdfRef r) {
                 doc.history.touch(r.num);
                 a = (PdfDict) doc.pdf.getObject(r.num);
             } else {
                 doc.history.touchPage(page, doc.page(page).objNum());
             }
-            a.put("Contents", com.sphere.components.spdf.cos.PdfString.text(s));
+            a.put("Contents", com.sphere.core.commands.components.spdf.cos.PdfString.text(s));
             doc.history.commit();
         } catch (RuntimeException ex) {
             doc.history.rollback();
@@ -1588,11 +1588,11 @@ final class PdfView extends JComponent implements Scrollable {
             m.add(item("Flip Vertically", () -> it.mirror(page, pic, false)));
             m.addSeparator();
             m.add(item("Make Gray", () -> it.pixelOp(page, pic, "Make picture gray",
-                                                      com.sphere.components.spdf.edit.ImageOps::grayscale)));
+                                                      com.sphere.core.commands.components.spdf.edit.ImageOps::grayscale)));
             m.add(item("Auto Enhance", () -> it.pixelOp(page, pic, "Enhance picture",
-                                                         com.sphere.components.spdf.edit.ImageOps::autoEnhance)));
+                                                         com.sphere.core.commands.components.spdf.edit.ImageOps::autoEnhance)));
             m.add(item("Make White Transparent", () -> it.pixelOp(page, pic, "Make the picture's white transparent",
-                                                                   com.sphere.components.spdf.edit.ImageOps::removeWhite)));
+                                                                   com.sphere.core.commands.components.spdf.edit.ImageOps::removeWhite)));
             if (pic.ppi() > 450) {
                 m.add(item("Shrink to 300 ppi (" + Math.round(pic.ppi()) + " now)", () -> it.shrink(page, pic, 300)));
             } else if (pic.ppi() > 225) {

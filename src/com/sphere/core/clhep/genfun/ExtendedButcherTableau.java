@@ -116,7 +116,7 @@ public class ExtendedButcherTableau {
         return print(new COStream()).str();
     }
 
-    public static class HeunEulerXtTableau extends ExtendedButcherTableau {
+    public static final class HeunEulerXtTableau extends ExtendedButcherTableau {
         public HeunEulerXtTableau() {
             super("Heun-Euler Embedded Method", 2, 1);
             setA(1, 0, 1);
@@ -129,7 +129,7 @@ public class ExtendedButcherTableau {
         }
     }
 
-    public static class BogackiShampineXtTableau extends ExtendedButcherTableau {
+    public static final class BogackiShampineXtTableau extends ExtendedButcherTableau {
         public BogackiShampineXtTableau() {
             super("Bogacki-Shampine Embedded Method", 3, 2);
             setA(1, 0, 1 / 2.0);
@@ -153,7 +153,7 @@ public class ExtendedButcherTableau {
         }
     }
 
-    public static class FehlbergRK45F2XtTableau extends ExtendedButcherTableau {
+    public static final class FehlbergRK45F2XtTableau extends ExtendedButcherTableau {
         public FehlbergRK45F2XtTableau() {
             super("FehlbergRK4(5) method formula 2", 4, 5);
             setA(1, 0, 1 / 4.);
@@ -192,7 +192,7 @@ public class ExtendedButcherTableau {
         }
     }
 
-    public static class CashKarpXtTableau extends ExtendedButcherTableau {
+    public static final class CashKarpXtTableau extends ExtendedButcherTableau {
         public CashKarpXtTableau() {
             super("FehlbergRK4(5) method formula 2", 4, 5);
             setA(1, 0, 1 / 5.);

@@ -21,10 +21,10 @@
  * and the values are those of Golem95's g*0i functions (its LoopTools interface), in its normalization (A00 =
  * m^4/4 (1/eps + 3/2 - ln(m^2/mu^2)), LoopTools' own). Every rank the g*0i compute is: aa0 aa00; bb0 ... bb111;
  * cc0 ... cc1111; dd0 ... dd11111; ee0 ... ee11111; ff0 ... ff111111 (Golem95 1.3.4 read aa00, bb001, cc0000 and
- * dd00001 cut short, as other coefficients: Sphere's fix 2 to its sources reads them whole). A name they do not
- * compute is refused, saying why (Sphere's Java engine, ':golem lt', has every rank Golem95 has), and a STOP of
- * Golem95 is an error returned, not the end of the program. Calls from several threads wait for one another: Golem95
- * keeps its state in module variables.
+ * dd00001 cut short, as other coefficients: Sphere's fix 2 to its sources reads them whole; and it had a hexagon's
+ * s123, s234 and s345 one place off: fix 3). A name they do not compute is refused, saying why (Sphere's Java engine,
+ * ':golem lt', has every rank Golem95 has), and a STOP of Golem95 is an error returned, not the end of the program.
+ * Calls from several threads wait for one another: Golem95 keeps its state in module variables.
  *
  * In ROOT's prompt or a macro, snn_load.C("golem95") gives it; in Python, sphere_golem95 (snn.use("golem95")); in
  * Julia, SphereSNN.golem95(name, args...).

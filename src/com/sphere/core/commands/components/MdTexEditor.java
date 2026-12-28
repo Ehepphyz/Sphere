@@ -1,4 +1,4 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -15,12 +15,8 @@ import com.sphere.theme.ThemeManager;
 import com.sphere.utils.IconManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.fonts.FontLoader;
-import com.sphere.components.FindReplaceDialog;
-import com.sphere.components.UndoRedoUtility;
 
 // --- Icons Displayers ---
-import javax.swing.Icon;
-import javax.swing.ImageIcon;
 import java.awt.event.HierarchyEvent;
 
 
@@ -28,10 +24,11 @@ import java.awt.event.HierarchyEvent;
  * Self-contained, zero-dependency Markdown Editor for Sphere.
  * Uses native Java Regex parsing to maintain compilation portability.
  */
-public class MdTexEditor extends JPanel {
+public final class MdTexEditor extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     public final JTextPane editor;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
     private final JEditorPane preview;
     private final JLabel statusLabel;
     private final UndoManager undo;
@@ -74,6 +71,7 @@ public class MdTexEditor extends JPanel {
 
         // Optional hook: If TextLineNumber class is present, uncomment the lines below
         // TextLineNumber lineNumberView = new TextLineNumber(editor);
+        // lineNumberView.attach();
         // editorScrollPane.setRowHeaderView(lineNumberView);
 
         JSplitPane split = new JSplitPane(

@@ -84,7 +84,7 @@ class SphVicinity {
         angularDir1.divEq(angularDir1.norm);
         angularDir2.divEq(angularDir2.norm);
         for (int i = 0; i < nPart; i++) appendToVicinity(plist.get(i));
-        StdAlgorithms.sort(vicinity, (a, b) -> a.angle < b.angle);
+        StdAlgorithms.sort(vicinity, Elm[]::new, (a, b) -> a.angle < b.angle);
         vicinitySize = vicinity.size();
     }
 

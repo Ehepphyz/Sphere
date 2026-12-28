@@ -974,7 +974,7 @@ public final class Toolchain {
     }
 
     /** A tool's size and date: an answer kept for it holds while they do not change. */
-    private static String stamp(String path) {
+    static String stamp(String path) {
         if (path == null) {
             return "";
         }

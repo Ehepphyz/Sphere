@@ -1,6 +1,6 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
-import com.sphere.components.WorkspaceManager;
+import com.sphere.core.commands.components.WorkspaceManager;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
@@ -18,7 +18,8 @@ import com.sphere.fonts.FontLoader;
  * Main dashboard orchestration layout binding individual metadata subsections,
  * hosting real-time validation engines, and coordinating localized configuration updates.
  */
-public class ProjectDashboardPanel extends JPanel {
+public final class ProjectDashboardPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final SectionSummaryHeader summaryHeader;
     private final SectionOverviewPanel overviewSection;
@@ -32,8 +33,8 @@ public class ProjectDashboardPanel extends JPanel {
     private final SectionActionsPanel actionsSection;
 
     private final JPanel rightCustomLayoutContainer;
-    private final ProjectManifest manifestContext;
-    private final WorkspaceManager workspaceManager;
+    private final transient ProjectManifest manifestContext;
+    private final transient WorkspaceManager workspaceManager;
 
     public interface DashboardListener {
         void onApplyChanges();

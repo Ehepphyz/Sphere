@@ -8,7 +8,7 @@ import com.sphere.core.hepmc3.cxx.StdStreams;
  * CLHEP's HepGeom::Rotate3D: a rotation, about an axis through the origin or through two points, or the
  * one that turns two directions onto two others.
  */
-public class Rotate3D extends Transform3D {
+public sealed class Rotate3D extends Transform3D permits RotateX3D, RotateY3D, RotateZ3D {
 
     /** The identity. */
     public Rotate3D() {

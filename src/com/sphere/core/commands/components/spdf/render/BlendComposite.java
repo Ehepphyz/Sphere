@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
 import java.awt.Composite;
 import java.awt.CompositeContext;

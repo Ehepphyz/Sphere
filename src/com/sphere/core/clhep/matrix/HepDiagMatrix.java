@@ -7,7 +7,7 @@ import com.sphere.core.hepmc3.cxx.COStream;
  * CLHEP's HepDiagMatrix (Matrix/DiagMatrix.h, .icc, DiagMatrix.cc): a diagonal matrix, its diagonal
  * only. Off the diagonal an element reads 0; setting one is CLHEP's error.
  */
-public class HepDiagMatrix extends HepGenMatrix {
+public final class HepDiagMatrix extends HepGenMatrix {
 
     double[] m;
     int nrow;

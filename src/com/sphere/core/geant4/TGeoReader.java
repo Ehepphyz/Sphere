@@ -1,7 +1,7 @@
 package com.sphere.core.geant4;
 
-import com.sphere.components.rootview.RootColors;
-import com.sphere.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootColors;
+import com.sphere.core.commands.components.rootview.RootKey;
 import com.sphere.core.rootio.RObject;
 import com.sphere.core.rootio.RootIO;
 
@@ -1561,7 +1561,6 @@ public final class TGeoReader {
             }
         }
 
-        @SuppressWarnings("unchecked")
         private void resolveIn(LogicalVolume mother) {
             final List<PhysicalVolume> ds = mother.daughters;
             boolean any = false;

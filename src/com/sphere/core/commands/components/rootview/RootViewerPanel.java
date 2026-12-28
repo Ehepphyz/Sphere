@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -51,6 +51,7 @@ import java.util.Set;
  * one being read.
  */
 public final class RootViewerPanel extends ViewSurface {
+    private static final long serialVersionUID = 1L;
 
     /** Told when the open file changes, so a window can retitle itself. */
     public interface TitleListener {
@@ -74,24 +75,24 @@ public final class RootViewerPanel extends ViewSurface {
     private final JToggleButton errors = toggle("Errors");
     private final JLabel rebinLabel = new JLabel("1");
 
-    private RootFile file;
-    private RootNode root;
-    private RootNode current;
-    private TitleListener titleListener;
+    private transient RootFile file;
+    private transient RootNode root;
+    private transient RootNode current;
+    private transient TitleListener titleListener;
 
     /** The handle the engine gave for this file, 0 when it was never asked. */
     private int engineFileId;
     private int nextJobId = 1;
 
     /** The branches picked, in the order they were clicked. */
-    private final List<RootNode> picked = new ArrayList<>();
+    private final transient List<RootNode> picked = new ArrayList<>();
 
     /** Names and titles the user has changed, and the objects dropped. */
-    private final Map<RootNode, String[]> renamed = new HashMap<>();
-    private final Set<RootNode> dropped = new HashSet<>();
+    private final transient Map<RootNode, String[]> renamed = new HashMap<>();
+    private final transient Set<RootNode> dropped = new HashSet<>();
 
     /** Canvases being read in the background (past what the opening reads). */
-    private final Set<RootNode> padsReading = new HashSet<>();
+    private final transient Set<RootNode> padsReading = new HashSet<>();
 
     /** A saved canvas is shown whole, rebuilt (RootCanvasScene), where single objects use the plot. */
     private final RootCanvasView canvasView = new RootCanvasView();
@@ -99,8 +100,8 @@ public final class RootViewerPanel extends ViewSurface {
     private static final String PLOT_CARD = "plot";
     private static final String CANVAS_CARD = "canvas";
     /** The canvas shown in canvasView and how it was rebuilt; null while the plot is shown. */
-    private RootNode shownPad;
-    private RootCanvasScene.Rebuilt shownCanvas;
+    private transient RootNode shownPad;
+    private transient RootCanvasScene.Rebuilt shownCanvas;
     /** True while the tree is rebuilt and its selection put back: nothing is redrawn for it. */
     private boolean quiet;
 
@@ -759,8 +760,8 @@ public final class RootViewerPanel extends ViewSurface {
     // ---- trees, read by Sphere's own ROOT reader ------------------------------
 
     /** The file opened a second time for its trees, so that reading baskets in the background leaves the viewer's reads alone. */
-    private com.sphere.core.rootio.RootIO treeReader;
-    private final Object treeLock = new Object();
+    private transient com.sphere.core.rootio.RootIO treeReader;
+    private final transient Object treeLock = new Object();
 
     private com.sphere.core.rootio.RootIO treeReader() throws IOException {
         synchronized (treeLock) {
@@ -1205,9 +1206,10 @@ public final class RootViewerPanel extends ViewSurface {
                     branch, branch + "  (" + values.length + " entries)",
                     values, 100);
                 plot.showHistogram(h);
+                plot.setValues(values);
                 plot.setStyle(currentStyle());
                 inspector.showHistogram(h);
-                RootPlotsPanel.instance().showHistogram(h, branch);
+                RootPlotsPanel.instance().showHistogram(h, branch, values);
                 setStatus(String.format(Locale.ROOT,
                     "%s  --  %,d values read through the backend",
                     branch, values.length));
@@ -1272,9 +1274,10 @@ public final class RootViewerPanel extends ViewSurface {
                 RootHistogram h = RootHistogram.fromValues(
                     branch, branch + "  (" + values.length + " entries)", values, 100);
                 plot.showHistogram(h);
+                plot.setValues(values);
                 plot.setStyle(currentStyle());
                 inspector.showHistogram(h);
-                RootPlotsPanel.instance().showHistogram(h, branch);
+                RootPlotsPanel.instance().showHistogram(h, branch, values);
                 setStatus(String.format(Locale.ROOT, "%s  --  %,d values read by Sphere", branch, values.length));
             }
         }.execute();
@@ -1417,6 +1420,9 @@ public final class RootViewerPanel extends ViewSurface {
         menu.add(item("Keep it after all", this::keepSelected));
         menu.addSeparator();
         menu.add(item("Save the file as...", this::saveAs));
+        // Hepstats: the statistics and errors of what is drawn (a branch's values, a histogram, a graph)
+        menu.addSeparator();
+        menu.add(com.sphere.core.hepstats.ui.HepstatsMenu.menu(plot::hepstatsContext, plot::hepstatsSample));
         return menu;
     }
 
@@ -1559,6 +1565,7 @@ public final class RootViewerPanel extends ViewSurface {
     // ---- the tree's look ---------------------------------------------------
 
     private final class NodeRenderer extends DefaultTreeCellRenderer {
+        private static final long serialVersionUID = 1L;
 
         private static final Color DIRECTORY = new Color(0xFBBF24);
         private static final Color DRAWABLE = new Color(0x60A5FA);

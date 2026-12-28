@@ -7,6 +7,7 @@ import java.util.ArrayList;
  * TObject and name say (the owner bit, kIsOwner, among the bits).
  */
 public final class RList extends ArrayList<Object> {
+    private static final long serialVersionUID = 1L;
 
     /** kIsOnHeap and kNotDeleted, as ROOT 6.20 wrote them. */
     public static final long BITS = 0x03000000L;
@@ -15,10 +16,14 @@ public final class RList extends ArrayList<Object> {
 
     public long bits = BITS;
     /** The bits of TObjString items that are not the usual ones, by position. */
-    public final java.util.Map<Integer, Long> stringBits = new java.util.HashMap<>();
-    /** TObjArray or TList. */
+    public final transient java.util.Map<Integer, Long> stringBits = new java.util.HashMap<>();
+    /** The unique identifiers of TObjString items that have one, by position: the bin, for the labels of an axis. */
+    public final transient java.util.Map<Integer, Long> stringIds = new java.util.HashMap<>();
+    /** TObjArray, TList, THashList, TClonesArray or TMap (whose items are Lists of a key and a value). */
     public String className = "TObjArray";
     public String name = "";
+    /** For a TClonesArray, the class of its objects and its version, as "Hit;3"; empty when the objects say it. */
+    public String of = "";
 
     public RList() {
     }

@@ -1,4 +1,4 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import java.util.*;
 
@@ -83,16 +83,8 @@ public class ThemeJsonParser {
         throw new RuntimeException("Unexpected value at position " + index);
     }
 
-    /** Detect if all values in the map are strings. */
-    private boolean isStringOnlyMap(Map<String, Object> map) {
-        for (Object v : map.values()) {
-            if (!(v instanceof String)) return false;
-        }
-        return true;
-    }
 
     /** Parse { key: value, ... } objects. */
-    @SuppressWarnings("unchecked")
     private Map<String, Object> parseObject() {
         Map<String, Object> map = new LinkedHashMap<>();
 

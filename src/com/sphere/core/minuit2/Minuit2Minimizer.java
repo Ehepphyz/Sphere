@@ -669,7 +669,7 @@ public final class Minuit2Minimizer {
         if (errorDef() != minimum.up()) minimum.setErrorDef(errorDef());
         int mstatus = runMinosError(i, err, runopt);
         if ((mstatus & 8) != 0) {
-            print.info((java.util.function.Consumer<COStream>) os -> {
+            print.info((MnPrint.Printable) os -> {
                 os.put("Found a new minimum: run again the Minimization starting from the new point");
                 os.put("\nFVAL  = ").put(state.fval());
                 for (MinuitParameter par : state.minuitParameters()) os.put('\n').put(par.name()).put("\t  = ").put(par.value());
@@ -854,7 +854,7 @@ public final class Minuit2Minimizer {
             x[i] = result.get(i).x();
             y[i] = result.get(i).y();
         }
-        print.info((java.util.function.Consumer<COStream>) os -> {
+        print.info((MnPrint.Printable) os -> {
             os.put(" Computed ").put(npoints).put(" points at level ").put(errorDef());
             for (int i = 0; i < npoints; i++) {
                 if (i % 5 == 0) os.endl();

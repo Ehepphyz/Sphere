@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Manages command history, persistent storage, and macro expansion.
  */
-public class HistoryManager {
+public final class HistoryManager {
 
     private final List<String> history = Collections.synchronizedList(new ArrayList<>());
     private int cursor = 0;

@@ -1,17 +1,17 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfNumber;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.render.ContentParser;
-import com.sphere.components.spdf.render.Op;
-import com.sphere.components.spdf.render.PageImage;
-import com.sphere.components.spdf.render.PageRenderer;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfNumber;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.render.ContentParser;
+import com.sphere.core.commands.components.spdf.render.Op;
+import com.sphere.core.commands.components.spdf.render.PageImage;
+import com.sphere.core.commands.components.spdf.render.PageRenderer;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
@@ -226,16 +226,16 @@ public final class ImageOps {
             prev = cur;
             cur = t;
         }
-        Deflater d = new Deflater(6);
-        d.setInput(out);
-        d.finish();
         ByteArrayOutputStream bos = new ByteArrayOutputStream(Math.max(64, out.length / 3));
         byte[] buf = new byte[65536];
-        while (!d.finished()) {
-            int n = d.deflate(buf);
-            bos.write(buf, 0, n);
+        try (Deflater d = new Deflater(6)) {
+            d.setInput(out);
+            d.finish();
+            while (!d.finished()) {
+                int n = d.deflate(buf);
+                bos.write(buf, 0, n);
+            }
         }
-        d.end();
         PdfStream s = new PdfStream(null, null);
         s.setRaw(bos.toByteArray());
         s.put("Filter", "FlateDecode");
@@ -264,7 +264,7 @@ public final class ImageOps {
             return null;
         }
         PdfObject f = s.get("Filter");
-        boolean single = f instanceof PdfName || f instanceof com.sphere.components.spdf.cos.PdfArray a && a.size() == 1;
+        boolean single = f instanceof PdfName || f instanceof com.sphere.core.commands.components.spdf.cos.PdfArray a && a.size() == 1;
         String codec = s.imageFilter();
         return single && ("DCTDecode".equals(codec) || "JPXDecode".equals(codec)) && !s.has("SMask") ? s.getRaw() : null;
     }

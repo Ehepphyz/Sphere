@@ -1,16 +1,17 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootScene.Axis;
-import com.sphere.components.rootview.RootScene.Entry;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Group;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
-import com.sphere.components.rootview.RootScene.Pave;
-import com.sphere.components.rootview.RootScene.Segment;
-import com.sphere.components.rootview.RootScene.Text;
+import com.sphere.core.commands.components.rootview.RootScene.Axis;
+import com.sphere.core.commands.components.rootview.RootScene.Entry;
+import com.sphere.core.commands.components.rootview.RootScene.Framed;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Group;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootScene.Pave;
+import com.sphere.core.commands.components.rootview.RootScene.Segment;
+import com.sphere.core.commands.components.rootview.RootScene.Text;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.theme.ThemePaletteDark;
@@ -32,6 +33,11 @@ import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+
+import java.util.function.IntToDoubleFunction;
+import java.util.function.ToDoubleFunction;
 
 /**
  * Paints one pad of a ROOT canvas the way ROOT would: the frame and its axes,
@@ -73,6 +79,10 @@ final class RootPadPainter {
         Mode mode = Mode.EMPTY;
         /** Where each object of the pad was drawn, in painting order: a right click looks from the last. */
         final List<Zone> zones = new ArrayList<>();
+        /** A surface or boxes seen in 3D, as painted; null otherwise. */
+        RootPainter3D.Relief relief;
+        /** The pad, and the frame in it. */
+        final Rectangle pad = new Rectangle();
         final Rectangle frame = new Rectangle();
         double x0;
         double x1;
@@ -294,6 +304,8 @@ final class RootPadPainter {
         if (main == null) return Mode.EMPTY;
         final String o = option(pad, view);
         if (main instanceof Graph2D) return Mode.THREE_D;
+        // each member of the group is in a pad of its own, and this one holds only those
+        if (main instanceof Group && o.contains("PADS") && !pad.pads.isEmpty()) return Mode.EMPTY;
         if (main instanceof Hist h) {
             if (h.dim == 3) return Mode.THREE_D;
             if (h.dim == 2) return o.contains("LEGO") || o.contains("SURF") || o.contains("TRI") ? Mode.THREE_D : Mode.FLAT;
@@ -322,8 +334,10 @@ final class RootPadPainter {
             area.y + (int) Math.round(pad.tm * area.height),
             (int) Math.round((1 - pad.lm - pad.rm) * area.width),
             (int) Math.round((1 - pad.tm - pad.bm) * area.height));
+        view.pad.setBounds(area);
         view.frame.setBounds(frame);
         view.zones.clear();
+        view.relief = null;
         final Item mainItem = pad.main();
         if (mainItem != null && view.mode != Mode.EMPTY) {
             zone(view, frame, mainItem, classOf(mainItem, "TObject"), 'm');
@@ -352,10 +366,8 @@ final class RootPadPainter {
         final boolean ly = log(view.logy, pad.logy);
         final String mainOption = option(pad, view);
 
-        double[] xr = view.xr != null ? view.xr.clone() : xRange(main);
-        double[] yr = view.yr != null ? view.yr.clone() : yRange(pad, main, mainOption, xr, ly);
-        if (lx && xr[0] <= 0) xr[0] = Math.max(1e-9, xr[1] * 1e-4);
-        if (ly && yr[0] <= 0) yr[0] = Math.max(1e-9, yr[1] * 1e-4);
+        final double[] xr = RootFrame.positive(view.xr != null ? view.xr : RootFrame.x(main, lx), lx);
+        final double[] yr = RootFrame.positive(view.yr != null ? view.yr : RootFrame.y(pad, mainOption, view.xr, ly), ly);
         view.x0 = xr[0];
         view.x1 = xr[1];
         view.y0 = yr[0];
@@ -371,292 +383,196 @@ final class RootPadPainter {
 
         final Shape clip = g.getClip();
         g.clip(frame);
-        boolean first = true;
         for (Item item : pad.items) {
             final String o = item == main ? mainOption : item.opt();
             if (item instanceof Hist h && h.dim == 1) {
-                hist1(g, h, first && item == main ? mainOption : o, view);
+                hist1(g, h, o, view);
                 zone(view, near(curve(h, view)), h, classOf(h, h.isFunction() ? "TF1" : "TH1D"), 'c');
-                for (Hist fit : h.fits) {
-                    hist1(g, fit, "C", view);
-                    zone(view, near(curve(fit, view)), fit, "TF1", 'c');
-                }
+                fits(g, h.fits, view);
             } else if (item instanceof Graph gr) {
                 graph(g, gr, o, view);
                 zone(view, near(curve(gr, view)), gr, classOf(gr, "TGraph"), 'c');
-                for (Hist fit : gr.fits) {
-                    hist1(g, fit, "C", view);
-                    zone(view, near(curve(fit, view)), fit, "TF1", 'c');
-                }
+                fits(g, gr.fits, view);
             } else if (item instanceof Group group) {
                 group(g, group, o, view);
-                for (Item m : group.items) {
-                    if (m instanceof Hist mh && mh.dim == 1) zone(view, near(curve(mh, view)), mh, classOf(mh, "TH1D"), 'c');
-                    else if (m instanceof Graph mg) zone(view, near(curve(mg, view)), mg, classOf(mg, "TGraph"), 'c');
-                }
             }
-            if (item == main) first = false;
         }
         g.setClip(clip);
         ground = padGround;
 
         frameBox(g, frame);
-        axis(g, area, frame, pad, view, true, view.x0, view.x1, lx, titleX(main, view), axisLabels(main), main);
+        axis(g, area, frame, pad, view, true, view.x0, view.x1, lx, titleX(main, view), RootFrame.named(main), main);
         axis(g, area, frame, pad, view, false, view.y0, view.y1, ly, titleY(main, view), null, main);
     }
 
     /** A histogram's or a function's curve through its bins, for the mouse. */
     private static java.awt.Shape curve(Hist h, View view) {
-        final Path2D path = new Path2D.Double();
-        for (int i = 0; i < h.nx(); i++) {
-            final double v = h.at(i, 0);
-            final double y = view.ly && v <= 0 ? view.y0 : v;
-            if (h.isFunction()) {
-                if (i == 0) path.moveTo(px(view, h.x.center(i)), py(view, y));
-                else path.lineTo(px(view, h.x.center(i)), py(view, y));
-            } else {
-                if (i == 0) path.moveTo(px(view, h.x.edge(0)), py(view, y));
-                else path.lineTo(px(view, h.x.edge(i)), py(view, y));
-                path.lineTo(px(view, h.x.edge(i + 1)), py(view, y));
-            }
-        }
-        return path;
+        return !h.isFunction() ? steps(h, view)
+            : through(h.nx(), h.x::center, i -> view.ly && h.at(i, 0) <= 0 ? view.y0 : h.at(i, 0), view);
     }
 
     private static java.awt.Shape curve(Graph gr, View view) {
-        final Path2D path = new Path2D.Double();
-        for (int i = 0; i < gr.x.length; i++) {
-            if (i == 0) path.moveTo(px(view, gr.x[i]), py(view, gr.y[i]));
-            else path.lineTo(px(view, gr.x[i]), py(view, gr.y[i]));
-        }
+        final Path2D path = through(gr.x.length, i -> gr.x[i], i -> gr.y[i], view);
         if (gr.x.length == 1) path.lineTo(px(view, gr.x[0]) + 1, py(view, gr.y[0]));
         return path;
     }
 
-    static double[] xRange(Item main) {
-        if (main instanceof Hist h) return h.x.shown();
-        if (main instanceof Graph gr) return padded(bounds(gr.x, gr.exl, gr.exh));
-        if (main instanceof Group group) {
-            double lo = Double.POSITIVE_INFINITY;
-            double hi = Double.NEGATIVE_INFINITY;
-            for (Item i : group.items) {
-                final double[] r = xRange(i);
-                lo = Math.min(lo, r[0]);
-                hi = Math.max(hi, r[1]);
+    /**
+     * The line through n points, broken where a value is not a number: a function has none everywhere. What a logarithmic axis
+     * has no place for, it goes to at the edge of the pad, past the frame (TGraphPainter::ComputeLogs).
+     */
+    private static Path2D through(int n, IntToDoubleFunction x, IntToDoubleFunction y, View view) {
+        final Path2D path = new Path2D.Double();
+        boolean broken = true;
+        for (int i = 0; i < n; i++) {
+            final double u = x.applyAsDouble(i);
+            final double v = y.applyAsDouble(i);
+            if (!Double.isNaN(v)) {
+                final int a = view.lx && u <= 0 ? view.pad.x : px(view, u);
+                final int b = view.ly && v <= 0 ? view.pad.y + view.pad.height : py(view, v);
+                if (broken) path.moveTo(a, b);
+                else path.lineTo(a, b);
             }
-            return lo < hi ? new double[]{lo, hi} : new double[]{0, 1};
+            broken = Double.isNaN(v);
         }
-        return new double[]{0, 1};
-    }
-
-    private static double[] yRange(Pad pad, Item main, String option, double[] xr, boolean log) {
-        double lo = Double.POSITIVE_INFINITY;
-        double hi = Double.NEGATIVE_INFINITY;
-        double positive = Double.POSITIVE_INFINITY;
-        boolean histogram = false;
-        final List<Item> considered = new ArrayList<>();
-        considered.add(main);
-        if (main instanceof Group group) {
-            considered.clear();
-            considered.addAll(group.items);
-        }
-        double[] stacked = null;
-        if (main instanceof Group group && "stack".equals(group.kind) && !option.contains("NOSTACK")) {
-            stacked = stackTotal(group);
-        }
-        for (Item item : considered) {
-            if (item instanceof Hist h && h.dim == 1) {
-                histogram = true;
-                final boolean errors = option.contains("E");
-                for (int i = 0; i < h.nx(); i++) {
-                    final double c = h.x.center(i);
-                    if (c < xr[0] || c > xr[1]) continue;
-                    final double v = stacked != null && i < stacked.length ? stacked[i] : h.at(i, 0);
-                    final double e = errors ? h.error(i) : 0;
-                    lo = Math.min(lo, v - e);
-                    hi = Math.max(hi, v + e);
-                    if (v > 0) positive = Math.min(positive, v);
-                }
-                if (!Double.isNaN(h.min) && item == main) lo = h.min;
-                if (!Double.isNaN(h.max) && item == main) hi = h.max;
-            } else if (item instanceof Graph gr) {
-                for (int i = 0; i < gr.y.length; i++) {
-                    final double el = gr.eyl == null ? 0 : gr.eyl[i];
-                    final double eh = gr.eyh == null ? 0 : gr.eyh[i];
-                    lo = Math.min(lo, gr.y[i] - el);
-                    hi = Math.max(hi, gr.y[i] + eh);
-                    if (gr.y[i] > 0) positive = Math.min(positive, gr.y[i]);
-                }
-            }
-        }
-        if (!(lo < hi)) {
-            lo = Double.isFinite(lo) ? lo - 1 : 0;
-            hi = Double.isFinite(hi) ? hi + 1 : 1;
-        }
-        // TGraph::SetMinimum/SetMaximum, THStack::SetMinimum/SetMaximum: the frame as set.
-        final double setMin = main instanceof Graph gm ? gm.min : main instanceof Group gp ? gp.min : Double.NaN;
-        final double setMax = main instanceof Graph gm ? gm.max : main instanceof Group gp ? gp.max : Double.NaN;
-        if (!Double.isNaN(setMin) || !Double.isNaN(setMax)) {
-            final double[] auto = histogram ? new double[]{lo >= 0 ? 0 : lo - 0.05 * (hi - lo), hi + 0.05 * (hi - lo)}
-                : new double[]{lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo)};
-            final double a = Double.isNaN(setMin) ? auto[0] : setMin;
-            final double b = Double.isNaN(setMax) ? auto[1] : setMax;
-            if (b > a && (!log || a > 0)) return new double[]{a, b};
-        }
-        if (log) {
-            final double bottom = Double.isFinite(positive) ? positive * 0.5 : Math.max(1e-3, hi * 1e-3);
-            return new double[]{bottom, hi * 2};
-        }
-        if (histogram) {
-            // As THistPainter: a histogram of positive contents starts at 0, and 5% is left on top.
-            final boolean storedMin = main instanceof Hist h && !Double.isNaN(h.min);
-            final boolean storedMax = main instanceof Hist h && !Double.isNaN(h.max);
-            if (!storedMin && lo >= 0) lo = 0;
-            if (!storedMax) hi += 0.05 * (hi - lo);
-            if (!storedMin && lo < 0) lo -= 0.05 * (hi - lo);
-            return new double[]{lo, hi};
-        }
-        final double d = 0.1 * (hi - lo);
-        return new double[]{lo - d, hi + d};
-    }
-
-    private static double[] stackTotal(Group group) {
-        double[] total = null;
-        for (Item i : group.items) {
-            if (!(i instanceof Hist h) || h.dim != 1) continue;
-            if (total == null) total = new double[h.nx()];
-            for (int k = 0; k < Math.min(total.length, h.nx()); k++) total[k] += h.at(k, 0);
-        }
-        return total == null ? new double[0] : total;
-    }
-
-    private static double[] bounds(double[] values, double[] low, double[] high) {
-        double lo = Double.POSITIVE_INFINITY;
-        double hi = Double.NEGATIVE_INFINITY;
-        for (int i = 0; i < values.length; i++) {
-            lo = Math.min(lo, values[i] - (low == null ? 0 : low[i]));
-            hi = Math.max(hi, values[i] + (high == null ? 0 : high[i]));
-        }
-        return lo <= hi ? new double[]{lo, hi} : new double[]{0, 1};
-    }
-
-    private static double[] padded(double[] r) {
-        final double d = r[1] > r[0] ? 0.1 * (r[1] - r[0]) : 1;
-        return new double[]{r[0] - d, r[1] + d};
+        return path;
     }
 
     /* ---- drawing a histogram ----------------------------------------- */
 
-    static void hist1(Graphics2D g, Hist h, String o, View view) {
-        final boolean function = h.isFunction();
-        boolean hist = o.contains("HIST");
-        final boolean errors = !hist && o.contains("E");
-        final boolean band = o.contains("E2") || o.contains("E3") || o.contains("E4");
-        final boolean markers = o.contains("P") || o.contains("*");
-        final boolean polyline = o.contains("L") || o.contains("C") || function;
-        final boolean bars = o.contains("B") && !o.contains("BOX");
-        if (!errors && !markers && !polyline && !bars) hist = true;
+    static void hist1(Graphics2D g, Hist h, String option, View view) {
+        hist1(g, h, RootOption.of(h, option), view, h.barOffset, h.barWidth);
+    }
+
+    /**
+     * What an option draws of a histogram of one dimension, but for the functions fitted to it.
+     *
+     * @param from where the bars of a chart begin in their bins
+     * @param wide how much of their bins they take
+     */
+    private static void hist1(Graphics2D g, Hist h, RootOption o, View view, double from, double wide) {
+        if (o.axes()) return;
         final Color lineColor = h.line == null ? palette.getCanvasHistLine() : ink(h.line);
+        // THistPainter::PaintHist fills only for a fill color other than 0, which arrives as white:
+        // filled as paper it put a dark slab under the curve on a colored frame.
+        final boolean filled = h.hasFill() && !isWhite(h.fill);
         final int n = h.nx();
 
-        if (bars) {
-            final Color fill = h.hasFill() ? h.fill : lineColor;
+        if (o.bars()) {
+            g.setPaint(filled ? fillPaint(h) : lineColor);
+            final int foot = py(view, Math.max(view.y0, 0));
             for (int i = 0; i < n; i++) {
-                final double v = h.at(i, 0);
                 final double w = h.x.edge(i + 1) - h.x.edge(i);
-                final int xa = px(view, h.x.edge(i) + 0.1 * w);
-                final int xb = px(view, h.x.edge(i + 1) - 0.1 * w);
-                final int ya = py(view, Math.max(view.y0, 0));
-                final int yb = py(view, v);
-                g.setColor(fill);
-                g.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya));
+                final int a = px(view, h.x.edge(i) + from * w);
+                final int b = px(view, h.x.edge(i) + (from + wide) * w);
+                final int top = py(view, h.at(i, 0));
+                g.fillRect(a, Math.min(foot, top), Math.max(1, b - a), Math.abs(foot - top));
             }
         }
-        if (hist) {
-            final Path2D steps = new Path2D.Double();
-            final double base = view.ly ? view.y0 : Math.max(view.y0, Math.min(0, view.y1));
-            steps.moveTo(px(view, h.x.edge(0)), py(view, base));
-            for (int i = 0; i < n; i++) {
-                final double v = h.at(i, 0);
-                steps.lineTo(px(view, h.x.edge(i)), py(view, v));
-                steps.lineTo(px(view, h.x.edge(i + 1)), py(view, v));
-            }
-            steps.lineTo(px(view, h.x.edge(n)), py(view, base));
-            // THistPainter::PaintHist fills only for a fill color other than 0, which arrives as white:
-            // filled as paper it put a dark slab under the curve on a colored frame.
-            if (h.hasFill() && !isWhite(h.fill)) {
-                g.setPaint(fillPaint(h));
-                g.fill(steps);
-            }
-            // The outline without the drops to the axis at both ends, as ROOT draws it.
-            final Path2D outline = new Path2D.Double();
-            for (int i = 0; i < n; i++) {
-                final double v = h.at(i, 0);
-                if (i == 0) outline.moveTo(px(view, h.x.edge(0)), py(view, v));
-                else outline.lineTo(px(view, h.x.edge(i)), py(view, v));
-                outline.lineTo(px(view, h.x.edge(i + 1)), py(view, v));
-            }
+        if (filled && (o.outline() || o.line())) {
+            g.setPaint(fillPaint(h));
+            g.fill(under(h, view, o.curve()));
+        }
+        if (o.outline()) {
             stroke(g, h, lineColor);
-            g.draw(outline);
+            g.draw(steps(h, view));
         }
-        if (band) {
-            final Path2D area = new Path2D.Double();
-            for (int i = 0; i < n; i++) {
-                final double v = h.at(i, 0);
-                final double e = h.error(i);
-                final double c = h.x.center(i);
-                if (i == 0) area.moveTo(px(view, c), py(view, v + e));
-                else area.lineTo(px(view, c), py(view, v + e));
-            }
-            for (int i = n - 1; i >= 0; i--) area.lineTo(px(view, h.x.center(i)), py(view, h.at(i, 0) - h.error(i)));
-            area.closePath();
-            final Color c = h.hasFill() ? fillColor(h) : translucent(lineColor, 70);
-            g.setColor(c);
-            g.fill(area);
+        if (o.errors()) errors(g, h, o, view, lineColor, from + 0.5 * wide);
+        if (o.line()) {
+            stroke(g, h, h.isFunction() && h.line != null ? h.line : lineColor);
+            g.draw(through(n, h.x::center, i -> view.ly && h.at(i, 0) <= 0 ? Double.NaN : h.at(i, 0), view));
         }
-        if (errors && !band) {
-            stroke(g, h, lineColor);
-            for (int i = 0; i < n; i++) {
-                final double v = h.at(i, 0);
-                final double e = h.error(i);
-                if (v == 0 && e == 0) continue;
-                final int x = px(view, h.x.center(i));
-                g.draw(new Line2D.Double(x, py(view, v - e), x, py(view, v + e)));
-                // The bin's width, as gStyle's ErrorX of 0.5 draws it.
-                g.draw(new Line2D.Double(px(view, h.x.edge(i)), py(view, v), px(view, h.x.edge(i + 1)), py(view, v)));
-                if (o.contains("E1")) {
-                    g.draw(new Line2D.Double(x - 3, py(view, v - e), x + 3, py(view, v - e)));
-                    g.draw(new Line2D.Double(x - 3, py(view, v + e), x + 3, py(view, v + e)));
-                }
-            }
-        }
-        if (polyline) {
-            final Path2D curve = new Path2D.Double();
-            boolean started = false;
-            for (int i = 0; i < n; i++) {
-                final double v = h.at(i, 0);
-                if (view.ly && v <= 0) {
-                    started = false;
-                    continue;
-                }
-                final double x = px(view, h.x.center(i));
-                final double y = py(view, v);
-                if (!started) curve.moveTo(x, y);
-                else curve.lineTo(x, y);
-                started = true;
-            }
-            stroke(g, h, function && h.line != null ? h.line : lineColor);
-            g.draw(curve);
-        }
-        if (markers || (errors && h.markerStyle > 1)) {
+        if (o.points() || o.errors() && h.markerStyle > 1 && h.markerSize > 0) {
             final Color mc = ink(h.marker);
             for (int i = 0; i < n; i++) {
                 final double v = h.at(i, 0);
-                if (errors && v == 0) continue;
-                marker(g, o.contains("*") ? 3 : h.markerStyle, h.markerSize, mc, px(view, h.x.center(i)), py(view, v));
+                final boolean seen = o.errors() ? shown(h, i, o, view) : v < view.y1 && (o.zeros() ? v >= view.y0 : v > view.y0);
+                final double x = h.x.edge(i) + (from + 0.5 * wide) * (h.x.edge(i + 1) - h.x.edge(i));
+                if (seen) marker(g, o.stars() ? 3 : h.markerStyle, h.markerSize, mc, px(view, x), py(view, v));
             }
         }
         g.setStroke(new BasicStroke(1f));
+    }
+
+    /** A histogram's outline, without the drops to the axis at both ends; on a logarithmic axis an empty bin is on the frame. */
+    private static Path2D steps(Hist h, View view) {
+        final Path2D path = new Path2D.Double();
+        for (int i = 0; i < h.nx(); i++) {
+            final int y = py(view, view.ly && h.at(i, 0) <= 0 ? view.y0 : h.at(i, 0));
+            if (i == 0) path.moveTo(px(view, h.x.edge(0)), y);
+            else path.lineTo(px(view, h.x.edge(i)), y);
+            path.lineTo(px(view, h.x.edge(i + 1)), y);
+        }
+        return path;
+    }
+
+    /** What is between a histogram's outline, or the curve through its bins, and the axis, or 0 where the frame goes below it. */
+    private static Path2D under(Hist h, View view, boolean curve) {
+        final int n = h.nx();
+        final Path2D path = !curve ? steps(h, view)
+            : through(n, h.x::center, i -> view.ly ? Math.max(h.at(i, 0), view.y0) : h.at(i, 0), view);
+        if (n == 0) return path;
+        final int foot = py(view, view.ly ? view.y0 : Math.max(view.y0, Math.min(0, view.y1)));
+        path.lineTo(px(view, curve ? h.x.center(n - 1) : h.x.edge(n)), foot);
+        path.lineTo(px(view, curve ? h.x.center(0) : h.x.edge(0)), foot);
+        path.closePath();
+        return path;
+    }
+
+    /** Whether a bin has its error bar and its marker: not when it is empty, or out of the frame, unless E0 asks for them. */
+    private static boolean shown(Hist h, int i, RootOption o, View view) {
+        final double v = h.at(i, 0);
+        return o.zeros() || (v != 0 || h.error(i) > 0) && v >= view.y0 && v <= view.y1;
+    }
+
+    /** Error bars as THistPainter::PaintErrors draws them: boxes for E2, and for E3 to E6 a band from end to end. */
+    private static void errors(Graphics2D g, Hist h, RootOption o, View view, Color lineColor, double middle) {
+        if (o.errorStyle() < 2) stroke(g, h, lineColor);
+        else g.setPaint(h.hasFill() ? fillPaint(h) : translucent(lineColor, 70));
+        if (o.errorStyle() > 2) {
+            final int[] bins = java.util.stream.IntStream.range(0, h.nx())
+                .filter(i -> o.errorStyle() < 5 || h.at(i, 0) != 0).toArray();
+            final Path2D band = new Path2D.Double();
+            for (int k = 0; k < 2 * bins.length; k++) {
+                final boolean up = k < bins.length;
+                final int i = bins[up ? k : 2 * bins.length - 1 - k];
+                final int y = py(view, h.at(i, 0) + (up ? h.error(i) : -h.error(i)));
+                if (k == 0) band.moveTo(px(view, h.x.center(i)), y);
+                else band.lineTo(px(view, h.x.center(i)), y);
+            }
+            g.fill(band);
+            return;
+        }
+        for (int i = 0; i < h.nx(); i++) {
+            if (!shown(h, i, o, view)) continue;
+            final double w = h.x.edge(i + 1) - h.x.edge(i);
+            final double at = h.x.edge(i) + middle * w;
+            final int a = px(view, at - 0.5 * w);
+            final int b = px(view, at + 0.5 * w);
+            final int top = py(view, h.at(i, 0) + h.error(i));
+            final int foot = py(view, h.at(i, 0) - h.error(i));
+            if (o.errorStyle() == 2) {
+                g.fillRect(a, top, Math.max(1, b - a), Math.max(1, foot - top));
+                continue;
+            }
+            final int x = px(view, at);
+            final int y = py(view, h.at(i, 0));
+            g.draw(new Line2D.Double(x, foot, x, top));
+            // The bin's width, as gStyle's ErrorX of 0.5 draws it; an outline drawn too has it already.
+            final boolean across = o.across() && !o.outline();
+            if (across) g.draw(new Line2D.Double(a, y, b, y));
+            if (o.errorStyle() != 1) continue;
+            for (int end : new int[]{foot, top}) g.draw(new Line2D.Double(x - 3, end, x + 3, end));
+            for (int end : across ? new int[]{a, b} : new int[0]) g.draw(new Line2D.Double(end, y - 3, end, y + 3));
+        }
+    }
+
+    /** The functions of x fitted to an object, over it. */
+    private static void fits(Graphics2D g, List<Hist> fits, View view) {
+        for (Hist fit : fits) {
+            hist1(g, fit, "C", view);
+            zone(view, near(curve(fit, view)), fit, "TF1", 'c');
+        }
     }
 
     /* ---- drawing a graph --------------------------------------------- */
@@ -691,11 +607,7 @@ final class RootPadPainter {
             }
         }
         if (line || fill) {
-            final Path2D path = new Path2D.Double();
-            for (int i = 0; i < n; i++) {
-                if (i == 0) path.moveTo(px(view, gr.x[i]), py(view, gr.y[i]));
-                else path.lineTo(px(view, gr.x[i]), py(view, gr.y[i]));
-            }
+            final Path2D path = through(n, i -> gr.x[i], i -> gr.y[i], view);
             if (fill) {
                 g.setPaint(gr.hasFill() ? fillPaint(gr) : translucent(lc, 80));
                 final Path2D closed = (Path2D) path.clone();
@@ -710,44 +622,47 @@ final class RootPadPainter {
         if (markers) {
             final Color mc = ink(gr.marker);
             for (int i = 0; i < n; i++) {
+                if (view.lx && gr.x[i] <= 0 || view.ly && gr.y[i] <= 0) continue;
                 marker(g, o.contains("*") ? 3 : gr.markerStyle, gr.markerSize, mc, px(view, gr.x[i]), py(view, gr.y[i]));
             }
         }
         g.setStroke(new BasicStroke(1f));
     }
 
-    private static void group(Graphics2D g, Group group, String o, View view) {
-        if ("stack".equals(group.kind) && !o.contains("NOSTACK")) {
-            // Each member drawn over the sum of those before it, the top one first.
-            final List<Hist> members = new ArrayList<>();
-            for (Item i : group.items) if (i instanceof Hist h && h.dim == 1) members.add(h);
-            final double[][] sums = new double[members.size()][];
-            double[] running = null;
-            for (int k = 0; k < members.size(); k++) {
-                final Hist h = members.get(k);
-                final double[] now = new double[h.nx()];
-                for (int i = 0; i < now.length; i++) now[i] = (running == null || i >= running.length ? 0 : running[i]) + h.at(i, 0);
-                sums[k] = now;
-                running = now;
+    /** The members of a stack or a multigraph, each with the group's option and its own. */
+    private static void group(Graphics2D g, Group group, String option, View view) {
+        final String shared = RootOption.shared(option);
+        if ("mgraph".equals(group.kind)) {
+            for (Item i : group.items) {
+                if (!(i instanceof Graph gr)) continue;
+                String mine = gr.opt().replace("A", "").strip();
+                if (mine.isEmpty()) mine = shared.replace("A", "").strip();
+                graph(g, gr, mine.isEmpty() ? "L" : mine, view);
+                zone(view, near(curve(gr, view)), gr, classOf(gr, "TGraph"), 'c');
+                fits(g, gr.fits, view);
             }
-            for (int k = members.size() - 1; k >= 0; k--) {
-                final Hist h = members.get(k);
-                final Hist cumulative = new Hist();
-                cumulative.dim = 1;
-                cumulative.x = h.x;
-                cumulative.v = sums[k];
-                cumulative.line = h.line;
-                cumulative.fill = h.hasFill() ? h.fill : null;
-                cumulative.fillStyle = h.hasFill() ? h.fillStyle : 0;
-                cumulative.lineWidth = h.lineWidth;
-                hist1(g, cumulative, "HIST", view);
-            }
+            fits(g, group.fits, view);
             return;
         }
-        for (Item i : group.items) {
-            final String mine = i.opt().isEmpty() ? o : i.opt();
-            if (i instanceof Hist h && h.dim == 1) hist1(g, h, mine, view);
-            else if (i instanceof Graph gr) graph(g, gr, mine.isEmpty() ? "LP" : mine, view);
+        final boolean apart = RootFrame.apart(option);
+        final boolean beside = option.contains("NOSTACKB");
+        final List<Hist> members = RootFrame.members(group);
+        final List<Hist> drawn = apart ? members : RootFrame.sums(group);
+        // side by side, the bars leave 3% of their bin at each end
+        final double wide = 0.94 / drawn.size();
+        for (int k = 0; k < drawn.size(); k++) {
+            // the highest sum first, then each over the one before, which what is under its outline hides
+            final int at = apart ? k : drawn.size() - 1 - k;
+            final Hist h = drawn.get(at);
+            final Hist member = members.get(at);
+            final RootOption o = RootOption.of(h, shared + " " + member.opt() + (beside ? " B" : ""));
+            if (!apart && k > 0 && o.outline() && !option.contains("NOCLEAR")) {
+                g.setColor(ground);
+                g.fill(under(h, view, false));
+            }
+            hist1(g, h, o, view, beside ? 0.03 + k * wide : h.barOffset, beside ? wide : h.barWidth);
+            zone(view, near(curve(h, view)), member, classOf(member, "TH1D"), 'c');
+            if (apart || o.functions()) fits(g, member.fits, view);
         }
     }
 
@@ -864,11 +779,14 @@ final class RootPadPainter {
                 }
             }
         }
+        for (Hist fit : h.fits) {
+            if (fit.dim == 2) contours(g, fit, view, zRange(fit, lz), lz, null, "CONT3");
+        }
         g.setClip(clip);
         ground = padGround;
         frameBox(g, frame);
-        axis(g, area, frame, pad, view, true, view.x0, view.x1, view.lx, titleX(h, view), h.x.labels, h);
-        axis(g, area, frame, pad, view, false, view.y0, view.y1, view.ly, titleY(h, view), h.y.labels, h);
+        axis(g, area, frame, pad, view, true, view.x0, view.x1, view.lx, titleX(h, view), RootFrame.named(h.x), h);
+        axis(g, area, frame, pad, view, false, view.y0, view.y1, view.ly, titleY(h, view), RootFrame.named(h.y), h);
         if (palette) {
             paletteBar(g, area, frame, colors, zr, lz, view.zTitle != null ? view.zTitle : h.zTitle, pad);
             final int x = frame.x + frame.width + Math.max(4, area.width / 100);
@@ -906,17 +824,19 @@ final class RootPadPainter {
         return Double.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0;
     }
 
-    /** Contour lines by marching squares, at 20 levels, in the palette's colors. */
+    /** Contour lines by marching squares, at 20 levels, in the palette's colors, or all in the line of what is drawn (CONT3). */
     private static void contours(Graphics2D g, Hist h, View view, double[] zr, boolean lz, Color[] colors, String o) {
         final int nx = h.nx();
         final int ny = h.ny();
         final int levels = 20;
-        g.setStroke(new BasicStroke(1.2f));
+        final boolean plain = o.contains("CONT3");
+        if (plain) stroke(g, h, ink(h.line));
+        else g.setStroke(new BasicStroke(1.2f));
         for (int l = 1; l < levels; l++) {
             final double f = l / (double) levels;
             final double level = lz ? Math.pow(10, Math.log10(zr[0]) + f * (Math.log10(zr[1]) - Math.log10(zr[0])))
                 : zr[0] + f * (zr[1] - zr[0]);
-            g.setColor(o.contains("CONT3") ? inkColor() : colors[(int) Math.round(f * (colors.length - 1))]);
+            if (!plain) g.setColor(colors[(int) Math.round(f * (colors.length - 1))]);
             for (int iy = 0; iy < ny - 1; iy++) {
                 for (int ix = 0; ix < nx - 1; ix++) {
                     final double a = h.at(ix, iy);
@@ -953,14 +873,17 @@ final class RootPadPainter {
     /* Axes, frame, grid                                                   */
     /* ------------------------------------------------------------------ */
 
+    /** Where a value of x is in the pad: what a logarithmic axis has no place for is where it begins (TPad::XtoPad). */
     static int px(View v, double x) {
-        final double f = v.lx ? (Math.log10(Math.max(x, 1e-300)) - Math.log10(v.x0)) / (Math.log10(v.x1) - Math.log10(v.x0))
+        if (v.lx && x <= 0) return v.frame.x;
+        final double f = v.lx ? (Math.log10(x) - Math.log10(v.x0)) / (Math.log10(v.x1) - Math.log10(v.x0))
             : (x - v.x0) / (v.x1 - v.x0);
         return (int) Math.round(v.frame.x + f * v.frame.width);
     }
 
     static int py(View v, double y) {
-        final double f = v.ly ? (Math.log10(Math.max(y, 1e-300)) - Math.log10(v.y0)) / (Math.log10(v.y1) - Math.log10(v.y0))
+        if (v.ly && y <= 0) return v.frame.y + v.frame.height;
+        final double f = v.ly ? (Math.log10(y) - Math.log10(v.y0)) / (Math.log10(v.y1) - Math.log10(v.y0))
             : (y - v.y0) / (v.y1 - v.y0);
         final double p = v.frame.y + v.frame.height - f * v.frame.height;
         return (int) Math.round(Math.max(-1e5, Math.min(1e5, p)));
@@ -1011,7 +934,7 @@ final class RootPadPainter {
      */
     static double[] styledTicks(double lo, double hi, boolean log, RootScene.AxisStyle st) {
         if (!(hi > lo)) return new double[0];
-        if (log && lo > 0) return ticks(lo, hi, true);
+        if (log && lo > 0) return st.moreLogLabels ? RootLogAxis.decades(lo, hi) : ticks(lo, hi, true);
         final int n = st.primary();
         final List<Double> out = new ArrayList<>();
         if (!st.optimize || st.ndivisions < 0) {
@@ -1036,7 +959,7 @@ final class RootPadPainter {
 
     /** The secondary ticks: each primary division cut in the second-order number of ndivisions. */
     static double[] styledMinor(double lo, double hi, boolean log, double[] major, RootScene.AxisStyle st) {
-        if (log && lo > 0) return minorTicks(lo, hi, true, major);
+        if (log && lo > 0) return RootLogAxis.between(lo, hi, st.primary());
         final int n2 = st.secondary();
         final List<Double> out = new ArrayList<>();
         if (n2 > 1 && major.length >= 2) {
@@ -1106,17 +1029,14 @@ final class RootPadPainter {
      * end of the axis, unless NoExponent is set. Decimals gives every label
      * the same number of decimals; without it trailing zeros are dropped.
      */
-    static String[] styledLabels(double[] t, boolean log, RootScene.AxisStyle st, int[] exponent) {
+    private static String[] styledLabels(double[] t, double lo, double hi, boolean log, RootScene.AxisStyle st, int[] exponent) {
         exponent[0] = 0;
         final String[] out = new String[t.length];
         if (st.timeDisplay) {
             for (int i = 0; i < t.length; i++) out[i] = formatTime(t[i], st.timeFormat);
             return out;
         }
-        if (log) {
-            for (int i = 0; i < t.length; i++) out[i] = tickLabel(t[i], t, true);
-            return out;
-        }
+        if (log && lo > 0 && RootLogAxis.areDecades(t)) return RootLogAxis.numbers(t, lo, hi, st.primary(), st.noExponent);
         double big = 0;
         for (double v : t) big = Math.max(big, Math.abs(v));
         final double step = t.length >= 2 ? Math.abs(t[1] - t[0]) : big == 0 ? 1 : big;
@@ -1139,16 +1059,41 @@ final class RootPadPainter {
         return out;
     }
 
+    /** The numbers of an axis of some length by their places, with those between the decades when they are asked for. */
+    private static Map<Double, String> numbers(double lo, double hi, boolean log, RootScene.AxisStyle st, int[] exponent,
+                                               int length, ToDoubleFunction<String> size) {
+        final Map<Double, String> out = new TreeMap<>();
+        final double[] major = styledTicks(lo, hi, log, st);
+        String[] labels = styledLabels(major, lo, hi, log, st, exponent);
+        if (log && lo > 0) {
+            final double decade = length / Math.log10(hi / lo);
+            labels = RootLogAxis.apart(major, labels, decade, size);
+            if (st.moreLogLabels && !st.timeDisplay) {
+                final double[] minor = styledMinor(lo, hi, true, major, st);
+                final String[] between = RootLogAxis.between(minor, major, labels, st.noExponent, decade, size);
+                for (int i = 0; i < minor.length; i++) out.put(minor[i], between[i]);
+            }
+        }
+        for (int i = 0; i < major.length; i++) out.put(major[i], labels[i]);
+        out.values().removeIf(String::isEmpty);
+        return out;
+    }
+
+    /** How high a digit is. */
+    private static double digit(FontMetrics fm) {
+        return 0.72 * fm.getFont().getSize2D();
+    }
+
     /**
      * An axis of the frame, as TGaxis draws it: the line in the axis color,
      * ticks of TickLength on the side its tick option asks (and on the
      * opposite side when the pad's Tickx/Ticky says so), labels in their
      * font, size, offset and color, the power of ten factored out, and the
      * title at its offset, at the end of the axis or centered, turned over if
-     * RotateTitle is set.
+     * RotateTitle is set. Bins that have names show them, each at its center.
      */
     private static void axis(Graphics2D g, Rectangle area, Rectangle frame, Pad pad, View view, boolean isX, double lo,
-                             double hi, boolean log, String title, String[] binLabels, Item owner) {
+                             double hi, boolean log, String title, Axis named, Item owner) {
         final RootScene.AxisStyle st = pad.axes[isX ? 0 : 1];
         final Color axisInk = st.axisColor == null ? inkColor() : ink(st.axisColor);
         final Color labelInk = st.labelColor == null ? inkColor() : text(st.labelColor);
@@ -1167,8 +1112,9 @@ final class RootPadPainter {
         if (isX) g.drawLine(frame.x, bottom, right, bottom);
         else g.drawLine(frame.x, frame.y, frame.x, bottom);
 
-        final boolean alpha = binLabels != null && binLabels.length > 0;
-        final double[] major = alpha ? new double[0] : styledTicks(lo, hi, log, st);
+        final boolean alpha = named != null;
+        final double[] major = alpha ? java.util.stream.IntStream.range(1, named.n).mapToDouble(named::edge)
+            .filter(e -> e > lo && e < hi).toArray() : styledTicks(lo, hi, log, st);
         final double[] minor = alpha ? new double[0] : styledMinor(lo, hi, log, major, st);
         for (int pass = 0; pass < 2; pass++) {
             final double[] ts = pass == 0 ? minor : major;
@@ -1196,9 +1142,10 @@ final class RootPadPainter {
         final int[] exponent = new int[1];
         if (alpha) {
             final String lo2 = st.labelsOption == null ? "h" : st.labelsOption;
-            for (int i = 0; i < binLabels.length; i++) {
-                final double c = lo + (i + 0.5) * (hi - lo) / binLabels.length;
-                final String s = binLabels[i] == null ? "" : RootLatex.plain(binLabels[i]);
+            for (int i = 0; i < Math.min(named.n, named.labels.length); i++) {
+                final double c = named.center(i);
+                if (c < lo || c > hi || named.labels[i] == null) continue;
+                final String s = RootLatex.plain(named.labels[i]);
                 if (isX) {
                     final int x = px(m, c);
                     if (lo2.contains("v") || lo2.contains("u") || lo2.contains("d")) {
@@ -1219,31 +1166,26 @@ final class RootPadPainter {
                 }
             }
         } else {
-            final String[] labels = styledLabels(major, log, st, exponent);
-            for (int i = 0; i < major.length; i++) {
-                final String s = labels[i];
+            final Map<Double, String> numbers = numbers(lo, hi, log, st, exponent, isX ? frame.width : frame.height,
+                s -> isX ? fm.stringWidth(s) : digit(fm));
+            for (double t : numbers.keySet()) {
+                final String s = numbers.get(t);
                 if (isX) {
-                    final int x = px(m, major[i]);
+                    final int x = px(m, t);
                     g.drawString(s, x - fm.stringWidth(s) / 2, bottom + gap + fm.getAscent());
                     if (opposite > 1) g.drawString(s, x - fm.stringWidth(s) / 2, frame.y - gap);
                     extent = Math.max(extent, fm.getHeight());
                 } else {
-                    final int y = py(m, major[i]);
+                    final int y = py(m, t);
                     g.drawString(s, frame.x - gap - fm.stringWidth(s), y + fm.getAscent() / 2 - 1);
                     if (opposite > 1) g.drawString(s, right + gap, y + fm.getAscent() / 2 - 1);
                     extent = Math.max(extent, fm.stringWidth(s));
                 }
             }
-            if (log && st.moreLogLabels) {
-                for (double t : minor) {
-                    final String s = compact(t / Math.pow(10, Math.floor(Math.log10(t) + 1e-9)));
-                    if (isX) g.drawString(s, px(m, t) - fm.stringWidth(s) / 2, bottom + gap + fm.getAscent());
-                    else g.drawString(s, frame.x - gap - fm.stringWidth(s), py(m, t) + fm.getAscent() / 2 - 1);
-                }
-            }
             if (exponent[0] != 0) {
                 final String x10 = "\u00d710" + RootLatex.superscript(Integer.toString(exponent[0]));
-                if (isX) g.drawString(x10, right - fm.stringWidth(x10), bottom + gap + fm.getAscent() + fm.getHeight());
+                // at the end of the axis, where the title is not
+                if (isX) g.drawString(x10, Math.min(right + 2, area.x + area.width - fm.stringWidth(x10)), bottom - 1);
                 else g.drawString(x10, frame.x - fm.stringWidth(x10) / 2, frame.y - 4);
             }
         }
@@ -1254,19 +1196,27 @@ final class RootPadPainter {
             g.setColor(titleInk);
             final FontMetrics tm = g.getFontMetrics();
             final AffineTransform saved = g.getTransform();
+            // Its middle is 1.6 times its height from the axis, as TGaxis puts it, and beyond the longest label by its height when
+            // the offset of a vertical axis is 0, as it is by default: but clear of the labels, and in the pad.
+            final double height = st.titleFont % 10 == 3 ? RootFonts.pixels(st.titleFont, st.titleSize, area.width, area.height)
+                : st.titleSize * (isX ? area.height : area.width);
+            final double half = 0.5 * (tm.getAscent() - tm.getDescent());
+            final double away = Math.max(gap + extent + 2 + half, isX || st.titleOffset != 0
+                ? 1.6 * height * (st.titleOffset == 0 ? 1 : st.titleOffset) : extent + height);
             if (isX) {
-                final int y = bottom + gap + extent + (int) Math.round(st.titleOffset * tm.getAscent() * 1.15);
+                final int y = (int) Math.round(Math.min(bottom + away + half, area.y + area.height - tm.getDescent()));
                 final int x = st.centerTitle ? frame.x + (frame.width - tm.stringWidth(t)) / 2 : right - tm.stringWidth(t);
                 if (st.rotateTitle) {
-                    g.rotate(Math.PI, x + tm.stringWidth(t) / 2.0, y - tm.getAscent() / 2.0);
+                    g.rotate(Math.PI, x + tm.stringWidth(t) / 2.0, y - half);
                 }
                 g.drawString(t, x, y);
             } else {
-                final int x = frame.x - gap - extent - (int) Math.round(st.titleOffset * tm.getDescent() * 2 + 4);
+                final int x = (int) Math.round(Math.max(area.x + tm.getAscent(), frame.x - away + half));
                 final int along = st.centerTitle ? frame.y + (frame.height + tm.stringWidth(t)) / 2 : frame.y + tm.stringWidth(t);
                 if (st.rotateTitle) {
-                    g.rotate(Math.PI / 2, x - tm.getAscent(), along - tm.stringWidth(t));
-                    g.drawString(t, x - tm.getAscent(), along - tm.stringWidth(t));
+                    final int up = (int) Math.round(x - 2 * half);
+                    g.rotate(Math.PI / 2, up, along - tm.stringWidth(t));
+                    g.drawString(t, up, along - tm.stringWidth(t));
                 } else {
                     g.rotate(-Math.PI / 2, x, along);
                     g.drawString(t, x, along);
@@ -1299,15 +1249,17 @@ final class RootPadPainter {
         final View mapping = mapping(frame, 0, 1, false, zr[0], zr[1], lz);
         final double[] major = styledTicks(zr[0], zr[1], lz, st);
         final int[] exponent = new int[1];
-        final String[] labels = styledLabels(major, lz, st, exponent);
         final int tick = Math.max(2, (int) Math.round(st.tickLength * area.width * 0.4));
-        for (int i = 0; i < major.length; i++) {
-            final int y = py(mapping, major[i]);
-            g.setColor(st.axisColor == null ? inkColor() : ink(st.axisColor));
-            g.drawLine(x + w - tick, y, x + w, y);
-            g.setColor(st.labelColor == null ? inkColor() : text(st.labelColor));
-            g.drawString(labels[i], x + w + 3, y + fm.getAscent() / 2 - 1);
+        g.setColor(st.axisColor == null ? inkColor() : ink(st.axisColor));
+        for (double t : major) g.drawLine(x + w - tick, py(mapping, t), x + w, py(mapping, t));
+        if (lz) {
+            for (double t : styledMinor(zr[0], zr[1], true, major, st)) g.drawLine(x + w - tick / 2, py(mapping, t), x + w, py(mapping, t));
         }
+        g.setColor(st.labelColor == null ? inkColor() : text(st.labelColor));
+        // far enough from the ticks, for none to look like the minus sign of a number
+        final int at = x + w + Math.max(4, (int) Math.round(0.011 * area.width));
+        numbers(zr[0], zr[1], lz, st, exponent, frame.height, s -> digit(fm))
+            .forEach((t, s) -> g.drawString(s, at, py(mapping, t) + fm.getAscent() / 2 - 1));
         if (exponent[0] != 0) {
             g.drawString("\u00d710" + RootLatex.superscript(Integer.toString(exponent[0])), x, frame.y - 4);
         }
@@ -1315,7 +1267,7 @@ final class RootPadPainter {
             g.setFont(RootFonts.font(st.titleFont, RootFonts.pixels(st.titleFont, st.titleSize, area.width, area.height)));
             g.setColor(st.titleColor == null ? inkColor() : text(st.titleColor));
             final AffineTransform saved = g.getTransform();
-            final int tx = Math.min(area.x + area.width - 4, x + w + 3 + fm.stringWidth("00000") + g.getFontMetrics().getAscent());
+            final int tx = Math.min(area.x + area.width - 4, at + fm.stringWidth("00000") + g.getFontMetrics().getAscent());
             g.rotate(-Math.PI / 2, tx, frame.y + frame.height / 2.0);
             final String t = RootLatex.plain(title);
             g.drawString(t, tx - g.getFontMetrics().stringWidth(t) / 2, frame.y + frame.height / 2);
@@ -1339,35 +1291,14 @@ final class RootPadPainter {
     static double[] ticks(double lo, double hi, boolean log) {
         if (!(hi > lo)) return new double[0];
         if (log && lo > 0) {
-            final List<Double> out = new ArrayList<>();
-            for (int e = (int) Math.floor(Math.log10(lo)); e <= (int) Math.ceil(Math.log10(hi)); e++) {
-                final double v = Math.pow(10, e);
-                if (v >= lo * 0.999 && v <= hi * 1.001) out.add(v);
-            }
-            if (out.size() < 2) return ticks(lo, hi, false);
-            return out.stream().mapToDouble(Double::doubleValue).toArray();
+            final double[] decades = RootLogAxis.decades(lo, hi);
+            return decades.length < 2 ? ticks(lo, hi, false) : decades;
         }
         final double step = niceStep((hi - lo) / 7);
         final double first = Math.ceil(lo / step - 1e-9) * step;
         final List<Double> out = new ArrayList<>();
         for (double t = first; t <= hi + step * 1e-9 && out.size() < 50; t += step) {
             out.add(Math.abs(t) < step * 1e-9 ? 0 : t);
-        }
-        return out.stream().mapToDouble(Double::doubleValue).toArray();
-    }
-
-    static double[] minorTicks(double lo, double hi, boolean log, double[] major) {
-        final List<Double> out = new ArrayList<>();
-        if (log && lo > 0) {
-            for (int e = (int) Math.floor(Math.log10(lo)); e <= (int) Math.ceil(Math.log10(hi)); e++) {
-                for (int k = 2; k <= 9; k++) {
-                    final double v = k * Math.pow(10, e);
-                    if (v > lo && v < hi) out.add(v);
-                }
-            }
-        } else if (major.length >= 2) {
-            final double step = (major[1] - major[0]) / 5;
-            for (double t = major[0] - 5 * step; t <= hi; t += step) if (t > lo) out.add(t);
         }
         return out.stream().mapToDouble(Double::doubleValue).toArray();
     }
@@ -1379,44 +1310,34 @@ final class RootPadPainter {
         return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * power;
     }
 
-    static String tickLabel(double t, double[] all, boolean log) {
-        if (log) {
-            final double e = Math.log10(t);
-            if (Math.abs(e - Math.round(e)) < 1e-6) {
-                final long p = Math.round(e);
-                if (p >= -2 && p <= 3) return compact(t);
-                return "10" + RootLatex.superscript(Long.toString(p));
-            }
-        }
+    /** The numbers of an axis without a style of its own. */
+    static String[] tickLabels(double[] t, boolean log) {
+        if (log && t.length > 0 && RootLogAxis.areDecades(t)) return RootLogAxis.numbers(t, t[0], t[t.length - 1], 10, false);
+        return java.util.Arrays.stream(t).mapToObj(v -> tickLabel(v, t)).toArray(String[]::new);
+    }
+
+    private static String tickLabel(double t, double[] all) {
         final double step = all.length >= 2 ? Math.abs(all[1] - all[0]) : Math.abs(t);
         final double big = Math.max(Math.abs(all.length > 0 ? all[0] : t), Math.abs(all.length > 0 ? all[all.length - 1] : t));
-        if (big >= 1e5 || (big < 1e-3 && big > 0)) return String.format(Locale.ROOT, "%.3g", t);
+        if (big >= 1e5 || (big < 1e-3 && big > 0)) return format(".3g", t);
         final int decimals = step >= 1 ? 0 : (int) Math.ceil(-Math.log10(step) - 1e-9);
         return String.format(Locale.ROOT, "%." + Math.max(0, Math.min(8, decimals)) + "f", t);
     }
 
     static String compact(double v) {
-        if (v == Math.rint(v) && Math.abs(v) < 1e7) return Long.toString((long) v);
-        return String.format(Locale.ROOT, "%.4g", v);
+        return v == Math.rint(v) && Math.abs(v) < 1e7 ? Long.toString((long) v) : format(".4g", v);
     }
 
     private static String titleX(Item main, View view) {
         if (view.xTitle != null) return view.xTitle;
         if (main instanceof Hist h) return h.x.title;
-        if (main instanceof Graph g) return g.xTitle;
-        if (main instanceof Group group && !group.items.isEmpty()) return titleX(group.items.get(0), view);
-        return "";
+        return main instanceof Framed f ? f.xTitle : "";
     }
 
     private static String titleY(Item main, View view) {
         if (view.yTitle != null) return view.yTitle;
         if (main instanceof Hist h) return h.dim == 1 ? h.yTitle : h.y.title;
-        if (main instanceof Graph g) return g.yTitle;
-        return "";
-    }
-
-    private static String[] axisLabels(Item main) {
-        return main instanceof Hist h ? h.x.labels : null;
+        return main instanceof Framed f ? f.yTitle : "";
     }
 
     /* ------------------------------------------------------------------ */
@@ -1439,12 +1360,17 @@ final class RootPadPainter {
             new TitleRef(pad, main), "TPaveText", 't');
     }
 
-    /** A number in a format of TPaveStats ("6.4g", "5.4g"), as ROOT writes it with Form("%" + format). */
+    /**
+     * A number in a format of TPaveStats ("6.4g", "5.4g"), as ROOT writes it with Form("%" + format): unlike Java's, the g of C
+     * leaves out the zeros a number ends with.
+     */
     static String format(String fmt, double v) {
+        final String f = fmt == null || fmt.isBlank() ? "6.4g" : fmt.strip();
         try {
-            return String.format(Locale.ROOT, "%" + (fmt == null || fmt.isBlank() ? "6.4g" : fmt), v).strip();
+            final String s = String.format(Locale.ROOT, "%" + f, v).strip();
+            return f.endsWith("g") ? s.replaceAll("(\\.\\d*?)0+(?=e|$)", "$1").replaceAll("\\.(?=e|$)", "") : s;
         } catch (java.util.IllegalFormatException bad) {
-            return String.format(Locale.ROOT, "%.4g", v);
+            return format(".4g", v);
         }
     }
 
@@ -2019,7 +1945,7 @@ final class RootPadPainter {
         }
         if (o.contains("l") || o.contains("e")) {
             g.setColor(ink(e.line));
-            g.setStroke(new BasicStroke(1.5f));
+            g.setStroke(lineStroke(e.lineStyle, Math.max(1.5, e.lineWidth)));
             g.drawLine(x, yMid, x + w, yMid);
             if (o.contains("e")) g.drawLine(x + w / 2, yMid - h / 2, x + w / 2, yMid + h / 2);
             g.setStroke(new BasicStroke(1f));

@@ -651,8 +651,7 @@ public final class CoordStore implements AutoCloseable, RTree.Entries {
         byte[] data = bytes;
         if (stored != raw) {
             data = new byte[raw];
-            final Inflater inflater = new Inflater();
-            try {
+            try (Inflater inflater = new Inflater()) {
                 inflater.setInput(bytes);
                 int n = 0;
                 while (n < raw && !inflater.finished()) {
@@ -663,8 +662,6 @@ public final class CoordStore implements AutoCloseable, RTree.Entries {
                 if (n != raw) throw new IOException("the slice of event " + event + " inflates to " + n + " bytes, not " + raw);
             } catch (DataFormatException e) {
                 throw new IOException("the slice of event " + event + " is damaged: " + e.getMessage());
-            } finally {
-                inflater.end();
             }
         }
         final ByteBuffer head = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN);

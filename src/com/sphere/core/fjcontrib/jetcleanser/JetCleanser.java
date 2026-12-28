@@ -48,7 +48,6 @@ public class JetCleanser {
 
     private static final double JC_ZERO = 1.0e-6;
 
-    private double rsub;
     private double fcut;
     private double nsjmin;
     private final JetDefinition subjetDef;
@@ -62,7 +61,6 @@ public class JetCleanser {
 
     public JetCleanser(JetDefinition subjetDef, CleansingMode cmode, InputMode imode) {
         this.subjetDef = subjetDef;
-        this.rsub = subjetDef.R();
         this.cleansingMode = cmode;
         this.inputMode = imode;
         setDefaults();
@@ -70,7 +68,6 @@ public class JetCleanser {
 
     public JetCleanser(double rsub, CleansingMode cmode, InputMode imode) {
         this(new JetDefinition(JetAlgorithm.KT, rsub), cmode, imode);
-        this.rsub = rsub;
     }
 
     private void setDefaults() {

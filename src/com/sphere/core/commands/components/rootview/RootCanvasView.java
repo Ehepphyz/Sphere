@@ -1,14 +1,15 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootPadPainter.Mode;
-import com.sphere.components.rootview.RootPadPainter.View;
-import com.sphere.components.rootview.RootPadPainter.Zone;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Group;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootPadPainter.Mode;
+import com.sphere.core.commands.components.rootview.RootPadPainter.View;
+import com.sphere.core.commands.components.rootview.RootPadPainter.Zone;
+import com.sphere.core.commands.components.rootview.RootScene.Framed;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Group;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePaletteLight;
 
@@ -67,36 +68,37 @@ import java.util.function.Consumer;
  * What the menus change can be undone (Ctrl+Z) and redone (Ctrl+Y).
  */
 public final class RootCanvasView extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     private static final int HISTORY = 60;
 
-    private RootScene scene;
-    private final Map<Pad, View> views = new IdentityHashMap<>();
+    private transient RootScene scene;
+    private final transient Map<Pad, View> views = new IdentityHashMap<>();
     /** Pads that hold something, in painting order, with where they were painted. */
-    private final List<Object[]> painted = new ArrayList<>();
+    private final transient List<Object[]> painted = new ArrayList<>();
     /** Where every pad was painted, those that hold nothing too. */
-    private final Map<Pad, Rectangle> areas = new IdentityHashMap<>();
-    private final List<Pad> order = new ArrayList<>();
-    private Consumer<String> status = s -> { };
-    private Runnable changeListener = () -> { };
+    private final transient Map<Pad, Rectangle> areas = new IdentityHashMap<>();
+    private final transient List<Pad> order = new ArrayList<>();
+    private transient Consumer<String> status = s -> { };
+    private transient Runnable changeListener = () -> { };
     /** The pads in the theme's canvas colors (ThemePalette's canvas keys); off, in ROOT's own. */
     private boolean themePaper = true;
     /** Set while a snapshot is taken: a picture to keep is drawn on ROOT's white paper. */
     private boolean exporting;
-    private RootHost host;
+    private transient RootHost host;
 
-    private final Deque<State> undo = new ArrayDeque<>();
-    private final Deque<State> redo = new ArrayDeque<>();
+    private final transient Deque<State> undo = new ArrayDeque<>();
+    private final transient Deque<State> redo = new ArrayDeque<>();
 
-    private Pad active;
-    private Pad current;
+    private transient Pad active;
+    private transient Pad current;
     private Point pressed;
     private Point mouse;
     private Rectangle band;
     private double theta0;
     private double phi0;
     /** The point of an editable graph being dragged. */
-    private Graph dragging;
+    private transient Graph dragging;
     private int draggedPoint = -1;
 
     /** A canvas as it was: its scene, and what each pad's view changed, by the pad's place. */
@@ -153,6 +155,9 @@ public final class RootCanvasView extends JComponent {
         };
         addMouseListener(mouseAdapter);
         addMouseMotionListener(mouseAdapter);
+        // Hepstats: the statistics and errors of what a pad draws, under the mouse
+        com.sphere.core.hepstats.ui.HepstatsLens.follow(this, com.sphere.core.hepstats.HepstatsSettings.Context.PLOT,
+            "a ROOT canvas", p -> hepstats(targetAt(p)));
         addMouseWheelListener(mouseAdapter);
         final int menu = java.awt.GraphicsEnvironment.isHeadless() ? InputEvent.CTRL_DOWN_MASK
             : java.awt.Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
@@ -386,6 +391,8 @@ public final class RootCanvasView extends JComponent {
 
     /** After a function changed the scene: painted again, and the window told. */
     public void changed() {
+        hepstatsData.clear();
+        hepstatsCurves.clear();
         repaint();
         if (scene != null) for (Pad p : scene.pad.flatten()) if (p.showProjectionX > 0 || p.showProjectionY > 0) showProjections(p);
         changeListener.run();
@@ -406,6 +413,7 @@ public final class RootCanvasView extends JComponent {
                 all.add(i);
                 if (i instanceof Group g) all.addAll(g.items);
                 if (i instanceof Hist h) all.addAll(h.fits);
+                if (i instanceof Framed f) all.addAll(f.fits);
                 for (Item m : all) {
                     final String cls = m.className == null || m.className.isBlank() ? "TObject" : m.className;
                     if (baseClass == null || baseClass.isBlank() || RootMethod.inherits(cls, baseClass)
@@ -821,7 +829,182 @@ public final class RootCanvasView extends JComponent {
         if (t == null) return;
         active = t.pad;
         final JPopupMenu menu = RootContextMenu.build(t, host(), sphereMenu(t.pad));
+        final com.sphere.core.hepstats.Sample s = hepstats(t);
+        if (s != null) {
+            menu.addSeparator();
+            menu.add(com.sphere.core.hepstats.ui.HepstatsMenu.menu(com.sphere.core.hepstats.HepstatsSettings.Context.PLOT, () -> s));
+        }
         menu.show(this, p.x, p.y);
+    }
+
+    /** What Hepstats read of each object drawn, and of each function, kept while they are and nothing changes. */
+    private final transient java.util.Map<Item, com.sphere.core.hepstats.Sample> hepstatsData = new java.util.WeakHashMap<>();
+    private final transient java.util.Map<Hist, java.util.Optional<com.sphere.core.hepstats.Sample.Curve>> hepstatsCurves =
+        new java.util.WeakHashMap<>();
+
+    /**
+     * What is under the mouse, as Hepstats reads it: the data a pad draws (a histogram, or points) with, of the functions
+     * drawn there, the curve nearest to the mouse; or a function of x and y, drawn or fitted last to what is, in a flat view
+     * or seen in 3D. At x and y when the mouse is over the frame or on the surface. Null when there is none of it.
+     */
+    private com.sphere.core.hepstats.Sample hepstats(RootTarget t) {
+        final Item main = t == null || t.pad == null ? null : t.pad.main();
+        if (main == null) {
+            return null;
+        }
+        com.sphere.core.hepstats.Sample s = hepstatsData.computeIfAbsent(main, RootCanvasView::hepstatsOf);
+        double x = t.x;
+        double y = t.y;
+        final Hist surface = !(main instanceof Hist h) || h.dim != 2 ? null : h.isFunction() || h.fits.isEmpty() ? h : h.fits.getLast();
+        if (surface != null && surface.isFunction()) {
+            final View v = view(t.pad);
+            if (v.mode == Mode.THREE_D) {
+                final double[] on = v.relief == null ? null : v.relief.at(t.at.x, t.at.y);
+                x = on == null ? Double.NaN : on[0];
+                y = on == null ? Double.NaN : on[1];
+            }
+            s = s.withFunction(curveOf(surface));
+        } else {
+            s = s.withFunction(curveAt(t, x));
+        }
+        return s.isEmpty() ? null : Double.isNaN(x) ? s : s.at(x, y);
+    }
+
+    /** Of the functions of x drawn on a pad, fitted to its data or not, the nearest to the mouse; null when there is none. */
+    private com.sphere.core.hepstats.Sample.Curve curveAt(RootTarget t, double x) {
+        com.sphere.core.hepstats.Sample.Curve best = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        final Deque<Item> items = new ArrayDeque<>(t.pad.items);
+        while (!items.isEmpty()) {
+            final Item i = items.poll();
+            if (i instanceof Group g) {
+                items.addAll(g.items);
+            }
+            if (i instanceof Framed f) {
+                items.addAll(f.fits);
+            } else if (i instanceof Hist h) {
+                items.addAll(h.fits);
+                final com.sphere.core.hepstats.Sample.Curve c = h.isFunction() && h.dim == 1 ? curveOf(h) : null;
+                if (c == null) {
+                    continue;
+                }
+                final double y = Double.isNaN(x) ? Double.NaN : c.value().applyAsDouble(new double[]{x});
+                final double far = Double.isFinite(y) ? Math.abs(RootPadPainter.py(view(t.pad), y) - t.at.y) : Double.MAX_VALUE;
+                if (far < nearest) {
+                    nearest = far;
+                    best = c;
+                }
+            }
+        }
+        return best;
+    }
+
+    /** A function as Hepstats reads it, kept; null when too little is known of it. */
+    private com.sphere.core.hepstats.Sample.Curve curveOf(Hist f) {
+        return hepstatsCurves.computeIfAbsent(f, h -> java.util.Optional.ofNullable(read(h))).orElse(null);
+    }
+
+    /**
+     * A function as Hepstats reads it: its formula with the values of its parameters, or, when that calls what has no
+     * plain form (a Bessel function, a rounding), as the viewer evaluates it. A function that is code, or whose formula
+     * cannot be read or does not give the values that ROOT drew, is read by its values: at the points ROOT asked it for, or
+     * at those drawn. Null when they are too few.
+     */
+    static com.sphere.core.hepstats.Sample.Curve read(Hist f) {
+        if (f.dim > 2) {
+            return null;
+        }
+        final com.sphere.core.hepstats.Sample.Curve formula = written(f);
+        if (formula != null) {
+            return formula;
+        }
+        final com.sphere.core.hepstats.Tabulated points = f.byValues();
+        return points == null ? null : com.sphere.core.hepstats.Sample.curve(f.name, points);
+    }
+
+    /** A function by its formula; null when that is not known, cannot be read, or does not give the values drawn. */
+    private static com.sphere.core.hepstats.Sample.Curve written(Hist f) {
+        if (f.formula == null || f.formula.isBlank()) {
+            return null;
+        }
+        final RootFormula formula;
+        final double[] p;
+        try {
+            formula = RootFormula.parse(f.formula);
+            p = formula.arranged(f.parameters, f.parameterNames);
+            if (p == null || !draws(formula, p, f)) {
+                return null;
+            }
+        } catch (RuntimeException unreadable) {
+            return null;
+        }
+        String text;
+        try {
+            text = formula.written(p);
+        } catch (IllegalArgumentException noPlainForm) {
+            text = formula.filled(p);
+        }
+        return com.sphere.core.hepstats.Sample.curve(text, f.dim, v -> formula.eval(v[0], v.length > 1 ? v[1] : 0, p));
+    }
+
+    /** True when a formula with these parameters gives the values a function is drawn with, at a few places. */
+    private static boolean draws(RootFormula formula, double[] p, Hist f) {
+        final int nx = f.nx();
+        final int ny = f.dim == 2 ? f.ny() : 1;
+        if (nx <= 0 || f.v == null || f.v.length < nx * ny) {
+            return true;
+        }
+        double size = 0;
+        for (double v : f.v) {
+            size = Double.isFinite(v) ? Math.max(size, Math.abs(v)) : size;
+        }
+        for (int k = 1; k < 12; k++) {
+            final int ix = nx * k / 12;
+            final int iy = ny * (k * 5 % 12) / 12;
+            final double drawn = f.v[iy * nx + ix];
+            final double v = formula.eval(f.x.center(ix), f.dim == 2 ? f.y.center(iy) : 0, p);
+            if (Double.isFinite(drawn) && Double.isFinite(v) && Math.abs(v - drawn) > 1e-3 * size) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The data an object draws: a histogram or points; of the others, only the name. */
+    private static com.sphere.core.hepstats.Sample hepstatsOf(Item main) {
+        final String name = main.name == null || main.name.isEmpty() ? main.title : main.name;
+        if (main instanceof Hist h && !h.isFunction() && h.dim == 1 && h.x != null && h.x.n > 0 && h.v.length >= h.x.n) {
+            final int n = h.x.n;
+            final double[] edges = new double[n + 1];
+            for (int i = 0; i <= n; i++) {
+                edges[i] = h.x.edge(i);
+            }
+            final double[] counts = java.util.Arrays.copyOf(h.v, n);
+            final double[] errors = h.weighted() && h.err.length >= n ? java.util.Arrays.copyOf(h.err, n) : null;
+            return com.sphere.core.hepstats.Sample.histogram(name, edges, counts, errors);
+        }
+        if (main instanceof Graph g && g.x.length > 0) {
+            final int n = Math.min(g.x.length, g.y.length);
+            return com.sphere.core.hepstats.Sample.points(name, g.x, g.y, half(g.exl, g.exh, n), half(g.eyl, g.eyh, n));
+        }
+        if (main instanceof Graph2D g && g.x.length > 0) {
+            return com.sphere.core.hepstats.Sample.points(name, g.x, g.y, null, null);
+        }
+        return com.sphere.core.hepstats.Sample.none().named(name);
+    }
+
+    /** The mean of low and high errors; null when there are none. */
+    private static double[] half(double[] lo, double[] hi, int n) {
+        if (lo == null && hi == null) {
+            return null;
+        }
+        final double[] out = new double[n];
+        for (int i = 0; i < n; i++) {
+            final double a = lo != null && i < lo.length ? lo[i] : 0;
+            final double b = hi != null && i < hi.length ? hi[i] : a;
+            out[i] = 0.5 * (a + b);
+        }
+        return out;
     }
 
     /** The draw options that make sense for what the pad holds. */

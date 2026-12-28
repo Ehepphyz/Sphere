@@ -1,8 +1,8 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
-import com.sphere.components.editor.CodeTab;
-import com.sphere.components.editor.EditorDiagnostic;
-import com.sphere.components.editor.KnowledgeBase;
+import com.sphere.core.commands.components.editor.CodeTab;
+import com.sphere.core.commands.components.editor.EditorDiagnostic;
+import com.sphere.core.commands.components.editor.KnowledgeBase;
 import com.sphere.core.geant4.CodeAdvisor;
 import com.sphere.core.geant4.CppExport;
 import com.sphere.core.geant4.CppGeometry;
@@ -112,8 +112,8 @@ public final class G4CodeFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static G4CodeFrame shared;
 
-    private final Function<String, String> settings;
-    private final EditorModel model = new EditorModel(Geometry.blank());
+    private final transient Function<String, String> settings;
+    private final transient EditorModel model = new EditorModel(Geometry.blank());
     private final Viewport vp;
     private final ModelTree volumes;
     private final ApiBrowser api;
@@ -126,14 +126,14 @@ public final class G4CodeFrame extends JFrame {
     private javax.swing.JMenuBar menuBar;
     private javax.swing.JMenu fileMenu;
     /** Physics Live on the detector the code builds, for the beam the application shoots. */
-    private final SphereLive physics;
+    private final transient SphereLive physics;
     /** What the template gallery chose for a new project: its parameters and beam go into the C++. */
-    private TemplateGallery.Choice galleryChoice;
+    private transient TemplateGallery.Choice galleryChoice;
     /** The gun as the code (and Physics Live's last aim) set it: put back on each new reading. */
-    private Map<String, String> codeGun = new LinkedHashMap<>();
+    private transient Map<String, String> codeGun = new LinkedHashMap<>();
     private final JTabbedPane editors = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
     private final JTabbedPane rightTabs = new JTabbedPane();
-    private final List<CodeTab> tabs = new ArrayList<>();
+    private final transient List<CodeTab> tabs = new ArrayList<>();
     private final ProjectTree projectTree = new ProjectTree(new ProjectHost());
     private final DefaultListModel<Problem> problems = new DefaultListModel<>();
     private final JList<Problem> problemList = new JList<>(problems);
@@ -142,40 +142,40 @@ public final class G4CodeFrame extends JFrame {
     private final JLabel status = new JLabel(" ");
     private final JLabel reading = new JLabel(" ");
     private final javax.swing.JCheckBox live = new javax.swing.JCheckBox("Live 3D", true);
-    private final List<JToggleButton> toolButtons = new ArrayList<>();
+    private final transient List<JToggleButton> toolButtons = new ArrayList<>();
     private final Timer reparse = new Timer(350, e -> reparse());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+    private final transient ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         final Thread t = new Thread(r, "g4code-reader");
         t.setDaemon(true);
         return t;
     });
     private final AtomicLong generation = new AtomicLong();
     /** Findings by file: the code reading's and overlaps (live), the compiler's (last build). */
-    private final Map<Path, List<EditorDiagnostic>> liveFindings = new HashMap<>();
-    private final Map<Path, List<EditorDiagnostic>> buildFindings = new HashMap<>();
-    private final List<Problem> buildProblems = new ArrayList<>();
-    private final List<Problem> overlapProblems = new ArrayList<>();
+    private final transient Map<Path, List<EditorDiagnostic>> liveFindings = new HashMap<>();
+    private final transient Map<Path, List<EditorDiagnostic>> buildFindings = new HashMap<>();
+    private final transient List<Problem> buildProblems = new ArrayList<>();
+    private final transient List<Problem> overlapProblems = new ArrayList<>();
     /** Where each placement stood when the code drew it: a drag that moves one is written back. */
-    private final Map<PhysicalVolume, Vec3> drawnPositions = new IdentityHashMap<>();
-    private final Map<PhysicalVolume, Vec3> drawnRotations = new IdentityHashMap<>();
+    private final transient Map<PhysicalVolume, Vec3> drawnPositions = new IdentityHashMap<>();
+    private final transient Map<PhysicalVolume, Vec3> drawnRotations = new IdentityHashMap<>();
     /** The volumes the code made at the last reading, and their characteristics then: what changed is written back. */
-    private final Set<LogicalVolume> drawnVolumes = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-    private final Map<LogicalVolume, Look> drawnLooks = new IdentityHashMap<>();
-    private final Map<Solid, Map<String, String>> drawnParams = new IdentityHashMap<>();
+    private final transient Set<LogicalVolume> drawnVolumes = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    private final transient Map<LogicalVolume, Look> drawnLooks = new IdentityHashMap<>();
+    private final transient Map<Solid, Map<String, String>> drawnParams = new IdentityHashMap<>();
     /** The texts the last reading read: the offsets it gave are theirs. */
-    private Map<Path, String> readTexts = Map.of();
+    private transient Map<Path, String> readTexts = Map.of();
     /** The sources as the last reading took them: the assistant and the values read them again. */
-    private List<CppGeometry.Source> readSources = List.of();
+    private transient List<CppGeometry.Source> readSources = List.of();
     private final JComboBox<String> materialBox = new JComboBox<>();
     /** G4editor's console on the detector the code builds: the properties, the assistant's fixes and Ask use it. */
-    private Script script;
+    private transient Script script;
     private final CodeAssistant assistant = new CodeAssistant(new AssistantHost());
-    private final List<Problem> assistantProblems = new ArrayList<>();
+    private final transient List<Problem> assistantProblems = new ArrayList<>();
     /** What each line of each file computes and builds, as the last reading saw it: shown past the line's end. */
-    private Map<Path, Map<Integer, String>> inlays = Map.of();
+    private transient Map<Path, Map<Integer, String>> inlays = Map.of();
     private final javax.swing.JCheckBox values = new javax.swing.JCheckBox("Values", true);
     private final javax.swing.JTextField ask = new javax.swing.JTextField();
-    private final List<String> asked = new ArrayList<>();
+    private final transient List<String> asked = new ArrayList<>();
     private int askedAt;
     /**
      * Set while a console line runs (Ask, a fix of the assistant): its commands (a box, then its copies) are one
@@ -190,8 +190,8 @@ public final class G4CodeFrame extends JFrame {
             return new Look(lv.material(), lv.color(), lv.visible(), lv.wireframe(), lv.sensitive());
         }
     }
-    private CppGeometry.Result last;
-    private Path project;
+    private transient CppGeometry.Result last;
+    private transient Path project;
     private boolean adopting, syncing, fitted;
     /** A drawing made with no application open has been offered as C++ once: it is not asked again. */
     private boolean drawingOffered;
@@ -972,14 +972,6 @@ public final class G4CodeFrame extends JFrame {
         return true;
     }
 
-    private static JButton button(javax.swing.Icon icon, String tip, Runnable r) {
-        final JButton b = new JButton(icon);
-        b.setToolTipText(tip);
-        b.setFocusable(false);
-        b.addActionListener(e -> r.run());
-        return b;
-    }
-
     private static JButton text(String label, String tip, Runnable r) {
         final JButton b = new JButton(label);
         b.setToolTipText(tip);
@@ -1061,7 +1053,7 @@ public final class G4CodeFrame extends JFrame {
     // Editors
     // ==================================================================
 
-    private final CodeTab.Host host = new CodeTab.Host() {
+    private final transient CodeTab.Host host = new CodeTab.Host() {
         public void openFile(File file) {
             open(file.toPath());
         }
@@ -3708,7 +3700,7 @@ public final class G4CodeFrame extends JFrame {
     // Macros: every line checked as G4UImanager would, while typed
     // ==================================================================
 
-    private final List<Problem> macroProblems = new ArrayList<>();
+    private final transient List<Problem> macroProblems = new ArrayList<>();
 
     private void checkMacros() {
         macroProblems.clear();
@@ -3967,7 +3959,7 @@ public final class G4CodeFrame extends JFrame {
         }
     }
 
-    private static final java.util.prefs.Preferences PREFS = java.util.prefs.Preferences.userNodeForPackage(G4CodeFrame.class);
+    private static final java.util.prefs.Preferences PREFS = com.sphere.utils.KeptSettings.of(G4CodeFrame.class);
     private static final String DRAWN = "The detector drawn here";
 
     /**

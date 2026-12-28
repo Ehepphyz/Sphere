@@ -1,4 +1,4 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
 import java.util.ArrayList;
 import java.util.HashMap;

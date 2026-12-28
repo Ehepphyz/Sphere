@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 /** Token classes the highlighter can color. */
 public enum TokenKind {

@@ -230,7 +230,7 @@ final class FeynCodeLink {
         if (file == null) {
             return false;
         }
-        final com.sphere.components.editor.CodeTab tab = tab();
+        final com.sphere.core.commands.components.editor.CodeTab tab = tab();
         if (tab != null && tab.isModified()) {
             try {
                 tab.saveFile();
@@ -343,7 +343,7 @@ final class FeynCodeLink {
 
     /** The edits of a block put in, made in the editor (saved when nothing else was unsaved), else on disk. */
     private boolean apply(String text, com.sphere.core.snn.feynman.FeynCodeInsert.Plan plan) {
-        final com.sphere.components.editor.CodeTab tab = tab();
+        final com.sphere.core.commands.components.editor.CodeTab tab = tab();
         if (tab != null && area != null && tab.getEditorArea() == area) {
             final boolean wasSaved = !tab.isModified();
             final Document d = area.getDocument();
@@ -432,7 +432,7 @@ final class FeynCodeLink {
         }
     }
 
-    private com.sphere.components.editor.CodeTab tab() {
+    private com.sphere.core.commands.components.editor.CodeTab tab() {
         if (frame == null || file == null) {
             return null;
         }
@@ -445,7 +445,7 @@ final class FeynCodeLink {
 
     /** The editor's text of the file, followed as it is typed (the tab found again: it may have been closed, opened again). */
     private void attach() {
-        final com.sphere.components.editor.CodeTab tab = tab();
+        final com.sphere.core.commands.components.editor.CodeTab tab = tab();
         final JTextComponent a = tab == null ? null : tab.getEditorArea();
         if (a != area) {
             if (area != null) {
@@ -620,7 +620,7 @@ final class FeynCodeLink {
 
     /** The block put in the place of the old one: in the editor (saved when nothing else was unsaved), else on disk. */
     private boolean put(String text, FeynCode.Block b, String block) {
-        final com.sphere.components.editor.CodeTab tab = tab();
+        final com.sphere.core.commands.components.editor.CodeTab tab = tab();
         if (tab != null && tab.getEditorArea() == area && area != null) {
             final String old = b.text(text);
             int pre = 0;

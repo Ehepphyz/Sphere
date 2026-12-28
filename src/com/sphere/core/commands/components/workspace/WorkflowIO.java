@@ -1,6 +1,7 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.utils.AppLogger;
+import com.sphere.utils.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -85,16 +86,13 @@ public final class WorkflowIO {
     }
 
     /** Records a module's state, dropping its entry when it is no longer used. */
-    @SuppressWarnings("unchecked")
     public static void record(Map<String, Object> workflow, String module, boolean used,
                               String folder, String file) {
-        Map<String, Object> modules = workflow.get("modules") instanceof Map<?, ?> found
-            ? (Map<String, Object>) found : new LinkedHashMap<>();
+        Map<String, Object> modules = JsonObject.orNew(workflow.get("modules"));
         modules.put(module, used);
         workflow.put("modules", modules);
 
-        Map<String, Object> entries = workflow.get("entries") instanceof Map<?, ?> found
-            ? (Map<String, Object>) found : new LinkedHashMap<>();
+        Map<String, Object> entries = JsonObject.orNew(workflow.get("entries"));
         if (used) {
             Map<String, Object> where = new LinkedHashMap<>();
             where.put("folder", folder);

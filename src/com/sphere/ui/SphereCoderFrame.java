@@ -3,13 +3,14 @@ package com.sphere.ui;
 import javax.swing.*;
 import java.awt.*;
 import java.io.File;
-import com.sphere.components.SphereCoder;
+import com.sphere.core.commands.components.SphereCoder;
 
 /**
  * Lightweight container frame designed to expose SphereCoder context hooks
  * cleanly across the workbench ecosystem.
  */
-public class SphereCoderFrame extends JFrame {
+public final class SphereCoderFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     private final SphereCoder editor;
 
@@ -124,20 +125,20 @@ public class SphereCoderFrame extends JFrame {
         if (file == null || !file.exists()) {
             return false;
         }
-        if (com.sphere.components.imaging.ImageFileIO.isImage(file)) {
+        if (com.sphere.core.commands.components.imaging.ImageFileIO.isImage(file)) {
             com.sphere.ui.ImageEditorFrame.show(file);
             return false;
         }
-        if (com.sphere.components.rootview.RootFile.isRootFile(file)) {
+        if (com.sphere.core.commands.components.rootview.RootFile.isRootFile(file)) {
             com.sphere.ui.RootViewerFrame.show(file);
             return false;
         }
         // A PDF, however large, opens in a :spdf tab of this editor.
-        if (com.sphere.components.SphereCoder.isPdf(file)) {
+        if (com.sphere.core.commands.components.SphereCoder.isPdf(file)) {
             return true;
         }
-        if (file.length() > com.sphere.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
-            com.sphere.components.editor.LargeFileViewer.show(file);
+        if (file.length() > com.sphere.core.commands.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
+            com.sphere.core.commands.components.editor.LargeFileViewer.show(file);
             return false;
         }
         return true;

@@ -15,7 +15,7 @@ import java.util.List;
  * barcodes 10001... for particles, vertex ids for vertices, beams found
  * among the particles of status 4.
  */
-public class WriterAsciiHepMC2 extends Writer {
+public final class WriterAsciiHepMC2 extends Writer {
 
     private final COutput out;
     private final boolean ownsFile;

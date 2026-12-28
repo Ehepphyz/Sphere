@@ -1,5 +1,7 @@
 package com.sphere.core.geantbackend;
 
+import com.sphere.utils.JsonObject;
+
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -232,7 +234,6 @@ public final class Geant4Bridge implements AutoCloseable {
         failAll("geant4-bridge stopped (exit " + (process.isAlive() ? "?" : String.valueOf(process.exitValue())) + ")");
     }
 
-    @SuppressWarnings("unchecked")
     private void deliver(String text) {
         final Map<String, Object> msg;
         try {
@@ -256,7 +257,7 @@ public final class Geant4Bridge implements AutoCloseable {
         }
         if (Boolean.TRUE.equals(msg.get("ok"))) {
             final Object r = msg.get("result");
-            f.complete(r instanceof Map ? (Map<String, Object>) r : Map.of("value", r == null ? "" : r));
+            f.complete(r instanceof JsonObject o ? o : Map.of("value", r == null ? "" : r));
         } else {
             f.completeExceptionally(new BridgeException(G4Json.str(msg, "error", "geant4-bridge failed")));
         }

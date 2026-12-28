@@ -1,6 +1,6 @@
 package com.sphere.core.exec;
 
-import com.sphere.components.variables.VariablesPanel;
+import com.sphere.core.commands.components.variables.VariablesPanel;
 import com.sphere.core.cpp.CppBackend;
 import com.sphere.core.julia.JuliaSession;
 import com.sphere.core.rootbackend.RootBackend;

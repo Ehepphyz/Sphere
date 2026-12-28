@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import java.io.File;
 

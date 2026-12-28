@@ -131,11 +131,11 @@ public final class RootLocation {
     }
 
     /** Opens the file this location names, remote, local, or inside an archive. */
-    public com.sphere.components.rootview.RootFile openFile() throws IOException {
+    public com.sphere.core.commands.components.rootview.RootFile openFile() throws IOException {
         if (!remote && !isZip()) {
             final Path path = file.toLowerCase(Locale.ROOT).startsWith("file:")
                 ? Path.of(URI.create(file)) : Path.of(file);
-            return new com.sphere.components.rootview.RootFile(path);
+            return new com.sphere.core.commands.components.rootview.RootFile(path);
         }
         SeekableByteChannel channel;
         long size;
@@ -161,7 +161,7 @@ public final class RootLocation {
             }
         }
         final String safe = name.replaceAll("[\\\\/:*?\"<>|#]", "_");
-        return new com.sphere.components.rootview.RootFile(channel, size, Path.of(safe), toString());
+        return new com.sphere.core.commands.components.rootview.RootFile(channel, size, Path.of(safe), toString());
     }
 
     @Override

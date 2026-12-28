@@ -1,9 +1,8 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
-import com.sphere.components.fileexplorerincludes.ContextMenuBuilder;
-import com.sphere.components.fileexplorerincludes.FileTreeCellRenderer;
-import com.sphere.components.fileexplorerincludes.FileTreeView;
-import com.sphere.theme.ThemeManager;
+import com.sphere.core.commands.components.fileexplorerincludes.ContextMenuBuilder;
+import com.sphere.core.commands.components.fileexplorerincludes.FileTreeCellRenderer;
+import com.sphere.core.commands.components.fileexplorerincludes.FileTreeView;
 import com.sphere.fonts.FontLoader;
 import com.sphere.ui.SphereCoderFrame;
 
@@ -26,7 +25,8 @@ import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
 import static java.nio.file.StandardWatchEventKinds.OVERFLOW;
 import com.sphere.utils.AppLogger;
 
-public class FileExplorer extends JTree implements FileTreeView {
+public final class FileExplorer extends JTree implements FileTreeView {
+    private static final long serialVersionUID = 1L;
 
     // Drag state (public so renderer can read them)
     public boolean isDragging = false;
@@ -36,25 +36,25 @@ public class FileExplorer extends JTree implements FileTreeView {
     private Point pressPoint = null;
 
     // Ghost preview (macOS-style)
-    private Image ghostImage = null;
+    private transient Image ghostImage = null;
     private String ghostText = null;
     private Point ghostLocation = null;
     private int ghostCount = 1;
     private final Font ghostFont = FontLoader.getGlobalFont(Font.PLAIN, 12);
 
     // Node index for refresh
-    private final Map<File, DefaultMutableTreeNode> nodeIndex = new HashMap<>();
+    private final transient Map<File, DefaultMutableTreeNode> nodeIndex = new HashMap<>();
 
     // Active filter (null = no filter)
     private String activeFilter = null;
 
     // File system watcher
-    private WatchService watchService;
-    private Thread watchThread;
+    private transient WatchService watchService;
+    private transient Thread watchThread;
 
     // Watch key tracking for cleanup
-    private final Map<WatchKey, Path> watchKeys = new HashMap<>();
-    private final Map<Path, WatchKey> pathToKey = new HashMap<>();
+    private final transient Map<WatchKey, Path> watchKeys = new HashMap<>();
+    private final transient Map<Path, WatchKey> pathToKey = new HashMap<>();
 
     /**
      * Folders with changes not yet shown, refreshed together once the disk has
@@ -63,11 +63,10 @@ public class FileExplorer extends JTree implements FileTreeView {
      * other, was dropped with no refresh to follow, so a file moved between two
      * folders, or two files saved together, left the tree out of date.
      */
-    private final java.util.Set<File> pendingRefresh = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final transient java.util.Set<File> pendingRefresh = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private javax.swing.Timer refreshTimer;
 
     private static final int SCROLL_MARGIN = 20;
-    private static final int SCROLL_STEP = 16;
 
     private SphereCoderFrame editorFrame;
 
@@ -441,12 +440,13 @@ public class FileExplorer extends JTree implements FileTreeView {
                         if (file != null && file.isFile()) {
                             // An image goes to the image editor and a .root file
                             // to the ROOT viewer; the code editor would only show
-                            // their bytes.
-                            if (com.sphere.components.imaging.ImageFileIO.isImage(file)) {
+                            // their bytes. A text goes to sedit.
+                            if (com.sphere.core.commands.components.imaging.ImageFileIO.isImage(file)) {
                                 com.sphere.ui.ImageEditorFrame.show(file);
-                            } else if (com.sphere.components.rootview.RootFile.isRootFile(file)) {
+                            } else if (com.sphere.core.commands.components.rootview.RootFile.isRootFile(file)) {
                                 com.sphere.ui.RootViewerFrame.show(file);
-                            } else if (editorFrame != null) {
+                            } else if (!com.sphere.core.commands.components.sedit.SeditFrame.showText(file)
+                                    && editorFrame != null) {
                                 editorFrame.openFileInternally(file);
                             }
                         }
@@ -747,19 +747,6 @@ public class FileExplorer extends JTree implements FileTreeView {
         filterNode(root);
 
         ((DefaultTreeModel) getModel()).nodeStructureChanged(root);
-    }
-
-    private void reloadAllNodes(DefaultMutableTreeNode node) {
-        Object obj = node.getUserObject();
-        if (obj instanceof File folder && folder.isDirectory()) {
-            node.removeAllChildren();
-            node.add(new DefaultMutableTreeNode("Loading..."));
-            loadChildren(node);
-        }
-
-        for (int i = 0; i < node.getChildCount(); i++) {
-            reloadAllNodes((DefaultMutableTreeNode) node.getChildAt(i));
-        }
     }
 
     private boolean filterNode(DefaultMutableTreeNode node) {

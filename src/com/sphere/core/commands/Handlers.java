@@ -159,6 +159,7 @@ public class Handlers {
             case "c++", "cxx" -> "cpp";
             case "variables", "var" -> "vars";
             case "plot" -> "plots";
+            case "particles", "pdg", "reasoner" -> "particle";
             case "snippets" -> "snippet";
             case "tool" -> "tools";
             case "logs" -> "log";
@@ -282,7 +283,7 @@ public class Handlers {
         // would drift from it at the first change.
         SwingUtilities.invokeLater(() -> {
             try {
-                new com.sphere.components.workspace.ProjectCreatorWindow(null).setVisible(true);
+                new com.sphere.core.commands.components.workspace.ProjectCreatorWindow(null).setVisible(true);
             } catch (Throwable t) {
                 AppLogger.error("Project creator did not open: " + t.getMessage());
             }
@@ -300,8 +301,8 @@ public class Handlers {
         }
         String previous = c.ctx.getActiveProject();
         c.ctx.setActiveProject(null);
-        com.sphere.components.rootview.RootPlotsPanel.instance().setOutputFolder(null);
-        com.sphere.components.variables.VariablesPanel.instance().setFolder(null);
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().setOutputFolder(null);
+        com.sphere.core.commands.components.variables.VariablesPanel.instance().setFolder(null);
         AppLogger.raw("Closed " + previous);
     }
 
@@ -349,7 +350,7 @@ public class Handlers {
         }
         java.util.Map<String, Object> content;
         try {
-            content = com.sphere.components.workspace.MinimalJson.parse(
+            content = com.sphere.core.commands.components.workspace.MinimalJson.parse(
                 java.nio.file.Files.readString(workflow));
         } catch (java.io.IOException unreadable) {
             AppLogger.error("Could not read " + workflow + ": " + unreadable.getMessage());
@@ -654,7 +655,7 @@ public class Handlers {
 
     public static void backendReload(String input, CommandExecutionContext c) {
         com.sphere.utils.SettingsManager sm = new com.sphere.utils.SettingsManager();
-        com.sphere.components.terminal.ConfigLoader.load(sm);
+        com.sphere.core.commands.components.terminal.ConfigLoader.load(sm);
         AppLogger.raw("settings.conf reread. Backends already running keep their current tools;");
         AppLogger.raw("a new terminal or a restarted backend picks up the new values.");
     }
@@ -1317,11 +1318,11 @@ public class Handlers {
 
         // Plots drawn from now on belong to this project rather than to
         // whichever folder Sphere happened to start in.
-        com.sphere.components.rootview.RootPlotsPanel.instance()
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance()
             .setOutputFolder(project.toAbsolutePath().resolve("plots"));
-        com.sphere.components.variables.VariablesPanel.instance()
+        com.sphere.core.commands.components.variables.VariablesPanel.instance()
             .setFolder(project.toAbsolutePath().resolve(
-                com.sphere.components.variables.VariablesPanel.FOLDER_NAME));
+                com.sphere.core.commands.components.variables.VariablesPanel.FOLDER_NAME));
 
         AppLogger.raw("Active project: " + name + "  (" + project.toAbsolutePath() + ")");
     }
@@ -1511,16 +1512,16 @@ public class Handlers {
         return null;
     }
 
-    /**
-     * Entry point used by InternalDispatcher. A "CLING_EXEC " prefix marks C++ code
-     * the caller already resolved; anything else is first looked up among the
-     * registered :root commands, and only then handed to the interpreter.
-     */
     /** ".x hsimple.C", ".ls", ".q": a line for ROOT's prompt itself rather than C++. */
     public static boolean isRootPromptCommand(String line) {
         return RootPrompt.isPromptCommand(line);
     }
 
+    /**
+     * Entry point used by InternalDispatcher. A "CLING_EXEC " prefix marks C++ code
+     * the caller already resolved; anything else is first looked up among the
+     * registered :root commands, and only then handed to the interpreter.
+     */
     public static void sendToRootBridge(String command, CommandExecutionContext context) {
         if (command == null || command.isBlank()) {
             return;
@@ -1804,9 +1805,6 @@ public class Handlers {
         }
     }
 
-    /** A named ROOT object, cast to `type`. Handles are names, not numbers:
-     *  the engine keeps no registry for histograms, objects, graphs or canvases. */
-    /** A checked lookup: a missing or mistyped object raises instead of yielding null. */
     /** Asks the engine for its own figures. The view names what to report. */
     static void metrics(CommandExecutionContext c, String view) {
         send(c, com.sphere.core.rootbackend.RootBackend.CMD_SYS_METRICS, 0, view);
@@ -1874,6 +1872,11 @@ public class Handlers {
     // --- New ROOT coverage: one family per ROOT class, native where the
     // --- engine can answer on its own and through the interpreter otherwise.
 
+    /**
+     * A named ROOT object, cast to `type`. Handles are names, not numbers:
+     * the engine keeps no registry for histograms, objects, graphs or canvases.
+     * A checked lookup: a missing or mistyped object raises instead of yielding null.
+     */
     static String obj(String type, String name) {
         return "SphereBridge::Need<" + type + ">(\"" + name + "\", \"" + type + "\")";
     }
@@ -1890,20 +1893,20 @@ public class Handlers {
             return;
         }
         java.io.File image = resolve(a);
-        if (!com.sphere.components.imaging.ImageFileIO.isImage(image)) {
+        if (!com.sphere.core.commands.components.imaging.ImageFileIO.isImage(image)) {
             AppLogger.error(image + " is not a picture Sphere reads. "
-                + "It reads " + String.join(", ", com.sphere.components.imaging.ImageFileIO.READABLE) + ".");
+                + "It reads " + String.join(", ", com.sphere.core.commands.components.imaging.ImageFileIO.READABLE) + ".");
             return;
         }
-        com.sphere.components.rootview.RootPlotsPanel.instance().showImage(image);
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().showImage(image);
         AppLogger.result(image.getName() + " shown in the Plots tab");
     }
 
     /** Adds a folder to the ones watched for new pictures. */
     public static void plotsWatch(String i, CommandExecutionContext c) {
         String a = args(i, ":plots watch");
-        com.sphere.components.rootview.RootPlotsPanel panel =
-            com.sphere.components.rootview.RootPlotsPanel.instance();
+        com.sphere.core.commands.components.rootview.RootPlotsPanel panel =
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.instance();
         if (a.isEmpty()) {
             StringBuilder text = new StringBuilder("Watching for pictures in:");
             for (java.nio.file.Path folder : panel.watched()) {
@@ -1927,7 +1930,7 @@ public class Handlers {
             usage(":plots unwatch <folder>");
             return;
         }
-        final boolean dropped = com.sphere.components.rootview.RootPlotsPanel
+        final boolean dropped = com.sphere.core.commands.components.rootview.RootPlotsPanel
             .instance().unwatch(resolve(a).toPath());
         if (dropped) {
             AppLogger.result("No longer watching " + resolve(a));
@@ -1940,8 +1943,8 @@ public class Handlers {
     /** Shows or moves the folder the Plots tab writes its pictures into. */
     public static void plotsFolder(String i, CommandExecutionContext c) {
         String a = args(i, ":plots folder");
-        com.sphere.components.rootview.RootPlotsPanel panel =
-            com.sphere.components.rootview.RootPlotsPanel.instance();
+        com.sphere.core.commands.components.rootview.RootPlotsPanel panel =
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.instance();
         if (!a.isEmpty()) {
             java.io.File folder = resolve(a);
             panel.setOutputFolder(folder.toPath());
@@ -2096,8 +2099,8 @@ public class Handlers {
     /** Lists what every language is holding right now. */
     public static void varsList(String i, CommandExecutionContext c) {
         registerRootVariables();
-        java.util.List<com.sphere.components.variables.VariableStore.Variable> held =
-            com.sphere.components.variables.VariableStore.all();
+        java.util.List<com.sphere.core.commands.components.variables.VariableStore.Variable> held =
+            com.sphere.core.commands.components.variables.VariableStore.all();
         if (held.isEmpty()) {
             AppLogger.raw("No variable yet. A running language answers :vars refresh; "
                 + "one that has ended writes a file in "
@@ -2107,7 +2110,7 @@ public class Handlers {
         }
         StringBuilder text = new StringBuilder();
         String source = "";
-        for (com.sphere.components.variables.VariableStore.Variable variable : held) {
+        for (com.sphere.core.commands.components.variables.VariableStore.Variable variable : held) {
             if (!variable.source().equals(source)) {
                 source = variable.source();
                 text.append(text.length() == 0 ? "" : "\n").append(source).append(':');
@@ -2121,16 +2124,16 @@ public class Handlers {
     /** Says where the variables would come from, and what is in the way. */
     public static void varsDiag(String i, CommandExecutionContext c) {
         registerRootVariables();
-        AppLogger.result(com.sphere.components.variables.VariablesPanel.instance()
+        AppLogger.result(com.sphere.core.commands.components.variables.VariablesPanel.instance()
                                                                     .diagnosis());
     }
 
     /** Asks the languages that are still running, and rereads the folder. */
     public static void varsRefresh(String i, CommandExecutionContext c) {
         registerRootVariables();
-        com.sphere.components.variables.VariablesPanel.instance().refreshAll();
+        com.sphere.core.commands.components.variables.VariablesPanel.instance().refreshAll();
         AppLogger.result("Asked " + String.join(", ",
-            com.sphere.components.variables.VariableSources.names())
+            com.sphere.core.commands.components.variables.VariableSources.names())
             + " and reread " + variablesFolder());
     }
 
@@ -2138,7 +2141,7 @@ public class Handlers {
         String a = args(i, ":vars clear");
         // The files the runs left behind go too, otherwise the next pass over the
         // folder publishes them again and the table fills back up.
-        final int removed = com.sphere.components.variables.VariablesPanel.instance()
+        final int removed = com.sphere.core.commands.components.variables.VariablesPanel.instance()
                                 .forget(a.isEmpty() ? null : a);
         AppLogger.result((a.isEmpty() ? "Variables tab emptied"
                                     : "Dropped the variables of " + a)
@@ -2148,8 +2151,8 @@ public class Handlers {
     /** Shows or moves the folder the variable files are read from. */
     public static void varsFolder(String i, CommandExecutionContext c) {
         String a = args(i, ":vars folder");
-        com.sphere.components.variables.VariablesPanel panel =
-            com.sphere.components.variables.VariablesPanel.instance();
+        com.sphere.core.commands.components.variables.VariablesPanel panel =
+            com.sphere.core.commands.components.variables.VariablesPanel.instance();
         if (!a.isEmpty()) {
             panel.setFolder(resolve(a).toPath());
         }
@@ -2158,8 +2161,8 @@ public class Handlers {
 
     public static void varsWatch(String i, CommandExecutionContext c) {
         String a = args(i, ":vars watch");
-        com.sphere.components.variables.VariablesPanel panel =
-            com.sphere.components.variables.VariablesPanel.instance();
+        com.sphere.core.commands.components.variables.VariablesPanel panel =
+            com.sphere.core.commands.components.variables.VariablesPanel.instance();
         if (a.isEmpty()) {
             StringBuilder text = new StringBuilder("Watching for variable files in:");
             for (java.nio.file.Path folder : panel.watched()) {
@@ -2183,7 +2186,7 @@ public class Handlers {
             usage(":vars unwatch <folder>");
             return;
         }
-        final boolean dropped = com.sphere.components.variables.VariablesPanel
+        final boolean dropped = com.sphere.core.commands.components.variables.VariablesPanel
             .instance().unwatch(resolve(a).toPath());
         if (dropped) {
             AppLogger.result("No longer watching " + resolve(a));
@@ -2197,13 +2200,13 @@ public class Handlers {
     public static void varsWrap(String i, CommandExecutionContext c) {
         String a = args(i, ":vars wrap").toLowerCase(java.util.Locale.ROOT);
         if (a.equals("on") || a.equals("off")) {
-            com.sphere.components.variables.PythonProbe.setWrapping(a.equals("on"));
+            com.sphere.core.commands.components.variables.PythonProbe.setWrapping(a.equals("on"));
         } else if (!a.isEmpty()) {
             usage(":vars wrap [on|off]");
             return;
         }
         AppLogger.result("A Python script "
-            + (com.sphere.components.variables.PythonProbe.isWrapping()
+            + (com.sphere.core.commands.components.variables.PythonProbe.isWrapping()
                ? "is run so that its variables are collected"
                : "is run as it is, and publishes nothing"));
     }
@@ -2213,13 +2216,13 @@ public class Handlers {
         String a = args(i, ":vars helper");
         if (a.isEmpty()) {
             usage(":vars helper <" + String.join("|",
-                com.sphere.components.variables.VariableHelpers.languages()) + ">");
+                com.sphere.core.commands.components.variables.VariableHelpers.languages()) + ">");
             return;
         }
         try {
-            java.nio.file.Path folder = com.sphere.components.variables.VariablesPanel
+            java.nio.file.Path folder = com.sphere.core.commands.components.variables.VariablesPanel
                 .instance().folder().getParent();
-            java.nio.file.Path written = com.sphere.components.variables.VariableHelpers
+            java.nio.file.Path written = com.sphere.core.commands.components.variables.VariableHelpers
                 .write(folder == null ? java.nio.file.Path.of(".") : folder, a);
             AppLogger.result("Wrote " + written);
         } catch (java.io.IOException unwritable) {
@@ -2230,10 +2233,10 @@ public class Handlers {
     /** Asks one language again, then says what it answered. */
     static void askAndReport(String source) {
         registerRootVariables();
-        com.sphere.components.variables.VariablesPanel.instance().refreshAll();
+        com.sphere.core.commands.components.variables.VariablesPanel.instance().refreshAll();
         int held = 0;
-        for (com.sphere.components.variables.VariableStore.Variable variable
-                : com.sphere.components.variables.VariableStore.all()) {
+        for (com.sphere.core.commands.components.variables.VariableStore.Variable variable
+                : com.sphere.core.commands.components.variables.VariableStore.all()) {
             if (variable.source().equals(source)) {
                 held++;
             }
@@ -2249,17 +2252,17 @@ public class Handlers {
 
     /** The ROOT interpreter is only asked once it exists. */
     static void registerRootVariables() {
-        if (!com.sphere.components.variables.VariableSources.names()
-                .contains(com.sphere.components.variables.RootVariables.SOURCE)
+        if (!com.sphere.core.commands.components.variables.VariableSources.names()
+                .contains(com.sphere.core.commands.components.variables.RootVariables.SOURCE)
             && com.sphere.core.rootbackend.RootBackend.getInstance() != null) {
-            com.sphere.components.variables.VariableSources.register(
-                new com.sphere.components.variables.RootVariables());
+            com.sphere.core.commands.components.variables.VariableSources.register(
+                new com.sphere.core.commands.components.variables.RootVariables());
         }
     }
 
     static String variablesFolder() {
         try {
-            return com.sphere.components.variables.VariablesPanel.instance()
+            return com.sphere.core.commands.components.variables.VariablesPanel.instance()
                                                                  .folder().toString();
         } catch (java.io.IOException unreachable) {
             return "the variables folder";
@@ -2268,16 +2271,16 @@ public class Handlers {
 
     /** Says what the clipboard holds and which fields answer the copy keys. */
     public static void clipStatus(String i, CommandExecutionContext c) {
-        AppLogger.result(com.sphere.components.ClipboardBridge.status());
+        AppLogger.result(com.sphere.core.commands.components.ClipboardBridge.status());
     }
 
     /** Writes a marker to the clipboard and reads it back. */
     public static void clipTest(String i, CommandExecutionContext c) {
-        AppLogger.result(com.sphere.components.ClipboardBridge.roundTrip());
+        AppLogger.result(com.sphere.core.commands.components.ClipboardBridge.roundTrip());
     }
 
     public static void plotsClear(String i, CommandExecutionContext c) {
-        com.sphere.components.rootview.RootPlotsPanel.instance().clear();
+        com.sphere.core.commands.components.rootview.RootPlotsPanel.instance().clear();
         AppLogger.result("Plots tab emptied");
     }
 
@@ -2322,9 +2325,9 @@ public class Handlers {
         if (answer == null || !answer.startsWith("{")) {
             return names;
         }
-        for (Object branch : com.sphere.components.rootview.Json.list(
-                 com.sphere.components.rootview.Json.parse(answer), "branches")) {
-            names.add(com.sphere.components.rootview.Json.text(branch, "name", "?"));
+        for (Object branch : com.sphere.core.commands.components.rootview.Json.list(
+                 com.sphere.core.commands.components.rootview.Json.parse(answer), "branches")) {
+            names.add(com.sphere.core.commands.components.rootview.Json.text(branch, "name", "?"));
         }
         return names;
     }

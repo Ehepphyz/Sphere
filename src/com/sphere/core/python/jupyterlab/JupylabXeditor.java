@@ -12,22 +12,22 @@ import java.util.*;
 import java.util.List;
 import java.util.function.Function;
 
-import com.sphere.components.editor.AutoIndenter;
-import com.sphere.components.editor.BracketMatcher;
-import com.sphere.components.editor.CodeTextPane;
-import com.sphere.components.editor.CompletionPopup;
-import com.sphere.components.editor.EditorActions;
-import com.sphere.components.editor.EditorDiagnostic;
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.editor.PySemantics;
-import com.sphere.components.editor.RenameBox;
-import com.sphere.components.editor.SmartRename;
-import com.sphere.components.editor.SemanticLegend;
-import com.sphere.components.editor.SemanticStyle;
-import com.sphere.components.editor.SmartUndoManager;
-import com.sphere.components.editor.SyntaxHighlighter;
-import com.sphere.components.editor.TokenKind;
+import com.sphere.core.commands.components.editor.AutoIndenter;
+import com.sphere.core.commands.components.editor.BracketMatcher;
+import com.sphere.core.commands.components.editor.CodeTextPane;
+import com.sphere.core.commands.components.editor.CompletionPopup;
+import com.sphere.core.commands.components.editor.EditorActions;
+import com.sphere.core.commands.components.editor.EditorDiagnostic;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.PySemantics;
+import com.sphere.core.commands.components.editor.RenameBox;
+import com.sphere.core.commands.components.editor.SmartRename;
+import com.sphere.core.commands.components.editor.SemanticLegend;
+import com.sphere.core.commands.components.editor.SemanticStyle;
+import com.sphere.core.commands.components.editor.SmartUndoManager;
+import com.sphere.core.commands.components.editor.SyntaxHighlighter;
+import com.sphere.core.commands.components.editor.TokenKind;
 import com.sphere.core.python.jupyterlab.kernel.KernelSpecs;
 import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
@@ -49,7 +49,7 @@ import com.sphere.fonts.FontLoader;
 public final class JupylabXeditor extends JFrame {
 
     private static final long serialVersionUID = 1L;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     static class Notebook {
         int nbformat = 4;
@@ -312,10 +312,6 @@ public final class JupylabXeditor extends JFrame {
                 }
             });
         }
-    }
-
-    private Notebook loadNotebook(Path path) throws Exception {
-        return NotebookIO.read(path);
     }
 
     private void saveNotebook() throws Exception {
@@ -1062,8 +1058,8 @@ public final class JupylabXeditor extends JFrame {
         private transient List<NotebookBonds.Bond> bonds = List.of();
         private JPanel bondBar;
         private JPanel bondRow;
-        private final List<JComponent> bondWidgets = new ArrayList<>();
-        private final List<JLabel> bondValues = new ArrayList<>();
+        private final transient List<JComponent> bondWidgets = new ArrayList<>();
+        private final transient List<JLabel> bondValues = new ArrayList<>();
         /** The bar is writing a literal: that change of the text is its own. */
         private boolean bondWriting;
         /** The widgets follow the text: their listeners must not write it back. */
@@ -2103,7 +2099,7 @@ public final class JupylabXeditor extends JFrame {
             JPanel bar = new JPanel();
             bar.setLayout(new BoxLayout(bar, BoxLayout.Y_AXIS));
             bar.setOpaque(true);
-            bar.setBackground(com.sphere.components.editor.EditorTheme.background());
+            bar.setBackground(com.sphere.core.commands.components.editor.EditorTheme.background());
             bar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 1, 1, 1, palette.getJupyLabXedNBorder()),
                 BorderFactory.createEmptyBorder(3, 6, 3, 6)));
@@ -2114,10 +2110,10 @@ public final class JupylabXeditor extends JFrame {
                 row.setAlignmentX(Component.LEFT_ALIGNMENT);
                 JLabel name = new JLabel(b.name());
                 name.setFont(codeFont.deriveFont(Font.BOLD));
-                name.setForeground(com.sphere.components.editor.EditorTheme.foreground());
+                name.setForeground(com.sphere.core.commands.components.editor.EditorTheme.foreground());
                 JLabel value = new JLabel(b.display());
                 value.setFont(codeFont);
-                value.setForeground(com.sphere.components.editor.EditorTheme.focus());
+                value.setForeground(com.sphere.core.commands.components.editor.EditorTheme.focus());
                 String bn = b.name();
                 JComponent w;
                 switch (b.kind()) {
@@ -3064,7 +3060,7 @@ public final class JupylabXeditor extends JFrame {
                 return s.semantic;
             }
         }
-        return com.sphere.components.editor.PythonLexer.lex(text, new ArrayList<>(), null, null, true);
+        return com.sphere.core.commands.components.editor.PythonLexer.lex(text, new ArrayList<>(), null, null, true);
     }
 
     private PySemantics.Summary summaryOf(Cell cell) {

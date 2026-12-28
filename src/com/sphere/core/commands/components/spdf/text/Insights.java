@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.text;
+package com.sphere.core.commands.components.spdf.text;
 
 import java.util.ArrayList;
 import java.util.Collections;

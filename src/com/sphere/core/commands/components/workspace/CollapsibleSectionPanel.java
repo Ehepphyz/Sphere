@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -14,7 +14,8 @@ import com.sphere.fonts.FontLoader;
  * Custom container layout providing fluid collapsible and expandable behavior.
  * Designed to cleanly organize workspace telemetry subsections and form control matrices.
  */
-public class CollapsibleSectionPanel extends JPanel {
+public final class CollapsibleSectionPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JPanel contentWrapperPanel;
     private final JButton sectionToggleButton;

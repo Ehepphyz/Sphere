@@ -25,7 +25,6 @@ public class EnergyCorrelatorGeneralized implements FunctionOfPseudoJet<Double> 
     private final int angles;
     private final int n;
     private final double beta;
-    private final EnergyCorrelator.Measure measure;
     private final EnergyCorrelator.Strategy strategy;
     private final EnergyCorrelator helper;
 
@@ -34,7 +33,6 @@ public class EnergyCorrelatorGeneralized implements FunctionOfPseudoJet<Double> 
         this.angles = vAngles;
         this.n = n;
         this.beta = beta;
-        this.measure = measure;
         this.strategy = strategy;
         this.helper = new EnergyCorrelator(1, beta, measure, strategy);
     }

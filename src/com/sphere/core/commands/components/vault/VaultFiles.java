@@ -1,4 +1,4 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

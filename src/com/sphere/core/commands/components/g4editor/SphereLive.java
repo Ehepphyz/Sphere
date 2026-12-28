@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.BBox;
 import com.sphere.core.geant4.BeamPhysics;
@@ -119,11 +119,11 @@ final class SphereLive {
 
     /** Physics Live on or off, the same choice in G4editor and G4code (kept between sessions). */
     static boolean preferred() {
-        return java.util.prefs.Preferences.userNodeForPackage(SphereLive.class).getBoolean("physicsLive", true);
+        return com.sphere.utils.KeptSettings.of(SphereLive.class).getBoolean("physicsLive", true);
     }
 
     static void prefer(boolean on) {
-        java.util.prefs.Preferences.userNodeForPackage(SphereLive.class).putBoolean("physicsLive", on);
+        com.sphere.utils.KeptSettings.of(SphereLive.class).putBoolean("physicsLive", on);
     }
 
     /** What "Check in Geant4" does; null hides it (G4code's Run launches the application itself). */
@@ -902,7 +902,7 @@ final class SphereLive {
         final JButton apply = new JButton("Apply");
         JButton check;
         final JLabel result = new JLabel(" ");
-        private GoalSeek.Result last;
+        private transient GoalSeek.Result last;
         private boolean updating;
 
         Panel() {

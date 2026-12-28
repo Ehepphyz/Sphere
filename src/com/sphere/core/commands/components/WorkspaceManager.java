@@ -1,10 +1,10 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
-import com.sphere.components.workspace.WorkspaceListener;
+import com.sphere.core.commands.components.workspace.WorkspaceListener;
 import com.sphere.utils.AppLogger;
-import com.sphere.components.workspace.MinimalJson;
-import com.sphere.components.workspace.MinimalPresetJson;
-import com.sphere.components.workspace.WkProjectAnalysis;
+import com.sphere.core.commands.components.workspace.MinimalJson;
+import com.sphere.core.commands.components.workspace.MinimalPresetJson;
+import com.sphere.core.commands.components.workspace.WkProjectAnalysis;
 
 import javax.swing.*;
 import java.io.File;
@@ -12,8 +12,6 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -25,7 +23,7 @@ import java.util.stream.Stream;
  * Thread-safe controller responsible for monitoring active workspaces, 
  * importing loose data assets, managing presets, and managing lifecycle operations.
  */
-public class WorkspaceManager {
+public final class WorkspaceManager {
 
     private final File workspaceDirectory;
     private final List<WorkspaceListener> listeners = new CopyOnWriteArrayList<>();
@@ -368,16 +366,13 @@ public class WorkspaceManager {
         }
     }
 
-    @SuppressWarnings("unchecked")
     public void modifyPresetFileIfNeeded(File projectDir) {
         try {
             File f = getPresetFile(projectDir);
             if (!f.exists()) return;
 
             String json = Files.readString(f.toPath());
-            Object parsed = MinimalJson.parse(json);
-            if (!(parsed instanceof Map<?, ?>)) return;
-            Map<String, Object> root = (Map<String, Object>) parsed;
+            Map<String, Object> root = MinimalJson.parse(json);
 
             boolean isModified = false;
             for (Map.Entry<String, List<String>> rule : DEFAULT_PREFIXES.entrySet()) {

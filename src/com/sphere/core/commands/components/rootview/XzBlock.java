@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;

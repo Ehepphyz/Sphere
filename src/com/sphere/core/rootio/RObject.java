@@ -1,5 +1,7 @@
 package com.sphere.core.rootio;
 
+import java.lang.reflect.Array;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +13,12 @@ import java.util.Map;
  *
  * <p>Members are boxed numbers (Integer, Long, Double, Float, Short, Byte,
  * Boolean), Strings, arrays of primitives, Lists (STL collections, TObjArray,
- * TList) and RObjects.
+ * TList) and RObjects. Unsigned numbers come in the next larger type, for what
+ * they are worth: arrays of unsigned characters are short[], of unsigned short
+ * integers int[], of unsigned integers long[].
+ *
+ * <p>The member "@unread" of an object says why it could not be read, or that
+ * the members which were read may be wrong.
  */
 public final class RObject {
 
@@ -53,37 +60,36 @@ public final class RObject {
         return v instanceof Number n ? n.doubleValue() : 0;
     }
 
-    @SuppressWarnings("unchecked")
+    /** A collection, to be read; an empty list when there is none. */
     public List<Object> list(String name) {
-        final Object v = members.get(name);
-        return v instanceof List<?> l ? (List<Object>) l : List.of();
+        return switch (members.get(name)) {
+            case RList l -> l;
+            case List<?> l -> Collections.unmodifiableList(l);
+            case null, default -> List.of();
+        };
     }
 
     public RObject object(String name) {
         return members.get(name) instanceof RObject o ? o : null;
     }
 
-    /** A long array member (fBasketSeek), widened from whatever it was stored as. */
+    /** An array of integers (fBasketSeek), widened from whatever it was stored as. */
     public long[] longs(String name) {
         final Object v = members.get(name);
         if (v instanceof long[] a) return a;
-        if (v instanceof int[] a) {
-            final long[] out = new long[a.length];
-            for (int i = 0; i < a.length; i++) out[i] = a[i];
-            return out;
-        }
-        return new long[0];
+        final int n = v instanceof int[] || v instanceof short[] || v instanceof byte[] ? Array.getLength(v) : 0;
+        final long[] out = new long[n];
+        for (int i = 0; i < n; i++) out[i] = Array.getLong(v, i);
+        return out;
     }
 
     public int[] ints(String name) {
         final Object v = members.get(name);
         if (v instanceof int[] a) return a;
-        if (v instanceof long[] a) {
-            final int[] out = new int[a.length];
-            for (int i = 0; i < a.length; i++) out[i] = (int) a[i];
-            return out;
-        }
-        return new int[0];
+        final long[] a = longs(name);
+        final int[] out = new int[a.length];
+        for (int i = 0; i < a.length; i++) out[i] = (int) a[i];
+        return out;
     }
 
     @Override

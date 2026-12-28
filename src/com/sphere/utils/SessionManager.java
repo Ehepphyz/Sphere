@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public class SessionManager {
+public final class SessionManager {
 
     private static final String SESSIONS_DIR = "sessions";
     private static final String FILE_PREFIX = "session_";

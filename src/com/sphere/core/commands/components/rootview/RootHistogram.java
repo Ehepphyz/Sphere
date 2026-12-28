@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import java.util.Locale;
 
@@ -34,6 +34,9 @@ public final class RootHistogram {
     public double tsumwx2;
     public double maximum = Double.NaN;
     public double minimum = Double.NaN;
+    /** Where the bars of a bar chart begin in their bins, and how much of them they take. */
+    public double barOffset;
+    public double barWidth = 1;
     /** The colors and styles it was saved with; not read for ROOT 2 files. */
     public final RootAttributes attributes = new RootAttributes();
 
@@ -394,8 +397,8 @@ public final class RootHistogram {
             h.xAxis = legacyAxis(b);
             h.yAxis = legacyAxis(b);
             h.zAxis = legacyAxis(b);
-            b.u16();                                 // fBarOffset
-            b.u16();                                 // fBarWidth
+            h.barOffset = (short) b.u16() / 1000.0;
+            h.barWidth = (short) b.u16() / 1000.0;
             h.entries = b.f64();
             h.tsumw = b.f64();
             h.tsumw2 = b.f64();
@@ -535,8 +538,8 @@ public final class RootHistogram {
         h.yAxis = RootAxis.read(b);
         h.zAxis = RootAxis.read(b);
 
-        b.u16();            // fBarOffset
-        b.u16();            // fBarWidth
+        h.barOffset = (short) b.u16() / 1000.0;
+        h.barWidth = (short) b.u16() / 1000.0;
         h.entries = b.f64();
         h.tsumw = b.f64();
         h.tsumw2 = b.f64();

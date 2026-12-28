@@ -67,13 +67,11 @@ final class GraphSense {
         final Map<String, Map<String, Double>> inFrom = new HashMap<>();   // "kindB|port" -> kindA -> times
         final Map<String, Map<String, Double>> pairs = new HashMap<>();    // kindA -> kindB -> times
         final Map<String, Double> roots = new HashMap<>();                 // kinds that start a graph
-        int graphs;
 
         void learn(GraphModel g, double weight) {
             if (g == null || g.cells.isEmpty()) {
                 return;
             }
-            graphs++;
             final Set<String> fed = new HashSet<>();
             for (Wire w : g.wires) {
                 final Cell a = g.cell(w.fromCell());
@@ -262,7 +260,7 @@ final class GraphSense {
                 final double nowS = now / 1000.0;
                 for (Path f : files) {
                     try {
-                        final Object root = com.sphere.components.rootview.Json.parse(Files.readString(f, StandardCharsets.UTF_8));
+                        final Object root = com.sphere.core.commands.components.rootview.Json.parse(Files.readString(f, StandardCharsets.UTF_8));
                         if (root instanceof Map<?, ?> m && m.get("synapses") instanceof Map<?, ?> syn) {
                             for (Map.Entry<?, ?> e : syn.entrySet()) {
                                 if (e.getValue() instanceof Map<?, ?> v && v.get("w") instanceof Number w) {

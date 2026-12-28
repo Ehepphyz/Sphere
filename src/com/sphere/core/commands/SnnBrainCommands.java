@@ -870,7 +870,7 @@ final class SnnBrainCommands {
      * goes into that folder too, its subfolders made.
      */
     static Path figure(String name, String fallback) throws IOException {
-        final Path folder = com.sphere.components.rootview.RootPlotsPanel.plotsFolder().toAbsolutePath().normalize();
+        final Path folder = com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder().toAbsolutePath().normalize();
         Path target = folder.resolve(fallback);
         if (name != null && !name.isBlank()) {
             final Path given = Path.of(com.sphere.core.fs.FsSupport.expandHome(name.trim()));
@@ -886,7 +886,7 @@ final class SnnBrainCommands {
     private static void sayWhereFiguresGo() {
         final Path console = WorkingDirectory.get().toAbsolutePath().normalize();
         final Path launched = Path.of(System.getProperty("user.dir")).toAbsolutePath().normalize();
-        final Path figures = com.sphere.components.rootview.RootPlotsPanel.plotsFolder().toAbsolutePath().normalize();
+        final Path figures = com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder().toAbsolutePath().normalize();
         if (console.equals(launched) && figures.equals(console.resolve("plots"))) {
             line("  Drawings go to the plots folder of your project (':project open <name>') or of your folder (':cd <folder>');"
                 + " with neither, to " + figures + ".");
@@ -1397,10 +1397,10 @@ final class SnnBrainCommands {
             final Path target = r.file().resolveSibling(r.file().getFileName() + ".snnlock");
             final String text = SnnScience.lock(r);
             if (write(target, text, o.has("force"), "Locked")) {
-                final Object lock = com.sphere.components.rootview.Json.parse(text);
-                line("  " + com.sphere.components.rootview.Json.list(lock, "modules").size() + " modules, "
-                    + com.sphere.components.rootview.Json.list(lock, "physics").size() + " physics settings, fingerprint "
-                    + com.sphere.components.rootview.Json.text(lock, "fingerprint", "") + "; ':snn verify " + target.getFileName()
+                final Object lock = com.sphere.core.commands.components.rootview.Json.parse(text);
+                line("  " + com.sphere.core.commands.components.rootview.Json.list(lock, "modules").size() + " modules, "
+                    + com.sphere.core.commands.components.rootview.Json.list(lock, "physics").size() + " physics settings, fingerprint "
+                    + com.sphere.core.commands.components.rootview.Json.text(lock, "fingerprint", "") + "; ':snn verify " + target.getFileName()
                     + "' holds the network to it, here or elsewhere.");
             }
         });

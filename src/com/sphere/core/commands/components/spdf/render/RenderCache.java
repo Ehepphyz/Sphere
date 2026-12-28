@@ -1,13 +1,13 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
 import java.awt.image.BufferedImage;
 import java.lang.ref.SoftReference;
 import java.util.Collections;
@@ -99,7 +99,7 @@ public final class RenderCache {
      * follows finds them all ready: a page of twenty pictures is not twenty
      * decodings in a row.
      */
-    public void predecode(com.sphere.components.spdf.cos.PdfPage page) {
+    public void predecode(com.sphere.core.commands.components.spdf.cos.PdfPage page) {
         List<Object[]> todo = new java.util.ArrayList<>();
         collect(page.resources(), todo, Collections.newSetFromMap(new IdentityHashMap<>()), 0);
         if (todo.size() < 2) {

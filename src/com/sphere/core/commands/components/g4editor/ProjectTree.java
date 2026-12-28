@@ -1,4 +1,6 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
+
+import com.sphere.utils.FileLists;
 
 import javax.swing.DropMode;
 import javax.swing.JComponent;
@@ -69,8 +71,8 @@ final class ProjectTree extends JPanel {
         ".txt", ".md", ".cmake", ".json", ".py", ".C", ".out", ".root", ".csv");
 
     private final JTree tree = new JTree(new DefaultTreeModel(new DefaultMutableTreeNode("no project")));
-    private final Host host;
-    private Path root;
+    private final transient Host host;
+    private transient Path root;
 
     ProjectTree(Host host) {
         super(new BorderLayout());
@@ -487,7 +489,6 @@ final class ProjectTree extends JPanel {
         }
 
         @Override
-        @SuppressWarnings("unchecked")
         public boolean importData(TransferSupport s) {
             if (!canImport(s)) {
                 return false;
@@ -495,8 +496,8 @@ final class ProjectTree extends JPanel {
             final Path target = (Path) ((DefaultMutableTreeNode) ((JTree.DropLocation) s.getDropLocation()).getPath()
                 .getLastPathComponent()).getUserObject();
             try {
-                final List<java.io.File> files = (List<java.io.File>) s.getTransferable()
-                    .getTransferData(DataFlavor.javaFileListFlavor);
+                final List<java.io.File> files = FileLists.of(s.getTransferable()
+                    .getTransferData(DataFlavor.javaFileListFlavor));
                 final List<Path> paths = new ArrayList<>();
                 for (java.io.File f : files) {
                     paths.add(f.toPath());

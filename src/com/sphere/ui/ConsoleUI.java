@@ -3,8 +3,6 @@ package com.sphere.ui;
 import javax.swing.*;
 import javax.swing.text.*;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 import java.io.File;
 import java.io.IOException;
 import java.util.regex.Pattern;
@@ -13,9 +11,8 @@ import java.util.List;
 import java.util.Locale;
 
 import com.sphere.utils.SessionManager;
-import com.sphere.components.SphereCoder;
 import com.sphere.utils.SettingsManager;
-import com.sphere.components.SessionSelectionDialog;
+import com.sphere.core.commands.components.SessionSelectionDialog;
 import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -27,6 +24,7 @@ import com.sphere.core.cpp.CppDiagnosticsParser.Diagnostic;
 import com.sphere.core.cpp.CppBackend;
 import com.sphere.core.cpp.CppFormatterEngine;
 import com.sphere.ui.console.ConsoleContextMenu;
+import com.sphere.ui.console.SymbolRename;
 
 
 /**
@@ -34,21 +32,24 @@ import com.sphere.ui.console.ConsoleContextMenu;
  * Combines high-performance Enum routing with fallback semantic regex scanning.
  * Relies on a shared centralized C++ runtime engine hook to manage LSP context fields safely.
  */
-public class ConsoleUI extends JPanel {
+public final class ConsoleUI extends JPanel {
+    private static final long serialVersionUID = 1L;
     
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
     private final JTextPane logArea;
-    private final SessionManager session;
+    private final transient SessionManager session;
     private final SphereCoderFrame editorFrame;
-    private final CppDiagnosticsEngine diagnosticsEngine;
+    private final transient CppDiagnosticsEngine diagnosticsEngine;
     
     // Shared reference to the persistent language server sub-processes managed by the core engine
-    private final CppIntellisenseBackend intellisenseBackend;
+    private final transient CppIntellisenseBackend intellisenseBackend;
+
+    private final transient SymbolRename symbolRename;
     
     // Shared reference to the centralized settings provider to ensure system-wide configuration consistency
-    private final SettingsManager settings;
+    private final transient SettingsManager settings;
 
-    private final CppBackend cppBackend;
+    private final transient CppBackend cppBackend;
     
     private static final int MAX_LINE_COUNT = 5000;
 
@@ -99,6 +100,7 @@ public class ConsoleUI extends JPanel {
         
         // Decouple lifecycle management by grabbing the shared instance from the centralized core engine
         this.intellisenseBackend = cppBackend != null ? cppBackend.getIntellisenseBackend() : new CppIntellisenseBackend();
+        this.symbolRename = new SymbolRename(this, editorFrame, intellisenseBackend, this::log);
 
         this.cppBackend = cppBackend;
         
@@ -353,11 +355,11 @@ public class ConsoleUI extends JPanel {
         }
 
         @Override public void copySelection() {
-            com.sphere.components.ClipboardBridge.copy(logArea);
+            com.sphere.core.commands.components.ClipboardBridge.copy(logArea);
         }
 
         @Override public void copyFullLog() {
-            com.sphere.components.ClipboardBridge.write(logArea.getText());
+            com.sphere.core.commands.components.ClipboardBridge.write(logArea.getText());
         }
 
         @Override public void clearLogView() {
@@ -369,7 +371,7 @@ public class ConsoleUI extends JPanel {
         }
 
         @Override public void renameSymbol() {
-            triggerActiveSymbolRename();
+            symbolRename.start();
         }
 
         @Override public void openConfigFile(String title, String relativePath) {
@@ -542,61 +544,9 @@ public class ConsoleUI extends JPanel {
         worker.execute();
     }
 
-    /**
-     * Prompts the user for a new variable identifier and requests an LSP refactor via Clangd.
-     */
-    private void triggerActiveSymbolRename() {
-        if (!intellisenseBackend.isRunning()) {
-            log(LogLevel.WARN, "Refactor aborted: Clangd LSP server is not actively running.");
-            return;
-        }
-
-        if (editorFrame == null || editorFrame.getEditor() == null) return;
-        var editor = editorFrame.getEditor();
-        File currentFile = editor.getCurrentFile();
-        if (currentFile == null) return;
-
-        // Grab the active text selection or current caret offset position via the underlying TextPane component
-        int caretPosition = editor.getEditorArea().getCaretPosition();
-
-        // Prompt user input using a clean dialog layout
-        String newName = JOptionPane.showInputDialog(this, 
-            "Enter new identifier name for the selected symbol:", 
-            "Refactor: Rename Symbol", 
-            JOptionPane.QUESTION_MESSAGE);
-
-        if (newName == null || newName.trim().isEmpty()) {
-            log(LogLevel.INFO, "Rename refactoring canceled by user.");
-            return;
-        }
-
-        log(LogLevel.INFO, String.format("Requesting symbol rename to '%s' via Clangd LSP channels...", newName.trim()));
-
-        // Dispatch the payload request directly into the RefactorEngine and Clangd subprocesses
-        SwingUtilities.invokeLater(() -> {
-            try {
-                // Forwards the textDocument/rename JSON-RPC payload directly to the running Clangd instance
-                com.sphere.core.cpp.CppRefactorEngine.RefactorResult outcome = 
-                    com.sphere.core.cpp.CppRefactorEngine.renameSymbol(
-                        intellisenseBackend, 
-                        currentFile.getAbsolutePath(), 
-                        caretPosition, 
-                        newName.trim()
-                    );
-
-                if (outcome.success()) {
-                    log(LogLevel.SUCCESS, "LSP Refactor status: " + outcome.message());
-                    editorFrame.openFileInternally(currentFile); // Refresh viewport content dynamically
-                } else {
-                    log(LogLevel.WARN, "Refactor rejected: " + outcome.message());
-                }
-            } catch (Exception ex) {
-                log(LogLevel.ERROR, "Refactoring structural pipeline exception: " + ex.getMessage());
-            }
-        });
-    }
-
     public static final class FormatReportDialog extends JDialog {
+        private static final long serialVersionUID = 1L;
+
         public FormatReportDialog(Frame owner, String fileName, CppFormatterEngine.FormatResult result) {
             super(owner, "Format Check: " + fileName, true);
             com.sphere.utils.IconManager.applyAppIcon(this);

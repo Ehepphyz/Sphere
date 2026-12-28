@@ -1,8 +1,8 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.editor.CodeTextPane;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.editor.SyntaxHighlighter;
+import com.sphere.core.commands.components.editor.CodeTextPane;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.SyntaxHighlighter;
 import com.sphere.core.snn.feynman.FeynCode;
 import com.sphere.core.snn.feynman.FeynDiagram;
 import com.sphere.core.snn.feynman.FeynExport;
@@ -60,10 +60,10 @@ final class FeynSendDialog extends JDialog {
     }
 
     private final FeynStudio studio;
-    private final List<Place> places = new ArrayList<>();
-    private final Map<String, Tile> tiles = new LinkedHashMap<>();
+    private final transient List<Place> places = new ArrayList<>();
+    private final transient Map<String, Tile> tiles = new LinkedHashMap<>();
     private final JPanel details = new JPanel(new CardLayout());
-    private final Map<String, CodeTextPane> codes = new LinkedHashMap<>();
+    private final transient Map<String, CodeTextPane> codes = new LinkedHashMap<>();
     private final JLabel heading = new JLabel();
     private final JLabel note = new JLabel();
     private final JTextField name = new JTextField();
@@ -356,7 +356,7 @@ final class FeynSendDialog extends JDialog {
     /** A place to send the diagrams to: its icon, its name, its words; framed when chosen. */
     private final class Tile extends JComponent {
         private static final long serialVersionUID = 1L;
-        private final Place place;
+        private final transient Place place;
         private boolean hover;
 
         Tile(Place place) {
@@ -434,8 +434,8 @@ final class FeynSendDialog extends JDialog {
     /** The pages a PDF will have: a diagram a page, or several to an A4 sheet. */
     private static final class Pages extends JComponent {
         private static final long serialVersionUID = 1L;
-        private List<FeynDiagram> ds = List.of();
-        private final List<FeynGeometry> geos = new ArrayList<>();
+        private transient List<FeynDiagram> ds = List.of();
+        private final transient List<FeynGeometry> geos = new ArrayList<>();
         private boolean sheet;
 
         void show(List<FeynDiagram> ds, FeynGeometry.Options o, boolean sheet) {

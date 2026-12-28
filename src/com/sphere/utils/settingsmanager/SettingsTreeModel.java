@@ -7,8 +7,9 @@ import javax.swing.tree.DefaultTreeModel;
  * matching search constraints.
  */
 public final class SettingsTreeModel extends DefaultTreeModel {
+    private static final long serialVersionUID = 1L;
 
-    private final SettingsFile srcFile;
+    private final transient SettingsFile srcFile;
 
     public SettingsTreeModel(SettingsFile file) {
         super(buildFilteredRoot(file, null));

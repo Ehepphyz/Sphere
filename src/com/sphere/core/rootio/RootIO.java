@@ -1,8 +1,8 @@
 package com.sphere.core.rootio;
 
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootKey;
-import com.sphere.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootNode;
 
 import java.io.IOException;
 import java.nio.file.Path;

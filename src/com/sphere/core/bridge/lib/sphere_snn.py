@@ -1488,13 +1488,13 @@ def _probe_sphere():
 # ---------------------------------------------------------------------------
 #
 # Golem95 is Fortran without a C interface, and no installation of it is usually on a machine. The network builds it
-# for each side, once, from the sources Sphere carries (Golem95 1.3.4 and OneLOop 3.6.1 with Sphere's fix, as ':golem
+# for each side, once, from the sources Sphere carries (Golem95 1.3.4 and OneLOop 3.6.1 with Sphere's fixes, as ':golem
 # native build' does), with Sphere's C interface (sphere_golem95.f90, sphere_golem95_guard.c, sphere_golem95.h):
 # a shared library C, C++, Cling, Python (sphere_golem95, through ctypes) and Julia (SphereSNN.golem95, ccall) call, and
 # the static library and modules a Fortran program uses. It is written in bridge/snn/<side>/golem95, and nowhere else.
 
 GOLEM95_VERSION = "1.3.4"
-GOLEM95_FIXES = 2          # the fixes of the sources Sphere carries: com.sphere.core.golem95.GolemNative.FIXES
+GOLEM95_FIXES = 3          # the fixes of the sources Sphere carries: com.sphere.core.golem95.GolemNative.FIXES
 # The digits of a LoopTools name Golem95's g*0i read, A to F, once Sphere's fix 2 has them read whole: aa00, bb001,
 # cc0000, dd00001 are computed (sphere_golem95_guard.c refuses longer names, before Golem95 reads them)
 GOLEM95_DIGITS = {1: 2, 2: 3, 3: 4, 4: 5, 5: 5, 6: 6}
@@ -1896,7 +1896,9 @@ def _golem95_merge(c):
 def _golem95_selftest(path):
     """A build held to closed forms before it is taken: A0(m^2) = m^2/eps + m^2 (1 - ln(m^2/mu^2)), A00(m^2) =
     m^4/4 (1/eps + 3/2 - ln(m^2/mu^2)) (the name Golem95 1.3.4 read cut short: Sphere's fix 2), B0(p^2; 0, 0) =
-    1/eps + 2 - ln(-p^2/mu^2); a rank Golem95 does not compute refused, and a STOP of the Fortran returned as an error."""
+    1/eps + 2 - ln(-p^2/mu^2); a hexagon the same read from its last leg to its first (Golem95 1.3.4 had three of its
+    channels one place off: Sphere's fix 3); a rank Golem95 does not compute refused, and a STOP of the Fortran returned
+    as an error."""
     import ctypes
     so = ctypes.CDLL(path)
     so.sphere_golem95_integral.restype = ctypes.c_int
@@ -1925,10 +1927,20 @@ def _golem95_selftest(path):
     want = [0.0, 0.0, 4.0, 0.0, 4.0 * (1.5 - math.log(4.0 / 2.0)), 0.0]
     if st < 0 or max(abs(x - y) for x, y in zip(a00, want)) > 1e-12:
         raise SnnError("the Golem95 built gives A00(4) = %s, not %s: its sources lack Sphere's fix 2, it is not taken" % (a00, want))
+    # Sphere's fix 3: gf0i had s123, s234 and s345 one place off. Its legs, its channels and its masses taken from the last
+    # leg to the first make the same hexagon
+    p, s2, s3, m = [-0.1, -0.2, -0.3, -0.4, -0.5, -0.6], [-1.0, -2.0, -3.0, -4.0, -5.0, -6.0], [-7.0, -8.0, -9.0], \
+        [1.0, 1.1, 1.2, 1.3, 1.4, 1.5]
+    st, f0 = call("ff0", p + s2 + s3 + m)
+    st_back, back = call("ff0", p[::-1] + s2[4::-1] + s2[5:] + [s3[0], s3[2], s3[1]] + m[:1] + m[:0:-1])
+    if st < 0 or st_back < 0 or not abs(f0[4] - back[4]) < 1e-9 * abs(f0[4]):
+        raise SnnError("the Golem95 built gives a hexagon %s, and %s from its last leg to its first: its sources lack Sphere's "
+                       "fix 3, it is not taken" % (f0[4], back[4]))
     st, _ = call("dd000000", [0.0] * 10)
     if st != -1:
         raise SnnError("the Golem95 built did not refuse dd000000, a rank its gd0i does not compute")
-    return {"A0(4; mu2=2)": a0[2:5:2], "A00(4; mu2=2)": a00[2:5:2], "B0(-3; 0, 0)": b0[2:5:2], "STOP": "comes back as an error"}
+    return {"A0(4; mu2=2)": a0[2:5:2], "A00(4; mu2=2)": a00[2:5:2], "B0(-3; 0, 0)": b0[2:5:2],
+            "F0": "the same from its last leg to its first", "STOP": "comes back as an error"}
 
 
 # A package's CMake configuration: <prefix>/<where>/<Name>Config.cmake. Found the same way on Windows, Linux, MacOS

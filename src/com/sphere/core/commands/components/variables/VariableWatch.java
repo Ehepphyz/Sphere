@@ -1,4 +1,4 @@
-package com.sphere.components.variables;
+package com.sphere.core.commands.components.variables;
 
 import com.sphere.utils.AppLogger;
 

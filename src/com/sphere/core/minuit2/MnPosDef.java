@@ -51,7 +51,7 @@ public final class MnPosDef {
         final double pAdd = 0.001 * pmax - pmin;
         for (int i = 0; i < err.nrow(); i++) err.set(i, i, err.get(i, i) * (1. + pAdd));
         if (print.shows(MnPrint.Verbosity.DEBUG)) {
-            print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+            print.debug((MnPrint.Printable) os -> {
                 os.put("Eigenvalues:");
                 for (int i = 0; i < err.nrow(); ++i) os.put("\n  ").put(eval.get(i));
             });

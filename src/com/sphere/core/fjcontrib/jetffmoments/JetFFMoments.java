@@ -26,7 +26,7 @@ import java.util.List;
  * corrected for the fluctuations correlated with the jet pt ("improved"
  * subtraction, with the parameter mu).
  */
-public class JetFFMoments implements FunctionOfPseudoJet<double[]> {
+public final class JetFFMoments implements FunctionOfPseudoJet<double[]> {
 
     static {
         ContribCitations.use("jetffmoments");

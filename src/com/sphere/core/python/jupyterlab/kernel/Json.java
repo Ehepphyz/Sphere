@@ -1,9 +1,9 @@
 package com.sphere.core.python.jupyterlab.kernel;
 
 import com.sphere.core.python.jupyterlab.JupylabXedParser;
+import com.sphere.utils.JsonObject;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,22 +24,19 @@ public final class Json {
     }
 
     /** A JSON object, or an empty map when the text is anything else. */
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> object(String text) {
         if (text == null || text.isBlank()) {
-            return new LinkedHashMap<>();
+            return new JsonObject();
         }
         try {
-            Object parsed = new JupylabXedParser(text).parse();
-            return parsed instanceof Map ? (Map<String, Object>) parsed : new LinkedHashMap<>();
+            return JsonObject.orNew(new JupylabXedParser(text).parse());
         } catch (RuntimeException malformed) {
-            return new LinkedHashMap<>();
+            return new JsonObject();
         }
     }
 
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> map(Object value) {
-        return value instanceof Map ? (Map<String, Object>) value : new LinkedHashMap<>();
+        return JsonObject.orNew(value);
     }
 
     public static List<Object> list(Object value) {

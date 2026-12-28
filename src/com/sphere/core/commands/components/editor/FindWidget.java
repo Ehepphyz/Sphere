@@ -1,7 +1,6 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.AbstractAction;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JComponent;
@@ -34,11 +33,12 @@ import java.util.regex.PatternSyntaxException;
  * regular expressions, and Replace All is a single undo step.
  */
 public final class FindWidget extends EditorWidgets.Card {
+    private static final long serialVersionUID = 1L;
 
     private static final int MAX_MATCHES = 20_000;
 
     private final CodeTextPane pane;
-    private final SyntaxHighlighter syntax;
+    private final transient SyntaxHighlighter syntax;
     private final EditorWidgets.FlatField findField = new EditorWidgets.FlatField("Find");
     private final EditorWidgets.FlatField replaceField = new EditorWidgets.FlatField("Replace");
     private final EditorWidgets.FlatToggle matchCase = new EditorWidgets.FlatToggle("Aa", "Match Case (Alt+C)");

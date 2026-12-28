@@ -7,7 +7,8 @@ import java.awt.*;
  * Slim VSCode-style loading animation.
  * Three thin vertical bars that pulse with a phase shift.
  */
-public class AnimLoader extends JComponent {
+public final class AnimLoader extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     private int t = 0;
     private final Timer timer;

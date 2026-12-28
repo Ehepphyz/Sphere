@@ -1,21 +1,22 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootScene.Axis;
-import com.sphere.components.rootview.RootScene.AxisStyle;
-import com.sphere.components.rootview.RootScene.Cloud3D;
-import com.sphere.components.rootview.RootScene.Entry;
-import com.sphere.components.rootview.RootScene.GeoMesh;
-import com.sphere.components.rootview.RootScene.Geometry;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Group;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
-import com.sphere.components.rootview.RootScene.Pave;
-import com.sphere.components.rootview.RootScene.Segment;
-import com.sphere.components.rootview.RootScene.Shape;
-import com.sphere.components.rootview.RootScene.Text;
+import com.sphere.core.commands.components.rootview.RootScene.Axis;
+import com.sphere.core.commands.components.rootview.RootScene.AxisStyle;
+import com.sphere.core.commands.components.rootview.RootScene.Cloud3D;
+import com.sphere.core.commands.components.rootview.RootScene.Entry;
+import com.sphere.core.commands.components.rootview.RootScene.Framed;
+import com.sphere.core.commands.components.rootview.RootScene.GeoMesh;
+import com.sphere.core.commands.components.rootview.RootScene.Geometry;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Group;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootScene.Pave;
+import com.sphere.core.commands.components.rootview.RootScene.Segment;
+import com.sphere.core.commands.components.rootview.RootScene.Shape;
+import com.sphere.core.commands.components.rootview.RootScene.Text;
 
 import java.awt.Color;
 import java.util.List;
@@ -154,8 +155,22 @@ public final class RootSceneJson {
                 .append(",\"meany\":").append(n(h.meanY)).append(",\"stdy\":").append(n(h.stdY))
                 .append(",\"eo\":").append(q(h.errorOption));
             if (h.formula != null) b.append(",\"fn\":").append(q(h.formula));
-            if (h.parameters != null) b.append(",\"par\":").append(arr(h.parameters));
+            if (h.parameters != null) b.append(",\"par\":").append(exact(h.parameters));
+            if (h.parameterNames != null) {
+                b.append(",\"pn\":[");
+                for (int k = 0; k < h.parameterNames.length; k++) b.append(k > 0 ? "," : "").append(q(h.parameterNames[k]));
+                b.append(']');
+            }
+            if (h.known != null) {
+                b.append(",\"known\":{\"x\":").append(exact(h.known.x()));
+                if (h.known.y() != null) b.append(",\"y\":").append(exact(h.known.y()));
+                b.append(",\"v\":").append(exact(h.known.values())).append(",\"told\":").append(h.known.told());
+                if (h.known.scatter() != null) b.append(",\"e\":").append(exact(h.known.scatter()));
+                b.append('}');
+            }
             if (h.binEntries != null) b.append(",\"be\":").append(arr(h.binEntries));
+            if (h.sumw2) b.append(",\"w2\":true");
+            if (h.barOffset != 0 || h.barWidth != 1) b.append(",\"bar\":").append(arr(new double[]{h.barOffset, h.barWidth}));
             if (!h.fits.isEmpty()) {
                 b.append(",\"fits\":[");
                 for (int k = 0; k < h.fits.size(); k++) {
@@ -180,9 +195,7 @@ public final class RootSceneJson {
             if (g.exh != null) b.append(",\"exh\":").append(arr(g.exh));
             if (g.eyl != null) b.append(",\"eyl\":").append(arr(g.eyl));
             if (g.eyh != null) b.append(",\"eyh\":").append(arr(g.eyh));
-            b.append(",\"xt\":").append(q(g.xTitle)).append(",\"yt\":").append(q(g.yTitle))
-                .append(",\"min\":").append(n(g.min)).append(",\"max\":").append(n(g.max));
-            fits(b, g.fits, g.fitResults);
+            framed(b, g);
         } else if (i instanceof Graph2D g) {
             b.append(",\"x\":").append(arr(g.x)).append(",\"y\":").append(arr(g.y)).append(",\"z\":").append(arr(g.z))
                 .append(",\"xt\":").append(q(g.xTitle)).append(",\"yt\":").append(q(g.yTitle))
@@ -191,7 +204,8 @@ public final class RootSceneJson {
                 .append(",\"margin\":").append(n(g.margin)).append(",\"zout\":").append(n(g.marginZ))
                 .append(",\"maxiter\":").append(g.maxIter);
         } else if (i instanceof Group g) {
-            b.append(",\"min\":").append(n(g.min)).append(",\"max\":").append(n(g.max)).append(",\"items\":[");
+            framed(b, g);
+            b.append(",\"items\":[");
             for (int k = 0; k < g.items.size(); k++) {
                 if (k > 0) b.append(',');
                 item(b, g.items.get(k));
@@ -214,6 +228,7 @@ public final class RootSceneJson {
                 final Entry e = p.lines.get(k);
                 b.append(k == 0 ? "" : ",").append("{\"s\":").append(q(e.text)).append(",\"o\":").append(q(e.option))
                     .append(",\"tc\":").append(c(e.color)).append(",\"lc\":").append(c(e.line))
+                    .append(",\"lw\":").append(n(e.lineWidth)).append(",\"ls\":").append(e.lineStyle)
                     .append(",\"fc\":").append(c(e.fill)).append(",\"mc\":").append(c(e.marker))
                     .append(",\"fs\":").append(e.fillStyle).append(",\"mst\":").append(e.markerStyle)
                     .append(",\"sep\":").append(e.separator).append(",\"ef\":").append(e.font)
@@ -248,6 +263,14 @@ public final class RootSceneJson {
             b.append(']');
         }
         b.append('}');
+    }
+
+    /** The titles and the bounds of the frame of a graph, a stack or a multigraph, and what was fitted to it. */
+    private static void framed(StringBuilder b, Framed f) {
+        b.append(",\"xt\":").append(q(f.xTitle)).append(",\"yt\":").append(q(f.yTitle))
+            .append(",\"min\":").append(n(f.min)).append(",\"max\":").append(n(f.max))
+            .append(",\"lo\":").append(n(f.lo)).append(",\"hi\":").append(n(f.hi));
+        fits(b, f.fits, f.fitResults);
     }
 
     /** The functions fitted to an object and the rows of their results. */
@@ -323,6 +346,13 @@ public final class RootSceneJson {
         if (a == null) return "null";
         final StringBuilder b = new StringBuilder(a.length * 8 + 2).append('[');
         for (int i = 0; i < a.length; i++) b.append(i == 0 ? "" : ",").append(n(a[i]));
+        return b.append(']').toString();
+    }
+
+    /** Numbers with all their digits: a function's parameters and its values, which its derivatives are only as exact as. */
+    private static String exact(double[] a) {
+        final StringBuilder b = new StringBuilder("[");
+        for (int i = 0; i < a.length; i++) b.append(i == 0 ? "" : ",").append(Double.isFinite(a[i]) ? Double.toString(a[i]) : "null");
         return b.append(']').toString();
     }
 

@@ -1,22 +1,22 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.cos.PdfString;
-import com.sphere.components.spdf.cos.PdfWriter;
-import com.sphere.components.spdf.edit.EditHistory;
-import com.sphere.components.spdf.edit.FontEmbedder;
-import com.sphere.components.spdf.render.PageImage;
-import com.sphere.components.spdf.render.PageRenderer;
-import com.sphere.components.spdf.render.RenderCache;
-import com.sphere.components.spdf.render.TextGlyph;
-import com.sphere.components.spdf.text.LayoutAnalyzer;
-import com.sphere.components.spdf.text.PageText;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.cos.PdfWriter;
+import com.sphere.core.commands.components.spdf.edit.EditHistory;
+import com.sphere.core.commands.components.spdf.edit.FontEmbedder;
+import com.sphere.core.commands.components.spdf.render.PageImage;
+import com.sphere.core.commands.components.spdf.render.PageRenderer;
+import com.sphere.core.commands.components.spdf.render.RenderCache;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.text.LayoutAnalyzer;
+import com.sphere.core.commands.components.spdf.text.PageText;
 import java.awt.geom.Rectangle2D;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -65,7 +65,7 @@ public final class SpdfDoc {
     public static SpdfDoc blank() {
         PdfDocument d = PdfDocument.create();
         SpdfDoc s = new SpdfDoc(null, d);
-        com.sphere.components.spdf.edit.PageOps.insertBlank(new EditHistory(d), d, 0, 595.28, 841.89);
+        com.sphere.core.commands.components.spdf.edit.PageOps.insertBlank(new EditHistory(d), d, 0, 595.28, 841.89);
         return s;
     }
 
@@ -217,7 +217,7 @@ public final class SpdfDoc {
                 found = true;
                 break;
             }
-            if (PdfRef.deref(raw) instanceof com.sphere.components.spdf.cos.PdfStream s && "Form".equals(s.getName("Subtype"))
+            if (PdfRef.deref(raw) instanceof com.sphere.core.commands.components.spdf.cos.PdfStream s && "Form".equals(s.getName("Subtype"))
                 && reaches(s.getDict("Resources"), objNum, memo, depth + 1)) {
                 found = true;
                 break;
@@ -284,7 +284,7 @@ public final class SpdfDoc {
         PdfArray nums = node.getArray("Nums");
         if (nums != null) {
             for (int i = 0; i + 1 < nums.size(); i += 2) {
-                if (nums.get(i) instanceof com.sphere.components.spdf.cos.PdfNumber k && nums.get(i + 1) instanceof PdfDict d) {
+                if (nums.get(i) instanceof com.sphere.core.commands.components.spdf.cos.PdfNumber k && nums.get(i + 1) instanceof PdfDict d) {
                     out.put(k.intValue(), d);
                 }
             }
@@ -392,6 +392,8 @@ public final class SpdfDoc {
 
     /** Thrown when another program holds the file open and locked, so it cannot be replaced. */
     public static final class LockedException extends IOException {
+        private static final long serialVersionUID = 1L;
+
         public LockedException(Path file, Throwable cause) {
             super(file.getFileName() + " is open in another program, which keeps it locked", cause);
         }
@@ -471,7 +473,7 @@ public final class SpdfDoc {
             int[] page = { -1 };
             double[] y = { -1 };
             PdfObject dest = item.get("Dest");
-            if (dest == com.sphere.components.spdf.cos.PdfNull.NULL) {
+            if (dest == com.sphere.core.commands.components.spdf.cos.PdfNull.NULL) {
                 PdfDict a = item.getDict("A");
                 if (a != null && "GoTo".equals(a.getName("S"))) {
                     dest = a.get("D");
@@ -512,10 +514,10 @@ public final class SpdfDoc {
             if (idx != null) {
                 page[0] = idx;
             }
-        } else if (p instanceof com.sphere.components.spdf.cos.PdfNumber n) {
+        } else if (p instanceof com.sphere.core.commands.components.spdf.cos.PdfNumber n) {
             page[0] = n.intValue();
         }
-        if (page[0] >= 0 && "XYZ".equals(a.getName(1)) && a.get(3) instanceof com.sphere.components.spdf.cos.PdfNumber top) {
+        if (page[0] >= 0 && "XYZ".equals(a.getName(1)) && a.get(3) instanceof com.sphere.core.commands.components.spdf.cos.PdfNumber top) {
             PdfPage pg = page(page[0]);
             java.awt.geom.Point2D d = pg.userToDisplay().transform(
                 new java.awt.geom.Point2D.Double(a.getDouble(2, 0), top.doubleValue()), null);

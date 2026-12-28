@@ -1,7 +1,7 @@
 package com.sphere.core.clhep.geometry;
 
 /** CLHEP's HepGeom::Scale3D: a scaling along the axes. */
-public class Scale3D extends Transform3D {
+public sealed class Scale3D extends Transform3D permits ScaleX3D, ScaleY3D, ScaleZ3D {
 
     public Scale3D() {
         super();

@@ -15,9 +15,10 @@ import java.awt.*;
  * Encapsulated instance scope replaces prior static global state references.
  */
 public class SettingsTreeCellRenderer extends DefaultTreeCellRenderer {
+    private static final long serialVersionUID = 1L;
 
-    private SearchContext searchContext = null;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private transient SearchContext searchContext = null;
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     /**
      * Updates the internal mutable encapsulation state wrapper for queries.

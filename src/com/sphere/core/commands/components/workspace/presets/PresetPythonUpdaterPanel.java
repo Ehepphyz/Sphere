@@ -1,6 +1,6 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
-import com.sphere.components.WorkspaceManager;
+import com.sphere.core.commands.components.WorkspaceManager;
 import com.sphere.utils.AppLogger;
 
 import javax.swing.*;
@@ -18,9 +18,10 @@ import java.util.Objects;
  * Script composition dashboard housing local script macros and background
  * automation tools designed to reconcile high-energy physics preset schemas.
  */
-public class PresetPythonUpdaterPanel extends JPanel {
+public final class PresetPythonUpdaterPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final Path targetProjectDirectoryPath;
+    private final transient Path targetProjectDirectoryPath;
     private final JTextArea scriptEditorArea;
     private final JButton btnExportScript;
     private final PresetLogPanel console;
@@ -72,7 +73,7 @@ public class PresetPythonUpdaterPanel extends JPanel {
         scriptEditorArea.setText("""
                 import json
                 import requests
-                
+
                 def update_presets(preset_file_path):
                     \"\"\"
                     Automatically synchronizes localized metadata definition prefixes
@@ -81,18 +82,18 @@ public class PresetPythonUpdaterPanel extends JPanel {
                     try:
                         with open(preset_file_path, "r", encoding="utf-8") as file_stream:
                             preset_matrix = json.load(file_stream)
-                
+
                         # Operational defaults: simulate live telemetry retrieval hooks
                 %s
-                
+
                         with open(preset_file_path, "w", encoding="utf-8") as file_stream:
                             json.dump(preset_matrix, file_stream, indent=4)
-                        
+
                         print(f"[SUCCESS] Normalized preset schemas synchronized under target path: {preset_file_path}")
-                        
+
                     except Exception as failure_exception:
                         print(f"[ERROR] Routine initialization fault matched: {str(failure_exception)}")
-                
+
                 if __name__ == "__main__":
                     update_presets(".presets")
                 """.formatted(presetAssignments()));

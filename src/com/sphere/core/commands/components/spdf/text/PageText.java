@@ -1,6 +1,6 @@
-package com.sphere.components.spdf.text;
+package com.sphere.core.commands.components.spdf.text;
 
-import com.sphere.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
@@ -25,7 +25,7 @@ public final class PageText {
     public final int[] charBlock;
     public final double bodySize;
     /** The pictures of the page, in drawing order (the last is on top), found in the same pass as the text. */
-    public List<com.sphere.components.spdf.render.PageImage> images = List.of();
+    public List<com.sphere.core.commands.components.spdf.render.PageImage> images = List.of();
 
     PageText(List<TextGlyph> glyphs, List<TextLine> lines, List<TextBlock> blocks, double bodySize) {
         this.glyphs = glyphs;

@@ -1,4 +1,4 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -113,9 +113,11 @@ final class Widgets {
 
     /** A swatch button: shows a color, opens a palette (document colors first). */
     static final class ColorButton extends JButton {
+        private static final long serialVersionUID = 1L;
+
         private Color color;
-        private final IntConsumer onPick;
-        java.util.function.Supplier<List<Integer>> documentColors = List::of;
+        private final transient IntConsumer onPick;
+        transient java.util.function.Supplier<List<Integer>> documentColors = List::of;
 
         ColorButton(Color initial, String tip, IntConsumer onPick) {
             this.color = initial;

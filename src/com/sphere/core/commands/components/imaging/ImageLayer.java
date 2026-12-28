@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import java.awt.AlphaComposite;
 import java.awt.Composite;

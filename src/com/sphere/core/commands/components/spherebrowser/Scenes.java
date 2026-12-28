@@ -1,14 +1,14 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.rootview.RootGraph;
-import com.sphere.components.rootview.RootGraph2D;
-import com.sphere.components.rootview.RootHistogram;
-import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootGraph;
+import com.sphere.core.commands.components.rootview.RootGraph2D;
+import com.sphere.core.commands.components.rootview.RootHistogram;
+import com.sphere.core.commands.components.rootview.RootScene;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
 
 /**
  * Scenes made here rather than read: an object of a .root file read without
@@ -77,15 +77,15 @@ final class Scenes {
     /* ------------------------------------------------------------------ */
 
     static Hist hist(RootHistogram r) {
-        return com.sphere.components.rootview.RootCanvasScene.hist(r);
+        return com.sphere.core.commands.components.rootview.RootCanvasScene.hist(r);
     }
 
     static Graph graph(RootGraph r) {
-        return com.sphere.components.rootview.RootCanvasScene.graph(r);
+        return com.sphere.core.commands.components.rootview.RootCanvasScene.graph(r);
     }
 
     static Graph2D graph2d(RootGraph2D r) {
-        return com.sphere.components.rootview.RootCanvasScene.graph2d(r);
+        return com.sphere.core.commands.components.rootview.RootCanvasScene.graph2d(r);
     }
 
     /** The first histogram of a pad, or of the canvas's pads, for the analysis. */

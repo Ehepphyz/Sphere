@@ -1,6 +1,6 @@
 package com.sphere.core.geant4;
 
-import com.sphere.components.rootview.RootColors;
+import com.sphere.core.commands.components.rootview.RootColors;
 import com.sphere.core.rootio.ObjectWriter;
 import com.sphere.core.rootio.RFileWriter;
 import com.sphere.core.rootio.RList;
@@ -84,7 +84,7 @@ public final class TGeoWriter {
             return;
         }
         try (com.sphere.core.rootio.RootIO io = com.sphere.core.rootio.RootIO.open(Path.of(args[1]))) {
-            final com.sphere.components.rootview.RootKey k = io.file().streamerInfoKey();
+            final com.sphere.core.commands.components.rootview.RootKey k = io.file().streamerInfoKey();
             final byte[] list = io.file().payload(k);
             try (java.io.DataOutputStream out = new java.io.DataOutputStream(Files.newOutputStream(Path.of(args[2])))) {
                 out.writeInt(io.file().getFormatVersion());
@@ -130,21 +130,21 @@ public final class TGeoWriter {
         final ObjectWriter writer = new ObjectWriter(ref.streamers, Set.of(), STL_VERSION);
         final Path part = file.resolveSibling(file.getFileName() + ".part");
         try {
-            final RFileWriter w = new RFileWriter(part, file.getFileName().toString(), "", ref.fileVersion, 101,
-                ref.list, ref.keylen);
-            try {
-                w.writeObject("TGeoManager", manager.string("fName"), manager.string("fTitle"), keylen -> {
-                    final WBuffer buf = new WBuffer(keylen);
-                    // TKey::Streamer: the object a key holds is known under tag 1, for its members pointing back
-                    buf.mapObject(manager, 1L);
-                    writer.writeClass(buf, "TGeoManager", manager);
-                    return buf.toByteArray();
-                });
-            } catch (RuntimeException e) {
-                w.abandon();
-                throw new IOException("the geometry could not be written as ROOT: " + e.getMessage(), e);
+            try (RFileWriter w = new RFileWriter(part, file.getFileName().toString(), "", ref.fileVersion, 101,
+                ref.list, ref.keylen)) {
+                try {
+                    w.writeObject("TGeoManager", manager.string("fName"), manager.string("fTitle"), keylen -> {
+                        final WBuffer buf = new WBuffer(keylen);
+                        // TKey::Streamer: the object a key holds is known under tag 1, for its members pointing back
+                        buf.mapObject(manager, 1L);
+                        writer.writeClass(buf, "TGeoManager", manager);
+                        return buf.toByteArray();
+                    });
+                } catch (RuntimeException e) {
+                    w.abandon();
+                    throw new IOException("the geometry could not be written as ROOT: " + e.getMessage(), e);
+                }
             }
-            w.close();
             Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
         } finally {
             Files.deleteIfExists(part);

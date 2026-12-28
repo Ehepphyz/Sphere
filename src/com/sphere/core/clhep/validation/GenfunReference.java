@@ -637,7 +637,7 @@ public final class GenfunReference extends Reference {
         {
             final Gaussian g = new Gaussian();
             { final double v = sym(1.0); g.mean().setValue(v); }
-            final ParamToArgAdaptor<Gaussian> f = new ParamToArgAdaptor<>(g, Gaussian::sigma);
+            final ParamToArgAdaptor<Gaussian> f = new ParamToArgAdaptor<>(g, Gaussian::copy, Gaussian::sigma);
             { final double v = pos(1.0, 0.5); f.scaleFactor().setValue(v); }
             i("p2a.dim", f.dimensionality());
             for (int k = 0; k < 5; k++) {
@@ -649,7 +649,7 @@ public final class GenfunReference extends Reference {
             d("p2a.bad", f.call(arg3(1.0, 1.0, 1.0)));
             final ParamToArgAdaptor<Gaussian> fc = new ParamToArgAdaptor<>(f);
             d("p2a.copy", fc.call(arg2(0.5, 1.5)));
-            final DoubleParamToArgAdaptor<Gaussian> f2 = new DoubleParamToArgAdaptor<>(g, Gaussian::mean, Gaussian::sigma);
+            final DoubleParamToArgAdaptor<Gaussian> f2 = new DoubleParamToArgAdaptor<>(g, Gaussian::copy, Gaussian::mean, Gaussian::sigma);
             { final double v = pos(1.0, 0.5); f2.scaleFactor0().setValue(v); }
             { final double v = pos(1.0, 0.5); f2.scaleFactor1().setValue(v); }
             for (int k = 0; k < 5; k++) {
@@ -660,7 +660,7 @@ public final class GenfunReference extends Reference {
             final Variable X = new Variable(0, 2);
             final Variable Y = new Variable(1, 2);
             final AbsFunction pexp = AbsFunction.plus(0.5, Y.times(Y));
-            final SymToArgAdaptor<Gaussian> f3 = new SymToArgAdaptor<>(g, X, Gaussian::sigma, pexp);
+            final SymToArgAdaptor<Gaussian> f3 = new SymToArgAdaptor<>(g, Gaussian::copy, X, Gaussian::sigma, pexp);
             i("s2a.dim", f3.dimensionality());
             for (int k = 0; k < 5; k++) {
                 final double a = sym(3.0);

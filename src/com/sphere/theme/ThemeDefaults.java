@@ -21,12 +21,11 @@ public final class ThemeDefaults {
     /**
      * Retrieves a cached painter instance or creates a new one if missing.
      */
-    @SuppressWarnings("unchecked")
-    private static <T extends javax.swing.Painter<JComponent>> T getOrCreatePainter(
+    private static javax.swing.Painter<JComponent> getOrCreatePainter(
             String key,
-            java.util.function.Supplier<T> supplier
+            java.util.function.Supplier<? extends javax.swing.Painter<JComponent>> supplier
     ) {
-        return (T) painterCache.computeIfAbsent(key, k -> supplier.get());
+        return painterCache.computeIfAbsent(key, k -> supplier.get());
     }
 
     /**

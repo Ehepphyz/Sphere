@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
@@ -29,6 +29,7 @@ import java.awt.image.BufferedImage;
  * back without reading the file or the backend again.
  */
 public final class RootGallery extends ViewSurface {
+    private static final long serialVersionUID = 1L;
 
     /** Told which plot was picked, so the viewer can draw it again. */
     public interface PickListener {
@@ -72,7 +73,7 @@ public final class RootGallery extends ViewSurface {
     private final JLabel empty = new JLabel("Plots you draw are kept here",
                                             SwingConstants.CENTER);
 
-    private PickListener pickListener;
+    private transient PickListener pickListener;
 
     public RootGallery() {
         super(new BorderLayout(), false);
@@ -146,7 +147,7 @@ public final class RootGallery extends ViewSurface {
      */
     public static java.awt.image.BufferedImage thumbnailOf(java.io.File file) {
         final java.awt.image.BufferedImage preview =
-            com.sphere.components.imaging.ImageFileIO.readPreview(file, THUMB_WIDTH);
+            com.sphere.core.commands.components.imaging.ImageFileIO.readPreview(file, THUMB_WIDTH);
         return preview == null ? null : fit(preview);
     }
 
@@ -248,6 +249,7 @@ public final class RootGallery extends ViewSurface {
 
     private static final class ThumbnailRenderer extends JLabel
             implements ListCellRenderer<Entry> {
+        private static final long serialVersionUID = 1L;
 
         ThumbnailRenderer() {
             setOpaque(true);

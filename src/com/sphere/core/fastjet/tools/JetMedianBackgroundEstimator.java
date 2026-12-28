@@ -21,7 +21,7 @@ import java.util.List;
  * fastjet::JetMedianBackgroundEstimator, with sigma from the one-sigma
  * quantile and rho_m from the transverse-mass density.
  */
-public class JetMedianBackgroundEstimator extends BackgroundEstimatorBase {
+public final class JetMedianBackgroundEstimator extends BackgroundEstimatorBase {
 
     static {
         Citations.use("rho"); // listed in the console's Citations menu once used

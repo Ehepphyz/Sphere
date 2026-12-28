@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.bridge.Bridge;
 import com.sphere.core.ml.GraphCompiler;
@@ -41,8 +41,8 @@ final class ModelInsertDialog extends JDialog {
     private static final long serialVersionUID = 1L;
     private static final String SUFFIX = ".sng.spx";
 
-    private final Path application;
-    private final BiConsumer<String, String> inserted;
+    private final transient Path application;
+    private final transient BiConsumer<String, String> inserted;
     private final DefaultListModel<String> names = new DefaultListModel<>();
     private final JList<String> list = new JList<>(names);
     private final JTextArea details = new JTextArea(7, 56);

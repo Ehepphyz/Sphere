@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.rootbackend.RootDemos;
 import com.sphere.core.rootbackend.RootDemos.Demo;
 import com.sphere.core.rootbackend.RootDemos.Outcome;
@@ -53,7 +53,7 @@ final class RootDemoCommands {
         CommandDefinitions.register(":root browser", "Sphere's TBrowser: demos' canvases live in 3D, pictures, "
             + ".root files, analysis (as new TBrowser). Usage: :root browser [file.root|scene.sphere.json|picture ...]",
             RootDemoCommands::browser);
-        com.sphere.components.spherebrowser.SphereBrowser.demoLauncher = () -> RootDemoBar.show(RootDemos.demos());
+        com.sphere.core.commands.components.spherebrowser.SphereBrowser.demoLauncher = () -> RootDemoBar.show(RootDemos.demos());
         CommandDefinitions.register(":root canvas formats", "The formats the canvases reach the Plots tab in. "
             + "Usage: :root canvas formats [png] [svg] [jpg] [tiff] [gif] | none", RootDemoCommands::formats);
     }
@@ -125,7 +125,7 @@ final class RootDemoCommands {
             if (Files.exists(p)) paths.add(p);
             else AppLogger.warn("No such file: " + p);
         }
-        com.sphere.components.spherebrowser.SphereBrowser.open(paths);
+        com.sphere.core.commands.components.spherebrowser.SphereBrowser.open(paths);
         AppLogger.result("Sphere's TBrowser opened: demos' canvases live in 3D, pictures, .root files, analysis.");
     }
 
@@ -145,7 +145,7 @@ final class RootDemoCommands {
                 report(o, true);
                 for (Path p : o.pictures()) RootPlotsPanel.showFile(p.toFile());
                 if (!o.scenes().isEmpty() || !o.pictures().isEmpty()) {
-                    com.sphere.components.spherebrowser.SphereBrowser.showDemo(o.demo().label(), o.scenes(),
+                    com.sphere.core.commands.components.spherebrowser.SphereBrowser.showDemo(o.demo().label(), o.scenes(),
                         o.pictures());
                 }
             });

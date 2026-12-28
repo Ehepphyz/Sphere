@@ -19,12 +19,11 @@ import java.util.TreeMap;
  * cross sections and a PDF summary. An event group gives one event per
  * subevent, all with the same number.
  */
-public class ReaderLHEF extends Reader {
+public final class ReaderLHEF extends Reader {
 
     private LHEF.Reader reader;
     private HEPRUPAttribute hepr;
     private int neve;
-    private boolean failedState;
     private final ArrayDeque<GenEvent> storage = new ArrayDeque<>();
 
     public ReaderLHEF(Path filename) {
@@ -62,7 +61,6 @@ public class ReaderLHEF extends Reader {
 
     private void init() {
         neve = 0;
-        failedState = false;
         hepr = new HEPRUPAttribute();
         hepr.heprup = new LHEF.HEPRUP(reader.heprup);
         hepr.tags = LHEF.XMLTag.findXMLTags(reader.headerBlock + reader.initComments);

@@ -108,8 +108,8 @@ public class HeadTailPlugin implements CommandRouter.CommandPlugin {
             @Override
             protected Void doInBackground() {
                 try {
-                    if (finalTail) publishTail(finalFile, finalCount, this::publish);
-                    else publishHead(finalFile, finalCount, this::publish);
+                    if (finalTail) publishTail(finalFile, finalCount, line -> publish(line));
+                    else publishHead(finalFile, finalCount, line -> publish(line));
                 } catch (IOException e) {
                     publish("[!] " + e.getMessage());
                 }

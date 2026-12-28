@@ -1,7 +1,7 @@
 package com.sphere.core.rootlab.suites;
 
-import com.sphere.components.rootview.RootFile;
-import com.sphere.components.rootview.RootHistogram;
+import com.sphere.core.commands.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootHistogram;
 import com.sphere.core.rootio.HttpRangeChannel;
 import com.sphere.core.rootio.RBuffer;
 import com.sphere.core.rootio.RObject;

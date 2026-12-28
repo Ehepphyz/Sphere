@@ -1,9 +1,9 @@
 package com.sphere.core.julia;
 
-import com.sphere.components.variables.PythonProbe;
-import com.sphere.components.variables.VariableSources;
-import com.sphere.components.variables.VariableStore;
-import com.sphere.components.variables.VariablesPanel;
+import com.sphere.core.commands.components.variables.PythonProbe;
+import com.sphere.core.commands.components.variables.VariableSources;
+import com.sphere.core.commands.components.variables.VariableStore;
+import com.sphere.core.commands.components.variables.VariablesPanel;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 

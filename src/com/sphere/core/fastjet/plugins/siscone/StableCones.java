@@ -170,7 +170,7 @@ class StableCones extends Vicinity {
     private void testConeCocircular(Cmomentum borderlessCone, List<Cmomentum> borderList) {
         final List<BorderStore> borderVect = new ArrayList<>(borderList.size());
         for (Cmomentum m : borderList) borderVect.add(new BorderStore(m, centre.eta, centre.phi));
-        StdAlgorithms.sort(borderVect, (a, b) -> a.angle < b.angle);
+        StdAlgorithms.sort(borderVect, BorderStore[]::new, (a, b) -> a.angle < b.angle);
         final int size = borderVect.size();
         int start = 0;
         final int end = 0;

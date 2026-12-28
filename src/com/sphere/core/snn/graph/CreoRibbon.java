@@ -45,14 +45,14 @@ final class CreoRibbon extends JPanel {
     private final JPanel top = new JPanel(new BorderLayout());
     private final JPanel tabStrip = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JPanel cards = new JPanel(new CardLayout());
-    private final Map<String, JLabel> tabs = new LinkedHashMap<>();
-    private final Map<String, JPanel> pages = new LinkedHashMap<>();
+    private final transient Map<String, JLabel> tabs = new LinkedHashMap<>();
+    private final transient Map<String, JPanel> pages = new LinkedHashMap<>();
     /** The commands that are on or off (a tool, a display), each with what says whether it is on now. */
-    private final Map<GraphWindow.Flat, BooleanSupplier> toggles = new LinkedHashMap<>();
+    private final transient Map<GraphWindow.Flat, BooleanSupplier> toggles = new LinkedHashMap<>();
     private final JLabel brand = new JLabel();
     private String page;
     /** What the green File tab opens under itself, as Creo's File menu (null: its page alone). */
-    private java.util.function.Consumer<JComponent> fileMenu;
+    private transient java.util.function.Consumer<JComponent> fileMenu;
 
     CreoRibbon(String title) {
         super(new BorderLayout());
@@ -248,7 +248,7 @@ final class CreoRibbon extends JPanel {
     }
 
     /** A command that is on or off: framed while 'on' says so (see {@link #refresh}). */
-    <T extends GraphWindow.Flat> T toggle(T b, BooleanSupplier on) {
+    GraphWindow.Flat toggle(GraphWindow.Flat b, BooleanSupplier on) {
         toggles.put(b, on);
         b.on = on.getAsBoolean();
         return b;

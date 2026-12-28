@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Define;
 import com.sphere.core.geant4.Geometry;
@@ -43,18 +43,16 @@ final class LibraryPanels {
 
     static final class Materials extends JPanel {
         private static final long serialVersionUID = 1L;
-        private final EditorModel model;
+        private final transient EditorModel model;
         private final JTextField filter = new JTextField();
-        private final List<Material> shown = new ArrayList<>();
+        private final transient List<Material> shown = new ArrayList<>();
         private final AbstractTableModel tm;
         private final JTable table;
         private final JLabel current = new JLabel();
-        private final Consumer<String> console;
 
         Materials(EditorModel model, Consumer<String> console) {
             super(new BorderLayout(0, 4));
             this.model = model;
-            this.console = console;
             tm = new AbstractTableModel() {
                 private static final long serialVersionUID = 1L;
                 final String[] cols = {"Material", "Density", "X0", "Lambda I"};
@@ -225,8 +223,8 @@ final class LibraryPanels {
 
     static final class Variables extends JPanel {
         private static final long serialVersionUID = 1L;
-        private final EditorModel model;
-        private final List<Define> list = new ArrayList<>();
+        private final transient EditorModel model;
+        private final transient List<Define> list = new ArrayList<>();
         private final AbstractTableModel tm;
         private final JTable table;
 

@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import com.sphere.fonts.FontLoader;
 import com.sphere.theme.ThemeManager;
@@ -35,9 +35,10 @@ import java.util.Map;
  * from and written back to the project's own .workflow file.
  */
 public final class ModuleSettingsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final String module;
-    private final Path projectDirectory;
+    private final transient Path projectDirectory;
 
     private final JCheckBox useModule;
     private final JTextField folderField;
@@ -47,7 +48,7 @@ public final class ModuleSettingsPanel extends JPanel {
     /** What the file held when the tab opened, so an untouched file is left alone. */
     private String loadedContent;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public ModuleSettingsPanel(String module, String caption, File projectDirectory,
                                String defaultFolder, String defaultFile,

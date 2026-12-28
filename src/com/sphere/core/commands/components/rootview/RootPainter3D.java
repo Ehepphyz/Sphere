@@ -1,10 +1,10 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootPadPainter.View;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootPadPainter.View;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -32,8 +32,24 @@ final class RootPainter3D {
     private RootPainter3D() {
     }
 
-    /** A face or a mark, projected, with how far it is from the viewer. */
-    private record Poly(Path2D shape, double depth, Color fill, Color edge) {
+    /** A face or a mark, projected, with how far it is from the viewer; a face's corners in the cube (a mark's: none). */
+    private record Poly(Path2D shape, double depth, Color fill, Color edge, double[]... corners) {
+    }
+
+    /** A surface, or boxes, as they were painted: the faces, the nearest last, for what the mouse is on. */
+    record Relief(List<Poly> faces, Projection pr, Ranges r) {
+
+        /** The x and y of the point of the surface that a point of the pad is on; null beside it. */
+        double[] at(double sx, double sy) {
+            for (int k = faces.size() - 1; k >= 0; k--) {
+                final double[][] c = faces.get(k).corners;
+                for (int t = 2; t < c.length; t++) {
+                    final double[] on = inside(sx, sy, pr, c[0], c[t - 1], c[t]);
+                    if (on != null) return new double[]{r.x0 + (on[0] + 1) / 2 * (r.x1 - r.x0), r.y0 + (on[1] + 1) / 2 * (r.y1 - r.y0)};
+                }
+            }
+            return null;
+        }
     }
 
     /** The view: rotation, scale and center, from the cube [-1,1]^3 to the screen. */
@@ -104,6 +120,7 @@ final class RootPainter3D {
             } else {
                 lego(polys, pr, h, r, o, colors);
             }
+            view.relief = new Relief(polys, pr, r);
         } else if (main instanceof Hist h && h.dim == 3) {
             boxes(polys, pr, h, r, o, colors);
         } else if (main instanceof Graph2D g2) {
@@ -124,6 +141,18 @@ final class RootPainter3D {
         g.setStroke(new BasicStroke(1f));
         if (!view.hideAxes3D) axes(g, box, pr, r, main, view);
         if (palette) paletteBar(g, area, box, colors, r.z0, r.z1, lz);
+    }
+
+    /** The x and y, in the cube, of the point of a triangle that a point of the screen is on; null outside it. */
+    private static double[] inside(double sx, double sy, Projection pr, double[] c0, double[] c1, double[] c2) {
+        final double[] a = pr.at(c0[0], c0[1], c0[2]);
+        final double[] b = pr.at(c1[0], c1[1], c1[2]);
+        final double[] c = pr.at(c2[0], c2[1], c2[2]);
+        final double det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+        final double v = ((sx - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (sy - a[1])) / det;
+        final double w = ((b[0] - a[0]) * (sy - a[1]) - (sx - a[0]) * (b[1] - a[1])) / det;
+        if (!(v >= 0 && w >= 0 && v + w <= 1)) return null;
+        return new double[]{c0[0] + v * (c1[0] - c0[0]) + w * (c2[0] - c0[0]), c0[1] + v * (c1[1] - c0[1]) + w * (c2[1] - c0[1])};
     }
 
     /* ------------------------------------------------------------------ */
@@ -504,13 +533,17 @@ final class RootPainter3D {
         final double len = Math.max(1e-9, Math.hypot(mx, my));
         final double ox = mx / len;
         final double oy = my / len;
-        for (double t : ticks) {
-            final double n = norm.apply(t);
+        final String[] labels = RootPadPainter.tickLabels(ticks, log);
+        double[] before = null; // where the last number is
+        for (int i = 0; i < ticks.length; i++) {
+            final double n = norm.apply(ticks[i]);
             if (n < -1.0001 || n > 1.0001) continue;
             final double[] c = place.at(n);
             final double[] p = pr.at(c[0], c[1], c[2]);
             g.draw(new Line2D.Double(p[0], p[1], p[0] + 5 * ox, p[1] + 5 * oy));
-            final String s = RootPadPainter.tickLabel(t, ticks, log);
+            final String s = labels[i];
+            if (s.isEmpty() || log && before != null && Math.hypot(p[0] - before[0], p[1] - before[1]) < fm.getAscent()) continue;
+            before = p;
             final double lx = p[0] + 11 * ox + (ox < -0.3 ? -fm.stringWidth(s) : ox > 0.3 ? 0 : -fm.stringWidth(s) / 2.0);
             final double ly = p[1] + 11 * oy + (oy > 0.3 ? fm.getAscent() : oy < -0.3 ? 0 : fm.getAscent() / 2.0);
             g.drawString(s, (float) lx, (float) ly);
@@ -552,11 +585,16 @@ final class RootPainter3D {
         g.setFont(RootPadPainter.labelFont(box));
         final FontMetrics fm = g.getFontMetrics();
         final double[] ticks = RootPadPainter.ticks(z0, z1, lz);
-        for (double t : ticks) {
+        final String[] labels = RootPadPainter.tickLabels(ticks, lz);
+        double before = Double.POSITIVE_INFINITY; // where the last number is
+        for (int i = 0; i < ticks.length; i++) {
+            final double t = ticks[i];
             final double f = lz ? (Math.log10(t) - Math.log10(z0)) / (Math.log10(z1) - Math.log10(z0)) : (t - z0) / (z1 - z0);
             final int y = top + h - (int) Math.round(f * h);
             g.drawLine(x + w - 3, y, x + w, y);
-            g.drawString(RootPadPainter.tickLabel(t, ticks, lz), x + w + 3, y + fm.getAscent() / 2 - 1);
+            if (labels[i].isEmpty() || lz && before - y < fm.getAscent()) continue;
+            before = y;
+            g.drawString(labels[i], x + w + 3, y + fm.getAscent() / 2 - 1);
         }
     }
 
@@ -574,7 +612,7 @@ final class RootPainter3D {
             depth += p[2];
         }
         path.closePath();
-        polys.add(new Poly(path, depth / corners.length, fill, edge));
+        polys.add(new Poly(path, depth / corners.length, fill, edge, corners));
     }
 
     private static Path2D dot(double x, double y, double r) {

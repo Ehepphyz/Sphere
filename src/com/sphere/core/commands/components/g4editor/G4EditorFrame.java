@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.BooleanSolid;
 import com.sphere.core.geant4.CppExport;
@@ -13,11 +13,11 @@ import com.sphere.core.geant4.Relations;
 import com.sphere.core.geant4.Script;
 import com.sphere.core.geant4.TGeoReader;
 import com.sphere.core.geant4.Templates;
+import com.sphere.utils.FileLists;
 
 import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
 import javax.swing.Icon;
-import javax.swing.JButton;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -74,25 +74,25 @@ public final class G4EditorFrame extends JFrame {
     private static final long serialVersionUID = 1L;
     private static G4EditorFrame shared;
 
-    private final EditorModel model;
+    private final transient EditorModel model;
     private final Viewport vp;
     private final ModelTree tree;
     private final PropertySheet props;
     private final ConsolePanel console = new ConsolePanel();
     private final AnalysisPanel analysis;
-    private final ClashWatch clashes;
+    private final transient ClashWatch clashes;
     private final RunPanel runPanel;
     /** Physics Live: the beam's physics on the drawing, and its panel of the beam, the layers and goals. */
-    private final SphereLive live;
-    private final Script script;
+    private final transient SphereLive live;
+    private final transient Script script;
     private final JLabel status = new JLabel(" ");
     private final JLabel hover = new JLabel(" ");
     private final JTabbedPane bottom = new JTabbedPane();
-    private final List<AbstractButton> toolButtons = new ArrayList<>();
+    private final transient List<AbstractButton> toolButtons = new ArrayList<>();
     /** The tool buttons by the name the keys, the menus and the console's "tool" command use. */
-    private final java.util.Map<String, AbstractButton> toolNamed = new java.util.LinkedHashMap<>();
+    private final transient java.util.Map<String, AbstractButton> toolNamed = new java.util.LinkedHashMap<>();
     private final JComboBox<String> materialBox = new JComboBox<>();
-    private final Function<String, String> settings;
+    private final transient Function<String, String> settings;
     private JSplitPane centerSplit;
     /** The drawing's share of the height is saved once the one of the last session is back, not before. */
     private boolean splitRestored;
@@ -115,7 +115,7 @@ public final class G4EditorFrame extends JFrame {
     private final JComboBox<String> planeBox = new JComboBox<>(new String[] {"XY", "XZ", "YZ"});
     private final JTextField offsetField = new JTextField("0", 5);
     /** The files opened and saved last, most recent first (kept across sessions). */
-    private static final Preferences PREFS = Preferences.userNodeForPackage(G4EditorFrame.class);
+    private static final Preferences PREFS = com.sphere.utils.KeptSettings.of(G4EditorFrame.class);
     private static final int MAX_RECENT = 12;
 
     public G4EditorFrame(Path file, Function<String, String> settings) {
@@ -881,7 +881,7 @@ public final class G4EditorFrame extends JFrame {
     }
 
     /** What Copy took: the names of the placements, which Paste copies. */
-    private final List<String> clipboard = new ArrayList<>();
+    private final transient List<String> clipboard = new ArrayList<>();
 
     private void copySelection() {
         clipboard.clear();
@@ -2056,10 +2056,9 @@ public final class G4EditorFrame extends JFrame {
             }
 
             @Override
-            @SuppressWarnings("unchecked")
             public boolean importData(TransferSupport s) {
                 try {
-                    final List<File> files = (List<File>) s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
+                    final List<File> files = FileLists.of(s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor));
                     final List<Path> geos = new ArrayList<>();
                     for (File f : files) {
                         if (f.isFile() && GeometryFiles.isGeometryFile(f.toPath())) {

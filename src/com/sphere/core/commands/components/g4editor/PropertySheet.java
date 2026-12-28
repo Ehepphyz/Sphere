@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.BBox;
 import com.sphere.core.geant4.Define;
@@ -74,9 +74,9 @@ final class PropertySheet extends JPanel {
         }
     }
 
-    private final EditorModel model;
-    private final Script script;
-    private final List<Prop> rows = new ArrayList<>();
+    private final transient EditorModel model;
+    private final transient Script script;
+    private final transient List<Prop> rows = new ArrayList<>();
     private final Table tableModel = new Table();
     private final JTable table = new JTable(tableModel);
     private final JLabel title = new JLabel(" ");
@@ -275,7 +275,6 @@ final class PropertySheet extends JPanel {
                 () -> Units.best(m.radiationLength(), Units.Category.LENGTH), () -> ""));
             rows.add(new Prop("Measured", "Interaction length", null, null, Kind.READONLY,
                 () -> Units.best(m.nuclearInteractionLength(), Units.Category.LENGTH), () -> ""));
-            final Vec3 sz = e.size();
             final double thin = s.thickness();
             rows.add(new Prop("Measured", "Thickness in X0", null, null, Kind.READONLY,
                 () -> String.format("%.4g X0  (%.3g %%)", thin / m.radiationLength(), 100 * thin / m.radiationLength()), () -> ""));
@@ -457,7 +456,7 @@ final class PropertySheet extends JPanel {
     /** The editor fits the row: text, a checkbox, a material list, a color chooser. */
     private final class Editor extends AbstractCellEditor implements TableCellEditor {
         private static final long serialVersionUID = 1L;
-        private TableCellEditor delegate;
+        private transient TableCellEditor delegate;
 
         public Object getCellEditorValue() {
             return delegate == null ? null : delegate.getCellEditorValue();

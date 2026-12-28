@@ -6,7 +6,7 @@ import com.sphere.core.mathcore.MathError;
  * ROOT::Fit::ParameterSettings: a fit parameter, its name, value and step,
  * whether it is fixed, and its limits.
  */
-public class ParameterSettings {
+public final class ParameterSettings {
 
     private double fValue = 0.0;
     private double fStepSize = 0.1;

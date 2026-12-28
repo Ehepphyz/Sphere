@@ -44,7 +44,7 @@ import java.util.regex.*;
  * Orchestrates command routing, mode management, and sandboxed process execution.
  * Integrated with Directory Stack, History, Autocomplete, Plugin management, and Hybrid Parsing.
  */
-public class CommandRouter {
+public final class CommandRouter {
 
     public interface CommandPlugin {
         String getName();
@@ -52,7 +52,6 @@ public class CommandRouter {
         void execute(String input);
     }
 
-    private static final Pattern ENGINE_PATTERN = Pattern.compile("^(?:::|:)([A-Za-z0-9._-]+)");
     private static final Pattern SNIPPET_PATTERN = Pattern.compile("\\[@\\s*(.*?)\\s*\\]");
 
     private final Map<String, Backend> backends = new HashMap<>();
@@ -425,10 +424,6 @@ public class CommandRouter {
         return blocks;
     }
 
-    private static String extractRootPart(String input) {
-        return SNIPPET_PATTERN.matcher(input).replaceAll("").trim();
-    }
-
     /**
      * Splits a line at the [@ ... ] block. What precedes it configures the
      * interpreter or the compiler, what follows it belongs to the snippet, so
@@ -451,10 +446,6 @@ public class CommandRouter {
         String after = SNIPPET_PATTERN.matcher(input.substring(m.end()))
                                       .replaceAll("").trim();
         return new String[] { before, after };
-    }
-
-    private static ParsedCommand parseCommandString(String rootPart, List<String> snippetBlocks) {
-        return parseCommandString(rootPart, snippetBlocks, "");
     }
 
     private static ParsedCommand parseCommandString(String rootPart,
@@ -979,7 +970,7 @@ public class CommandRouter {
                 cppBackend.executeSource(source, compileFlags, runtimeArgs, false, null);
                 // The run is over, so anything it wrote down is final.
                 try {
-                    com.sphere.components.variables.VariablesPanel.instance().reread();
+                    com.sphere.core.commands.components.variables.VariablesPanel.instance().reread();
                 } catch (RuntimeException unreadable) {
                     AppLogger.error("Could not read the variables of this run: "
                                     + unreadable);
@@ -1039,7 +1030,7 @@ public class CommandRouter {
                 rootCommand = com.sphere.core.rootbackend.RootMacroLauncher.command(root,
                     pc.macroTokens, pc.snippetTokens.get(0),
                     pc.snippetTokens.subList(1, pc.snippetTokens.size()), rootLaunchers,
-                    com.sphere.components.rootview.RootPlotsPanel.plotsFolder());
+                    com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder());
             } catch (IOException unwritable) {
                 AppLogger.error("Could not prepare the ROOT macro: " + unwritable.getMessage());
                 return;
@@ -1086,12 +1077,12 @@ public class CommandRouter {
                     // same exit code. The wrapper's file goes after the interpreter's
                     // own options and before the script, where a script would go.
                     if ("py".equalsIgnoreCase(pc.languageOrApp)
-                        && com.sphere.components.variables.PythonProbe.isWrapping()
+                        && com.sphere.core.commands.components.variables.PythonProbe.isWrapping()
                         && !program.isEmpty()
                         && isScriptHere(program.get(0))
                         && !interpreterOptions.contains("-c")
                         && !interpreterOptions.contains("-m")) {
-                        cmd.addAll(com.sphere.components.variables.PythonProbe.launcher());
+                        cmd.addAll(com.sphere.core.commands.components.variables.PythonProbe.launcher());
                     }
                     cmd.addAll(program);
                 } else if (rootCommand != null) {
@@ -1238,9 +1229,9 @@ public class CommandRouter {
                 // to be a Fortran binary as a Python script.
                 try {
                     final String variables =
-                        com.sphere.components.variables.PythonProbe.folder();
+                        com.sphere.core.commands.components.variables.PythonProbe.folder();
                     if (variables != null) {
-                        env.put(com.sphere.components.variables.PythonProbe
+                        env.put(com.sphere.core.commands.components.variables.PythonProbe
                                     .FOLDER_VARIABLE, variables);
                     }
                 } catch (RuntimeException unreachable) {
@@ -1287,7 +1278,7 @@ public class CommandRouter {
                         status, memory.peakKilobytes(), false));
 
                 try {
-                    com.sphere.components.variables.VariablesPanel.instance().reread();
+                    com.sphere.core.commands.components.variables.VariablesPanel.instance().reread();
                 } catch (RuntimeException unreadable) {
                     AppLogger.error("Could not read the variables of this run: "
                                     + unreadable);
@@ -1320,7 +1311,7 @@ public class CommandRouter {
      * Returns null when the line is anything else.
      */
     private List<String> plainPythonRun(String rawInput) {
-        if (rawInput == null || !com.sphere.components.variables.PythonProbe.isWrapping()) {
+        if (rawInput == null || !com.sphere.core.commands.components.variables.PythonProbe.isWrapping()) {
             return null;
         }
         for (char c : new char[] {'|', '&', ';', '<', '>', '$', '`', '*', '?', '\n'}) {
@@ -1349,7 +1340,7 @@ public class CommandRouter {
 
         List<String> command = new ArrayList<>();
         command.add(tokens.get(0));
-        command.addAll(com.sphere.components.variables.PythonProbe.launcher());
+        command.addAll(com.sphere.core.commands.components.variables.PythonProbe.launcher());
         command.addAll(tokens.subList(script, tokens.size()));
         return command;
     }

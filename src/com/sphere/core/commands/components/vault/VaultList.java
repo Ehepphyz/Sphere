@@ -1,6 +1,6 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
-import com.sphere.components.vault.VaultQuery.Hit;
+import com.sphere.core.commands.components.vault.VaultQuery.Hit;
 
 import javax.swing.DefaultListModel;
 import javax.swing.JComponent;
@@ -27,6 +27,7 @@ import java.awt.geom.RoundRectangle2D;
  * the file uses. A row under the mouse shows a run button where the age was.
  */
 final class VaultList extends JList<Hit> {
+    private static final long serialVersionUID = 1L;
 
     static final int ROW = 46;
     private static final int PLAY = 26;
@@ -39,7 +40,7 @@ final class VaultList extends JList<Hit> {
         String emptyHint();
     }
 
-    private final Host host;
+    private final transient Host host;
     private int hover = -1;
     private boolean hoverPlay;
 
@@ -160,7 +161,9 @@ final class VaultList extends JList<Hit> {
     // ---- one row ------------------------------------------------------------------
 
     private final class Cell extends JComponent implements ListCellRenderer<Hit> {
-        private Hit hit;
+        private static final long serialVersionUID = 1L;
+
+        private transient Hit hit;
         private boolean selected;
         private boolean hovered;
         private boolean focused;

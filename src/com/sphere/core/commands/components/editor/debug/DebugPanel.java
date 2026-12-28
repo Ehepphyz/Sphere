@@ -1,11 +1,11 @@
-package com.sphere.components.editor.debug;
+package com.sphere.core.commands.components.editor.debug;
 
-import com.sphere.components.editor.BreakpointModel;
-import com.sphere.components.editor.DebugAdapter;
-import com.sphere.components.editor.EditorIcons;
-import com.sphere.components.editor.EditorState;
-import com.sphere.components.editor.EditorTheme;
-import com.sphere.components.editor.EditorWidgets;
+import com.sphere.core.commands.components.editor.BreakpointModel;
+import com.sphere.core.commands.components.editor.DebugAdapter;
+import com.sphere.core.commands.components.editor.EditorIcons;
+import com.sphere.core.commands.components.editor.EditorState;
+import com.sphere.core.commands.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.EditorWidgets;
 import com.sphere.fonts.FontLoader;
 import com.sphere.utils.SettingsManager;
 
@@ -67,6 +67,7 @@ import java.util.function.Supplier;
  * program's output, the logpoints' lines and a field that evaluates in the frame.
  */
 public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
+    private static final long serialVersionUID = 1L;
 
     /** What the panel needs from the editor around it. */
     public interface Host {
@@ -104,8 +105,8 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
     private static final char SEPARATOR = '\u001f';
     private static final int CONSOLE_LIMIT = 400_000;
 
-    private final Host host;
-    private final SettingsManager settings;
+    private final transient Host host;
+    private final transient SettingsManager settings;
 
     private final EditorWidgets.FlatButton continueButton = new EditorWidgets.FlatButton((Icon) null, "");
     private final EditorWidgets.FlatButton overButton =
@@ -135,21 +136,21 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
         new EditorWidgets.FlatField("Evaluate in the paused frame (Up/Down: history)");
     private final EditorWidgets.FlatField watchField = new EditorWidgets.FlatField("Add an expression to watch");
 
-    private DebugAdapter adapter;
+    private transient DebugAdapter adapter;
     private File sessionFile;
-    private BreakpointModel sessionBreakpoints;
+    private transient BreakpointModel sessionBreakpoints;
     /** The name the debugged program's variables appear under in the Variables tab. */
     private String debugSource;
-    private List<DebugAdapter.StackFrame> stack = List.of();
+    private transient List<DebugAdapter.StackFrame> stack = List.of();
     private int selectedFrame;
     private boolean fillingStack;
     private String reason = "";
     private boolean reasonProblem;
     /** The values of the previous stop, by frame and name: what changed since stands out. */
-    private final Map<String, String> lastValues = new HashMap<>();
-    private final List<String> watchList = new ArrayList<>();
+    private final transient Map<String, String> lastValues = new HashMap<>();
+    private final transient List<String> watchList = new ArrayList<>();
     private int watchGeneration;
-    private final List<String> history = new ArrayList<>();
+    private final transient List<String> history = new ArrayList<>();
     private int historyIndex;
 
     public DebugPanel(Host host, SettingsManager settings) {
@@ -738,8 +739,8 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
                     rebuildWatchRows();
                     // The frame is gone with the process. What the run left on disk
                     // is still true, so it takes its place rather than nothing.
-                    com.sphere.components.variables.VariableStore.clear(debugSource);
-                    com.sphere.components.variables.VariablesPanel.instance().reread();
+                    com.sphere.core.commands.components.variables.VariableStore.clear(debugSource);
+                    com.sphere.core.commands.components.variables.VariablesPanel.instance().reread();
                 }
                 default -> { }
             }
@@ -838,12 +839,12 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
         if (debugSource == null) {
             return;
         }
-        List<com.sphere.components.variables.VariableStore.Variable> held = new ArrayList<>();
+        List<com.sphere.core.commands.components.variables.VariableStore.Variable> held = new ArrayList<>();
         for (Map.Entry<String, String> entry : vars.entrySet()) {
-            held.add(new com.sphere.components.variables.VariableStore.Variable(
+            held.add(new com.sphere.core.commands.components.variables.VariableStore.Variable(
                 debugSource, entry.getKey(), "local", entry.getValue()));
         }
-        com.sphere.components.variables.VariableStore.publish(debugSource, held);
+        com.sphere.core.commands.components.variables.VariableStore.publish(debugSource, held);
     }
 
     @Override
@@ -1057,7 +1058,9 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
 
     /** Name, value and whether it changed since the last stop. */
     private static final class ValueModel extends AbstractTableModel {
-        private final List<String[]> rows = new ArrayList<>();
+        private static final long serialVersionUID = 1L;
+
+        private final transient List<String[]> rows = new ArrayList<>();
 
         void set(List<String[]> r) {
             rows.clear();
@@ -1102,6 +1105,8 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
     }
 
     private static final class ValueRenderer extends DefaultTableCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         private final ValueModel model;
 
         ValueRenderer(ValueModel model) {
@@ -1138,15 +1143,13 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
 
     /** One row per frame: its function, then where. */
     private static final class StackModel extends AbstractTableModel {
-        private List<DebugAdapter.StackFrame> frames = List.of();
+        private static final long serialVersionUID = 1L;
+
+        private transient List<DebugAdapter.StackFrame> frames = List.of();
 
         void set(List<DebugAdapter.StackFrame> f) {
             frames = List.copyOf(f);
             fireTableDataChanged();
-        }
-
-        DebugAdapter.StackFrame frame(int row) {
-            return frames.get(row);
         }
 
         @Override
@@ -1166,9 +1169,11 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
     }
 
     private static final class StackRenderer extends DefaultTableCellRenderer {
-        private final java.util.function.IntSupplier current;
+        private static final long serialVersionUID = 1L;
+
+        private final transient java.util.function.IntSupplier current;
         /** The frame shown in the editor, marked as the gutter marks the stopped line. */
-        private final Icon arrow = new EditorIcons.Glyph(12, EditorTheme::executionArrow, (g, x, y, s) -> {
+        private final transient Icon arrow = new EditorIcons.Glyph(12, EditorTheme::executionArrow, (g, x, y, s) -> {
             GeneralPath p = new GeneralPath();
             p.moveTo(x + s * 0.3f, y + s * 0.2f);
             p.lineTo(x + s * 0.8f, y + s * 0.5f);
@@ -1176,7 +1181,7 @@ public final class DebugPanel extends JPanel implements DebugAdapter.Listener {
             p.closePath();
             g.fill(p);
         });
-        private final Icon none = new EditorIcons.Glyph(12, EditorTheme::background, (g, x, y, s) -> { });
+        private final transient Icon none = new EditorIcons.Glyph(12, EditorTheme::background, (g, x, y, s) -> { });
 
         StackRenderer(java.util.function.IntSupplier current) {
             this.current = current;

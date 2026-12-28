@@ -1,4 +1,4 @@
-package com.sphere.components.editor.debug;
+package com.sphere.core.commands.components.editor.debug;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

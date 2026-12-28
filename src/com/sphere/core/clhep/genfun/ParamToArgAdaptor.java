@@ -3,6 +3,7 @@ package com.sphere.core.clhep.genfun;
 import com.sphere.core.hepmc3.cxx.StdStreams;
 
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * CLHEP's Genfun::ParamToArgAdaptor (ParamToArgAdaptor.hh, .icc): a function of one more variable, the last
@@ -13,12 +14,14 @@ public class ParamToArgAdaptor<F extends AbsFunction> extends AbsFunction {
 
     private final Parameter _scaleFactor;
     private final F _function;
+    private final UnaryOperator<F> _clone;
     private final Function<F, Parameter> _parameterFetchMethod;
 
-    /** parameterFetchMethod is the accessor of the parameter, such as {@code Gaussian::sigma}. */
-    public ParamToArgAdaptor(F function, Function<F, Parameter> parameterFetchMethod) {
+    /** clone is F's own copy(), such as {@code Gaussian::copy}, and parameterFetchMethod the accessor of the parameter, such as {@code Gaussian::sigma}. */
+    public ParamToArgAdaptor(F function, UnaryOperator<F> clone, Function<F, Parameter> parameterFetchMethod) {
         _scaleFactor = new Parameter("Sigma", 1.0, 0, 10);
-        _function = copyOf(function);
+        _clone = clone;
+        _function = clone.apply(function);
         _parameterFetchMethod = parameterFetchMethod;
         _parameterFetchMethod.apply(_function).setLowerLimit(-Double.MAX_VALUE);
         _parameterFetchMethod.apply(_function).setUpperLimit(+Double.MAX_VALUE);
@@ -27,15 +30,10 @@ public class ParamToArgAdaptor<F extends AbsFunction> extends AbsFunction {
     public ParamToArgAdaptor(ParamToArgAdaptor<F> right) {
         _scaleFactor = new Parameter(right._scaleFactor);
         _parameterFetchMethod = right._parameterFetchMethod;
-        _function = copyOf(right._function);
+        _clone = right._clone;
+        _function = _clone.apply(right._function);
         _parameterFetchMethod.apply(_function).setLowerLimit(-Double.MAX_VALUE);
         _parameterFetchMethod.apply(_function).setUpperLimit(+Double.MAX_VALUE);
-    }
-
-    /** F's clone(): every function's copy() returns its own class. */
-    @SuppressWarnings("unchecked")
-    static <F extends AbsFunction> F copyOf(F function) {
-        return (F) function.copy();
     }
 
     @Override

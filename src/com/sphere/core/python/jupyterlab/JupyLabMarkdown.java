@@ -8,10 +8,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
-import com.sphere.fonts.FontLoader;
 
 /**
  * JupyLabMarkdown

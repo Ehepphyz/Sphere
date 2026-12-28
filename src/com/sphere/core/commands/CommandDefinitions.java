@@ -39,7 +39,13 @@ public class CommandDefinitions {
         register(":edit", "Open a file for editing in the default editor", Handlers::editNfile);
         register(":scode", "Open SphereCoder, Sphere's code editor, on a file when one is given. Usage: :scode [file]  ·  :scode"
             + " feynman [process | file.feyn] [--cpp|--python|--julia|--root]: Feynman diagrams in a program one with Feynman Studio,"
-            + " both ways (':scode feynman help')", Handlers::sphereCoder);
+            + " both ways (':scode feynman help')  ·  :scode hepstats: the statistics and errors of the program's own variables",
+            Handlers::sphereCoder);
+        register(":sedit", "Open Sphere's editor of texts, LaTeX and Markdown: a ribbon, the document's tree, the pages set beside the"
+            + " text as you write, mistakes marked with their remedy, numbers that follow from others worked out again. Usage: :sedit"
+            + " [file.tex | file.md | file.bib | file.txt | file.pdf | folder] (begun from a template when missing)", SeditCommands::open);
+        register(":sedit new", "Begin a document in :sedit. Usage: :sedit new [paper | note | thesis | slides | letter | diagram |"
+            + " drawing | markdown | text]", SeditCommands::begin);
         register(":echo", "Evaluate and print runtime variables or raw terminal text output", Handlers::echoCommand);
         register(":set", "Assign or update an application runtime context variable", Handlers::setCommand);
         register(":create new", "Create a new file within the active directory", Handlers::createNew);
@@ -88,7 +94,8 @@ public class CommandDefinitions {
         register(":g4 export", "Write a complete Geant4 C++ application for a design. Usage: :g4 export <design.gdml> <folder>", G4Commands::export);
         register(":g4 do", "Run a G4editor console command on a GDML file and save it. Usage: :g4 do <design.gdml> <command>", G4Commands::doCommand);
         register(":g4 bridge", "The Geant4 engine in geantbackend/. Usage: :g4 bridge build|status|test|stop", G4Commands::bridge);
-        register(":g4 run", "Run a design in Geant4. Usage: :g4 run <design.gdml> <events> [particle] [energy]", G4Commands::run);
+        register(":g4 run", "Run a design in Geant4, from its gun or from the particles of HepMC3 events. Usage: :g4 run "
+            + "<design.gdml> <events> [particle] [energy] [B=4] [hepmc=events.hepmc3]", G4Commands::run);
         register(":g4 commands", "Geant4's UI commands (master): the directories, a directory, a command's help, or a search. Usage: :g4 commands [/dir/|/command|word]", G4Commands::uiCommands);
         register(":g4 ui", "Apply a Geant4 UI command in the engine, checked first. Usage: :g4 ui /run/verbose 1", G4Commands::ui);
         register(":g4 macro", "Check a macro against Geant4's commands: unknown commands, missing or wrong parameters. Usage: :g4 macro <file.mac>", G4Commands::macro);
@@ -391,6 +398,20 @@ public class CommandDefinitions {
         MinuitCommands.register();
         // --- Golem95 and OneLOop, translated from Fortran: one-loop integrals, each answer with the digits it can be trusted to ---
         GolemCommands.register();
+        // --- :particle, a selection-rule reasoner: why a particle lives as it does, how to make it, what an event hid ---
+        ParticleCommands.register();
+        // --- :root atlas, the invariant-mass spectrum a final state should show, from the catalog's decays; fitted, and written for RooFit ---
+        AtlasCommands.register();
+        // --- :g4 design, a calorimeter designed from what it must do: its Pareto front simulated and written as G4editor designs ---
+        DesignCommands.register();
+        // --- :g4 fate, what becomes of a particle in a design or in layers: decay, collision, stop, shower, what gets out ---
+        FateCommands.register();
+        // --- :particle generate, events of any decay or reaction the reasoner knows, written as HepMC3 and sent through Geant4 ---
+        ChainCommands.register();
+        // --- Hepstats: the statistics and error analyses of high-energy physics, everywhere in Sphere and in C++, ROOT, Python, Julia ---
+        HepstatsCommands.register();
+        // --- Sheaf: arrays whose elements are lists of any length, records, texts, from any file of events, in every language ---
+        SheafCommands.register();
         // --- ping, diag, mode and exit for the engines inside Sphere, as ROOT and Python have them ---
         EngineCommands.register();
         LhapdfCommands.register();
@@ -1138,11 +1159,6 @@ public class CommandDefinitions {
      * itself prints, so the two cannot drift apart without the tool's own
      * message drifting with it.
      */
-    private static void registerExternal(String name, String section, String description) {
-        registerExternal(name, section, description, "");
-    }
-
-    /** The same, with the usage line the tool prints when it is misused. */
     private static void registerExternal(String name, String section,
                                          String description, String usage) {
         EXTERNAL_COMMANDS.put(name, new String[] {section, description, usage});
@@ -1209,15 +1225,18 @@ public class CommandDefinitions {
      * domain, listed by :help inside "system" instead of as categories of their
      * own, in this order, each one kept together: among them :project and
      * :plots, the workbench's projects and its Plots tab, :spdf, the PDF
-     * reader and editor, :jlab, the notebook, and :feynman, Feynman Studio on
-     * its own (open, save, save-as, program, run, events...) -- tools of the
-     * workbench, not domains of physics. ":help vault" (or ":help spdf",
-     * ":help feynman") still lists one of them alone, through the start of the
+     * reader and editor, :scode, SphereCoder, :jlab, the notebook, :feynman,
+     * Feynman Studio on its own (open, save, save-as, program, run, events...),
+     * :particle, the selection-rule reasoner, :hepstats, the statistics and
+     * error analyses, :sheaf, the arrays of anything, and :snn, the Sphere
+     * Neural Network -- tools of the workbench, not domains of physics.
+     * ":help vault" (or ":help spdf", ":help hepstats", ":help sheaf",
+     * ":help snn") still lists one of them alone, through the start of the
      * command names.
      */
     private static final List<String> SYSTEM_FAMILIES =
         List.of("vault", "tools", "vars", "log", "snippet", "env", "config", "bridge", "backend", "workspace", "project",
-                "plots", "spdf", "jlab", "feynman");
+                "plots", "spdf", "sedit", "scode", "jlab", "feynman", "particle", "hepstats", "sheaf", "snn");
 
     /**
      * Families listed by :help inside another category than system, after that

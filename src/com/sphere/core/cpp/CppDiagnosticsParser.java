@@ -3,7 +3,6 @@ package com.sphere.core.cpp;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import com.sphere.utils.AppLogger;
 
 /**
  * Intelligent C++ Compiler Diagnostics Parser Engine.

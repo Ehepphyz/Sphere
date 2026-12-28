@@ -1,8 +1,8 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Paint;
@@ -49,8 +49,8 @@ public final class ShadingPaint {
             double t0 = dom == null ? 0 : dom.getDouble(0, 0);
             double t1 = dom == null ? 1 : dom.getDouble(1, 1);
             PdfArray ext = sh.getArray("Extend");
-            boolean e0 = ext != null && ext.get(0) instanceof com.sphere.components.spdf.cos.PdfBoolean b0 && b0.value;
-            boolean e1 = ext != null && ext.get(1) instanceof com.sphere.components.spdf.cos.PdfBoolean b1 && b1.value;
+            boolean e0 = ext != null && ext.get(0) instanceof com.sphere.core.commands.components.spdf.cos.PdfBoolean b0 && b0.value;
+            boolean e1 = ext != null && ext.get(1) instanceof com.sphere.core.commands.components.spdf.cos.PdfBoolean b1 && b1.value;
             int[] lut = new int[1024];
             for (int i = 0; i < lut.length; i++) {
                 double t = t0 + (t1 - t0) * i / (lut.length - 1.0);

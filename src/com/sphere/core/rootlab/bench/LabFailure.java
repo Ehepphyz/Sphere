@@ -5,8 +5,9 @@ import java.util.List;
 
 /** Thrown by a test that ran and found something wrong; the details say what. */
 public final class LabFailure extends Exception {
+    private static final long serialVersionUID = 1L;
 
-    public final List<String> details;
+    public final transient List<String> details;
 
     public LabFailure(String message) {
         this(message, List.of());

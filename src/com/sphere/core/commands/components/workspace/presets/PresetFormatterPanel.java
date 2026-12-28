@@ -1,7 +1,7 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.MinimalJson;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.MinimalJson;
 import com.sphere.utils.AppLogger;
 
 import javax.swing.*;
@@ -20,10 +20,10 @@ import java.util.Objects;
  * Visual utility tab designed to safely re-parse, index, pretty-print,
  * and beautify preset manifest files on background worker threads.
  */
-public class PresetFormatterPanel extends JPanel {
+public final class PresetFormatterPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final WorkspaceManager workspaceManager;
-    private final Path targetPresetFilePath;
+    private final transient Path targetPresetFilePath;
     private final JTextArea previewTextArea;
     private final JButton btnFormatAndSave;
 
@@ -37,7 +37,7 @@ public class PresetFormatterPanel extends JPanel {
     public PresetFormatterPanel(WorkspaceManager manager, File projectDirectory,
                                 PresetLogPanel console) {
         this.console = Objects.requireNonNull(console, "Console cannot be null.");
-        this.workspaceManager = Objects.requireNonNull(manager, "Workspace manager coordinator handle cannot be null.");
+        Objects.requireNonNull(manager, "Workspace manager coordinator handle cannot be null.");
         Objects.requireNonNull(projectDirectory, "Active workspace project layout folder reference cannot be null.");
         this.targetPresetFilePath = projectDirectory.toPath().resolve(".presets").normalize();
 
@@ -120,15 +120,8 @@ public class PresetFormatterPanel extends JPanel {
                 }
 
                 String unformattedRawJson = Files.readString(targetPresetFilePath, StandardCharsets.UTF_8);
-                Object parsedJsonRootElement = MinimalJson.parseStrict(unformattedRawJson);
-
-                if (!(parsedJsonRootElement instanceof Map<?, ?>)) {
-                    throw new IllegalArgumentException("Target configuration parsing failure: JSON structural layout does not map to an object root container.");
-                }
-
-                // Defensively safe cast check configuration mapping pass
-                @SuppressWarnings("unchecked")
-                Map<String, Object> validMetadataPropertiesRootMap = (Map<String, Object>) parsedJsonRootElement;
+                // Anything but one whole JSON object is refused here, with the reason
+                Map<String, Object> validMetadataPropertiesRootMap = MinimalJson.parseStrict(unformattedRawJson);
 
                 // Pretty-print and rebuild spacing parameters through our core formatting engine
                 String unifiedBeautifiedJsonOutput = MinimalJson.toJson(validMetadataPropertiesRootMap);

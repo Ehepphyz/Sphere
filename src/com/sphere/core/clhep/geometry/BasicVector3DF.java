@@ -76,16 +76,16 @@ public class BasicVector3DF {
 
     /** operator*=(double): each coordinate times a, in double, stored as float. */
     public BasicVector3DF timesAssign(double a) {
-        v_[0] *= a;
-        v_[1] *= a;
-        v_[2] *= a;
+        v_[0] = (float) (v_[0] * a);
+        v_[1] = (float) (v_[1] * a);
+        v_[2] = (float) (v_[2] * a);
         return this;
     }
 
     public BasicVector3DF divAssign(double a) {
-        v_[0] /= a;
-        v_[1] /= a;
-        v_[2] /= a;
+        v_[0] = (float) (v_[0] / a);
+        v_[1] = (float) (v_[1] / a);
+        v_[2] = (float) (v_[2] / a);
         return this;
     }
 

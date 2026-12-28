@@ -143,7 +143,7 @@ public final class CDFJetCluPlugin implements JetDefinition.Plugin {
                 if (seed.centroid.Et > seedThreshold) seedTowers.add(seed);
             }
         }
-        StdAlgorithms.sort(seedTowers, CDFCones::centroidEtGreater);
+        StdAlgorithms.sort(seedTowers, Cluster[]::new, CDFCones::centroidEtGreater);
         return seedTowers;
     }
 
@@ -236,7 +236,7 @@ public final class CDFJetCluPlugin implements JetDefinition.Plugin {
             }
             stableCones.add(new Cluster(trialCone));
         }
-        StdAlgorithms.sort(stableCones, CDFCones::centroidEtGreater);
+        StdAlgorithms.sort(stableCones, Cluster[]::new, CDFCones::centroidEtGreater);
         return stableCones;
     }
 
@@ -283,7 +283,7 @@ public final class CDFJetCluPlugin implements JetDefinition.Plugin {
         for (int i = 0; i < n; i++) {
             if (isActive[i]) jets.add(new Cluster(stableCones.get(i)));
         }
-        StdAlgorithms.sort(jets, CDFCones::fourVectorEtGreater);
+        StdAlgorithms.sort(jets, Cluster[]::new, CDFCones::fourVectorEtGreater);
         return jets;
     }
 

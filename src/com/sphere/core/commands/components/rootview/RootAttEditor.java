@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
 
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
@@ -323,8 +323,10 @@ final class RootAttEditor {
 
     /** What the attributes look like, drawn by the painter's own routines. */
     private static final class Preview extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private final Kind kind;
-        private final Att a;
+        private final transient Att a;
 
         Preview(Kind kind, Att a) {
             this.kind = kind;
@@ -385,6 +387,8 @@ final class RootAttEditor {
 
     /** The ten line styles of ROOT, drawn. */
     private static final class LineStyleRenderer extends JLabel implements javax.swing.ListCellRenderer<Integer> {
+        private static final long serialVersionUID = 1L;
+
         private int style = 1;
 
         LineStyleRenderer() {

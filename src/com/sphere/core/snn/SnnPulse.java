@@ -1,6 +1,6 @@
 package com.sphere.core.snn;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
 
 import java.io.IOException;
 import java.nio.file.Files;

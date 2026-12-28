@@ -1,7 +1,7 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootScene.AxisStyle;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootScene.AxisStyle;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
 
 import javax.swing.BorderFactory;
 import javax.swing.JCheckBox;

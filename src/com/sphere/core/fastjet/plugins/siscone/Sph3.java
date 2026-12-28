@@ -10,7 +10,7 @@ import com.sphere.core.fastjet.CRMath;
  * components only (not the cached norm, nor the reference), *= on the
  * components only, /= on the components and the cached norm.
  */
-public class Sph3 {
+public sealed class Sph3 permits SphMomentum {
 
     public double px;
     public double py;

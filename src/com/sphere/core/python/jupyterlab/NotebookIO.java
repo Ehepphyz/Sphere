@@ -3,6 +3,7 @@ package com.sphere.core.python.jupyterlab;
 import com.sphere.core.python.jupyterlab.JupylabXeditor.Cell;
 import com.sphere.core.python.jupyterlab.JupylabXeditor.Notebook;
 import com.sphere.core.python.jupyterlab.JupylabXeditor.Output;
+import com.sphere.utils.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -38,14 +39,11 @@ public final class NotebookIO {
 
     // ---- Reading -----------------------------------------------------------
 
-    @SuppressWarnings("unchecked")
     public static Notebook read(Path path) throws IOException {
         String text = Files.readString(path, StandardCharsets.UTF_8);
-        Object root = new JupylabXedParser(text).parse();
-        if (!(root instanceof Map)) {
+        if (!(new JupylabXedParser(text).parse() instanceof JsonObject map)) {
             throw new IOException("Not a notebook: the file does not hold a JSON object.");
         }
-        Map<String, Object> map = (Map<String, Object>) root;
 
         Notebook notebook = new Notebook();
         notebook.nbformat = intOf(map.get("nbformat"), 4);
@@ -60,15 +58,14 @@ public final class NotebookIO {
         Object cells = map.get("cells");
         if (cells instanceof List<?> list) {
             for (Object entry : list) {
-                if (entry instanceof Map) {
-                    notebook.cells.add(readCell((Map<String, Object>) entry));
+                if (entry instanceof JsonObject cell) {
+                    notebook.cells.add(readCell(cell));
                 }
             }
         }
         return notebook;
     }
 
-    @SuppressWarnings("unchecked")
     private static Cell readCell(Map<String, Object> map) {
         Cell cell = new Cell();
         cell.cell_type = map.get("cell_type") == null ? "code" : map.get("cell_type").toString();
@@ -84,8 +81,8 @@ public final class NotebookIO {
         Object outputs = map.get("outputs");
         if (outputs instanceof List<?> list) {
             for (Object entry : list) {
-                if (entry instanceof Map) {
-                    cell.outputs.add(readOutput((Map<String, Object>) entry));
+                if (entry instanceof JsonObject output) {
+                    cell.outputs.add(readOutput(output));
                 }
             }
         }
@@ -307,9 +304,7 @@ public final class NotebookIO {
         return value instanceof Number n ? n.intValue() : fallback;
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Object> mapOf(Object value) {
-        return value instanceof Map ? new LinkedHashMap<>((Map<String, Object>) value)
-                                    : new LinkedHashMap<>();
+        return value instanceof Map<?, ?> map ? new JsonObject(map) : new JsonObject();
     }
 }

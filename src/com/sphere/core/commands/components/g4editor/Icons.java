@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import javax.swing.Icon;
 import java.awt.BasicStroke;
@@ -19,15 +19,15 @@ import java.util.function.Consumer;
  * The editor's icons, drawn in code so they stay sharp at any scale and need
  * no image file: solids in a light isometric style, tools as glyphs.
  */
-final class Icons {
+public final class Icons {
 
     private Icons() {
     }
 
-    static final Color BLUE = new Color(0x4A7FD0), GREEN = new Color(0x34A853), ORANGE = new Color(0xE8833A),
+    public static final Color BLUE = new Color(0x4A7FD0), GREEN = new Color(0x34A853), ORANGE = new Color(0xE8833A),
         RED = new Color(0xD64545), GRAY = new Color(0x6B7480), PURPLE = new Color(0x8B6CC9), TEAL = new Color(0x2AA198);
 
-    static Icon of(int size, Consumer<Graphics2D> painter) {
+    public static Icon of(int size, Consumer<Graphics2D> painter) {
         return new Icon() {
             public void paintIcon(Component c, Graphics g0, int x, int y) {
                 final Graphics2D g = (Graphics2D) g0.create();
@@ -64,7 +64,7 @@ final class Icons {
         g.draw(p);
     }
 
-    static Color shade(Color c, double f) {
+    public static Color shade(Color c, double f) {
         return new Color(clamp(c.getRed() * f), clamp(c.getGreen() * f), clamp(c.getBlue() * f), c.getAlpha());
     }
 
@@ -72,7 +72,7 @@ final class Icons {
         return (int) Math.max(0, Math.min(255, v));
     }
 
-    static Icon box(int s, Color c) {
+    public static Icon box(int s, Color c) {
         return of(s, g -> {
             face(g, c, 1.15, 3, 6, 10, 2, 17, 6, 10, 10);
             face(g, c, 0.95, 3, 6, 10, 10, 10, 18, 3, 14);
@@ -80,7 +80,7 @@ final class Icons {
         });
     }
 
-    static Icon tube(int s, Color c) {
+    public static Icon tube(int s, Color c) {
         return of(s, g -> {
             g.setPaint(new GradientPaint(3, 0, shade(c, 0.75), 17, 0, shade(c, 1.2)));
             g.fill(new java.awt.Rectangle(3, 5, 14, 11));
@@ -95,7 +95,7 @@ final class Icons {
         });
     }
 
-    static Icon sphere(int s, Color c) {
+    public static Icon sphere(int s, Color c) {
         return of(s, g -> {
             g.setPaint(new java.awt.RadialGradientPaint(7.5f, 7f, 10f, new float[] {0f, 1f},
                 new Color[] {shade(c, 1.45), shade(c, 0.7)}));
@@ -105,7 +105,7 @@ final class Icons {
         });
     }
 
-    static Icon cone(int s, Color c) {
+    public static Icon cone(int s, Color c) {
         return of(s, g -> {
             final Path2D p = new Path2D.Double();
             p.moveTo(10, 2);
@@ -120,7 +120,7 @@ final class Icons {
         });
     }
 
-    static Icon torus(int s, Color c) {
+    public static Icon torus(int s, Color c) {
         return of(s, g -> {
             g.setStroke(new BasicStroke(4.2f));
             g.setColor(shade(c, 0.6));
@@ -131,7 +131,7 @@ final class Icons {
         });
     }
 
-    static Icon extrude(int s, Color c) {
+    public static Icon extrude(int s, Color c) {
         return of(s, g -> {
             face(g, c, 0.85, 3, 15, 3, 9, 8, 5, 12, 9, 12, 15);
             face(g, c, 1.2, 3, 9, 8, 5, 12, 9, 17, 5, 13, 2, 8, 2);
@@ -143,7 +143,7 @@ final class Icons {
         });
     }
 
-    static Icon revolve(int s, Color c) {
+    public static Icon revolve(int s, Color c) {
         return of(s, g -> {
             g.setColor(shade(c, 1.1));
             final Path2D p = new Path2D.Double();
@@ -165,7 +165,7 @@ final class Icons {
         });
     }
 
-    static Icon select(int s) {
+    public static Icon select(int s) {
         return of(s, g -> {
             final Polygon p = new Polygon(new int[] {5, 5, 9, 11, 13, 11, 15}, new int[] {2, 16, 12, 17, 16, 11, 11}, 7);
             g.setColor(Color.WHITE);
@@ -175,7 +175,7 @@ final class Icons {
         });
     }
 
-    static Icon move(int s) {
+    public static Icon move(int s) {
         return of(s, g -> {
             g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.setColor(RED);
@@ -188,7 +188,7 @@ final class Icons {
     }
 
     /** A freehand loop and the pencil that drew it. */
-    static Icon sketch(int s) {
+    public static Icon sketch(int s) {
         return of(s, g -> {
             final Path2D loop = new Path2D.Double();
             loop.moveTo(4, 12);
@@ -210,7 +210,7 @@ final class Icons {
     }
 
     /** A box whose top face is pulled up. */
-    static Icon pushPull(int s) {
+    public static Icon pushPull(int s) {
         return of(s, g -> {
             final Color c = new Color(0x8AA4C8);
             face(g, c, 0.95, 3, 10, 10, 14, 10, 19, 3, 15);
@@ -222,7 +222,7 @@ final class Icons {
         });
     }
 
-    static Icon rotate(int s) {
+    public static Icon rotate(int s) {
         return of(s, g -> {
             g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.setColor(BLUE);
@@ -232,7 +232,7 @@ final class Icons {
         });
     }
 
-    static Icon measure(int s) {
+    public static Icon measure(int s) {
         return of(s, g -> {
             g.setColor(new Color(0xE0B040));
             g.fill(new RoundRectangle2D.Double(1.5, 7, 17, 6, 1.5, 1.5));
@@ -244,7 +244,7 @@ final class Icons {
         });
     }
 
-    static Icon bool(int s, int kind) {
+    public static Icon bool(int s, int kind) {
         return of(s, g -> {
             final Ellipse2D a = new Ellipse2D.Double(2, 4, 11, 11), b = new Ellipse2D.Double(7, 4, 11, 11);
             final java.awt.geom.Area aa = new java.awt.geom.Area(a), bb = new java.awt.geom.Area(b);
@@ -261,7 +261,7 @@ final class Icons {
         });
     }
 
-    static Icon check(int s) {
+    public static Icon check(int s) {
         return of(s, g -> {
             g.setColor(new Color(0xF0F0F0));
             g.setColor(ORANGE);
@@ -276,7 +276,7 @@ final class Icons {
         });
     }
 
-    static Icon budget(int s) {
+    public static Icon budget(int s) {
         return of(s, g -> {
             final Color[] cs = {new Color(0x2E3F8F), new Color(0x2E8FA0), new Color(0x7FC060), new Color(0xF0C040), new Color(0xE04030)};
             final int[] h = {4, 8, 13, 9, 6};
@@ -290,7 +290,7 @@ final class Icons {
     }
 
     /** Physics Live: a beam coming in from the left and the shower it opens into, hot at its core. */
-    static Icon shower(int s) {
+    public static Icon shower(int s) {
         return of(s, g -> {
             g.setColor(new Color(0x38C8F0));
             g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -315,7 +315,7 @@ final class Icons {
     }
 
     /** The beam: an arrow through two plates. */
-    static Icon beam(int s) {
+    public static Icon beam(int s) {
         return of(s, g -> {
             face(g, GRAY, 1.0, 6, 4, 9, 2, 9, 16, 6, 18);
             face(g, GRAY, 1.0, 12, 4, 15, 2, 15, 16, 12, 18);
@@ -327,7 +327,7 @@ final class Icons {
     }
 
     /** Goal Seek: a target, an arrow in its center. */
-    static Icon goal(int s) {
+    public static Icon goal(int s) {
         return of(s, g -> {
             g.setColor(RED);
             g.fill(new Ellipse2D.Double(2, 3, 15, 15));
@@ -344,7 +344,7 @@ final class Icons {
     }
 
     /** Relations: a stack of plates joined by a link. */
-    static Icon relations(int s) {
+    public static Icon relations(int s) {
         return of(s, g -> {
             face(g, BLUE, 1.0, 2, 13, 12, 13, 12, 17, 2, 17);
             face(g, TAN, 1.0, 2, 9, 12, 9, 12, 13, 2, 13);
@@ -357,7 +357,7 @@ final class Icons {
         });
     }
 
-    static Icon advise(int s) {
+    public static Icon advise(int s) {
         return of(s, g -> {
             g.setColor(new Color(0xF4C842));
             g.fill(new Ellipse2D.Double(5, 2, 10, 10));
@@ -369,7 +369,7 @@ final class Icons {
         });
     }
 
-    static Icon section(int s) {
+    public static Icon section(int s) {
         return of(s, g -> {
             face(g, BLUE, 1.0, 3, 6, 10, 2, 17, 6, 10, 10);
             face(g, BLUE, 0.85, 3, 6, 10, 10, 10, 18, 3, 14);
@@ -382,7 +382,7 @@ final class Icons {
         });
     }
 
-    static Icon grid(int s) {
+    public static Icon grid(int s) {
         return of(s, g -> {
             g.setColor(GRAY);
             for (int i = 3; i <= 17; i += 4) {
@@ -394,7 +394,7 @@ final class Icons {
         });
     }
 
-    static Icon fit(int s) {
+    public static Icon fit(int s) {
         return of(s, g -> {
             g.setColor(GRAY);
             g.setStroke(new BasicStroke(1.6f));
@@ -407,7 +407,7 @@ final class Icons {
         });
     }
 
-    static Icon view(int s, String which) {
+    public static Icon view(int s, String which) {
         return of(s, g -> {
             final boolean top = which.equals("top"), front = which.equals("front"), right = which.equals("right");
             face(g, top ? ORANGE : new Color(0xC8D0DC), 1.0, 3, 6, 10, 2, 17, 6, 10, 10);
@@ -416,7 +416,7 @@ final class Icons {
         });
     }
 
-    static Icon file(int s, String kind) {
+    public static Icon file(int s, String kind) {
         return of(s, g -> {
             final Polygon p = new Polygon(new int[] {4, 12, 16, 16, 4}, new int[] {2, 2, 6, 18, 18}, 5);
             g.setColor(Color.WHITE);
@@ -450,7 +450,7 @@ final class Icons {
         });
     }
 
-    static Icon undo(int s, boolean redo) {
+    public static Icon undo(int s, boolean redo) {
         return of(s, g -> {
             if (redo) {
                 g.scale(-1, 1);
@@ -463,7 +463,7 @@ final class Icons {
         });
     }
 
-    static Icon run(int s) {
+    public static Icon run(int s) {
         return of(s, g -> {
             g.setColor(GREEN);
             g.fill(new Polygon(new int[] {5, 17, 5}, new int[] {3, 10, 17}, 3));
@@ -472,7 +472,7 @@ final class Icons {
         });
     }
 
-    static Icon geantino(int s) {
+    public static Icon geantino(int s) {
         return of(s, g -> {
             g.setColor(TEAL);
             g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1f, new float[] {2.5f, 2f}, 0));
@@ -482,7 +482,7 @@ final class Icons {
         });
     }
 
-    static Icon template(int s) {
+    public static Icon template(int s) {
         return of(s, g -> {
             for (int i = 0; i < 5; i++) {
                 g.setColor(i % 2 == 0 ? new Color(0x5A6070) : new Color(0x40C8D8));
@@ -493,7 +493,7 @@ final class Icons {
         });
     }
 
-    static Icon volume(int s, String tag, Color c) {
+    public static Icon volume(int s, String tag, Color c) {
         return switch (tag) {
             case "tube", "cutTube", "eltube", "polycone", "genericPolycone", "hype", "paraboloid" -> tube(s, c);
             case "sphere", "orb", "ellipsoid" -> sphere(s, c);
@@ -507,7 +507,7 @@ final class Icons {
         };
     }
 
-    static Icon dot(int s, Color c) {
+    public static Icon dot(int s, Color c) {
         return of(s, g -> {
             g.setColor(c);
             g.fill(new Ellipse2D.Double(5, 5, 10, 10));
@@ -516,7 +516,7 @@ final class Icons {
         });
     }
 
-    static Icon eye(int s, boolean open) {
+    public static Icon eye(int s, boolean open) {
         return of(s, g -> {
             g.setColor(open ? new Color(0x4A5568) : new Color(0xB0B8C4));
             final Path2D p = new Path2D.Double();
@@ -537,14 +537,14 @@ final class Icons {
     // ------------------------------------------------------------------
 
     /** A mid tone that reads on a dark ribbon as on a light one. */
-    static final Color INK = new Color(0x9AA6B8), PAPER = new Color(0xE9EDF2), TAN = new Color(0xD39A5A);
+    public static final Color INK = new Color(0x9AA6B8), PAPER = new Color(0xE9EDF2), TAN = new Color(0xD39A5A);
 
     private static BasicStroke pen(float w) {
         return new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
     }
 
     /** A magnifier, with + or - (zoom), or plain (find a command). */
-    static Icon zoom(int s, int sign) {
+    public static Icon zoom(int s, int sign) {
         return of(s, g -> {
             g.setStroke(pen(1.7f));
             g.setColor(INK);
@@ -563,7 +563,7 @@ final class Icons {
     }
 
     /** A painter's palette: color by material, density, X0... */
-    static Icon palette(int s) {
+    public static Icon palette(int s) {
         return of(s, g -> {
             final Path2D p = new Path2D.Double();
             p.moveTo(10, 2.5);
@@ -587,7 +587,7 @@ final class Icons {
     }
 
     /** A datum plane, as Creo draws FRONT, TOP and RIGHT. */
-    static Icon plane(int s) {
+    public static Icon plane(int s) {
         return of(s, g -> {
             final Polygon p = new Polygon(new int[] {2, 13, 18, 7}, new int[] {13, 13, 6, 6}, 4);
             g.setColor(new Color(TAN.getRed(), TAN.getGreen(), TAN.getBlue(), 70));
@@ -600,7 +600,7 @@ final class Icons {
     }
 
     /** The spin center: three axes and the turn about them. */
-    static Icon spin(int s) {
+    public static Icon spin(int s) {
         return of(s, g -> {
             g.setStroke(pen(1.8f));
             g.setColor(RED);
@@ -616,7 +616,7 @@ final class Icons {
     }
 
     /** A box seen in perspective. */
-    static Icon perspective(int s) {
+    public static Icon perspective(int s) {
         return of(s, g -> {
             final Color c = new Color(0x8AA4C8);
             face(g, c, 1.1, 4, 7, 16, 7, 13, 3, 7, 3);
@@ -625,7 +625,7 @@ final class Icons {
     }
 
     /** The selection alone, the rest as outlines. */
-    static Icon isolate(int s) {
+    public static Icon isolate(int s) {
         return of(s, g -> {
             g.setColor(INK);
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[] {2f, 2f}, 0f));
@@ -638,7 +638,7 @@ final class Icons {
     }
 
     /** Code: brackets and a slash (G4code, the C++ project). */
-    static Icon code(int s) {
+    public static Icon code(int s) {
         return of(s, g -> {
             g.setStroke(pen(2f));
             g.setColor(BLUE);
@@ -650,7 +650,7 @@ final class Icons {
     }
 
     /** ROOT: a blue disc with its R. */
-    static Icon root(int s) {
+    public static Icon root(int s) {
         return of(s, g -> {
             g.setColor(new Color(0x1F6FB8));
             g.fill(new Ellipse2D.Double(1.5, 1.5, 17, 17));
@@ -661,7 +661,7 @@ final class Icons {
     }
 
     /** A document with a tag, and an arrow out of it: export. */
-    static Icon export(int s, Color mark) {
+    public static Icon export(int s, Color mark) {
         return of(s, g -> {
             final Polygon p = new Polygon(new int[] {3, 10, 13, 13, 3}, new int[] {2, 2, 5, 18, 18}, 5);
             g.setColor(PAPER);
@@ -679,7 +679,7 @@ final class Icons {
     }
 
     /** Two arrows turning: convert. */
-    static Icon convert(int s) {
+    public static Icon convert(int s) {
         return of(s, g -> {
             g.setStroke(pen(1.8f));
             g.setColor(BLUE);
@@ -692,7 +692,7 @@ final class Icons {
     }
 
     /** A picture: export an image. */
-    static Icon image(int s) {
+    public static Icon image(int s) {
         return of(s, g -> {
             g.setColor(PAPER);
             g.fillRect(2, 4, 16, 12);
@@ -707,7 +707,7 @@ final class Icons {
     }
 
     /** A flask: materials, NIST. */
-    static Icon flask(int s) {
+    public static Icon flask(int s) {
         return of(s, g -> {
             final Path2D p = new Path2D.Double();
             p.moveTo(8, 2);
@@ -734,7 +734,7 @@ final class Icons {
     }
 
     /** x = : the design's variables. */
-    static Icon variables(int s) {
+    public static Icon variables(int s) {
         return of(s, g -> {
             g.setColor(PURPLE);
             g.setFont(new java.awt.Font(java.awt.Font.SERIF, java.awt.Font.ITALIC | java.awt.Font.BOLD, 13));
@@ -747,7 +747,7 @@ final class Icons {
     }
 
     /** A tree of placements: the model tree. */
-    static Icon tree(int s) {
+    public static Icon tree(int s) {
         return of(s, g -> {
             g.setColor(INK);
             g.setStroke(pen(1.2f));
@@ -764,7 +764,7 @@ final class Icons {
     }
 
     /** A weight: masses. */
-    static Icon mass(int s) {
+    public static Icon mass(int s) {
         return of(s, g -> {
             final Polygon p = new Polygon(new int[] {5, 15, 18, 2}, new int[] {7, 7, 18, 18}, 4);
             g.setColor(new Color(0x7A8494));
@@ -779,7 +779,7 @@ final class Icons {
     }
 
     /** A terminal: the console. */
-    static Icon console(int s) {
+    public static Icon console(int s) {
         return of(s, g -> {
             g.setColor(new Color(0x1E2228));
             g.fill(new RoundRectangle2D.Double(1.5, 3, 17, 14, 3, 3));
@@ -795,7 +795,7 @@ final class Icons {
     }
 
     /** ? : help. */
-    static Icon help(int s) {
+    public static Icon help(int s) {
         return of(s, g -> {
             g.setColor(BLUE);
             g.fill(new Ellipse2D.Double(2, 2, 16, 16));
@@ -806,7 +806,7 @@ final class Icons {
     }
 
     /** Two sheets: duplicate. */
-    static Icon copy(int s) {
+    public static Icon copy(int s) {
         return of(s, g -> {
             g.setStroke(pen(1.1f));
             g.setColor(PAPER);
@@ -821,7 +821,7 @@ final class Icons {
     }
 
     /** A bin: delete. */
-    static Icon trash(int s) {
+    public static Icon trash(int s) {
         return of(s, g -> {
             g.setColor(INK);
             g.setStroke(pen(1.5f));
@@ -838,7 +838,7 @@ final class Icons {
     }
 
     /** A dashed frame around volumes: select all. */
-    static Icon selectAll(int s) {
+    public static Icon selectAll(int s) {
         return of(s, g -> {
             g.setColor(INK);
             g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[] {2.5f, 2f}, 0f));
@@ -853,7 +853,7 @@ final class Icons {
     }
 
     /** G4: Geant4, its installations. */
-    static Icon geant4(int s) {
+    public static Icon geant4(int s) {
         return of(s, g -> {
             g.setColor(new Color(0x2E6E3A));
             g.fill(new RoundRectangle2D.Double(1, 3, 18, 14, 4, 4));
@@ -864,7 +864,7 @@ final class Icons {
     }
 
     /** Nodes and links: machine learning. */
-    static Icon network(int s) {
+    public static Icon network(int s) {
         return of(s, g -> {
             final double[][] in = {{4, 5}, {4, 15}}, mid = {{10, 3}, {10, 10}, {10, 17}}, out = {{16, 10}};
             g.setColor(INK);
@@ -887,7 +887,7 @@ final class Icons {
     }
 
     /** Two volumes in each other, and the move that clears them: resolve the clash. */
-    static Icon clash(int s) {
+    public static Icon clash(int s) {
         return of(s, g -> {
             g.setColor(new Color(RED.getRed(), RED.getGreen(), RED.getBlue(), 170));
             g.fillRect(2, 7, 9, 9);
@@ -900,7 +900,7 @@ final class Icons {
     }
 
     /** OK: a green disc with a check, as Creo's dashboard has. */
-    static Icon ok(int s) {
+    public static Icon ok(int s) {
         return of(s, g -> {
             g.setColor(new Color(0x4CAF50));
             g.fill(new Ellipse2D.Double(1, 1, 18, 18));
@@ -911,7 +911,7 @@ final class Icons {
     }
 
     /** Cancel: a red disc with a cross. */
-    static Icon cancel(int s) {
+    public static Icon cancel(int s) {
         return of(s, g -> {
             g.setColor(new Color(0xD64545));
             g.fill(new Ellipse2D.Double(1, 1, 18, 18));
@@ -923,7 +923,7 @@ final class Icons {
     }
 
     /** Creo's Regenerate: the model and the arrows that make it again. */
-    static Icon regenerate(int s) {
+    public static Icon regenerate(int s) {
         return of(s, g -> {
             final Color c = new Color(0x8AA4C8);
             face(g, c, 1.15, 6, 8, 10, 6, 14, 8, 10, 10);
@@ -940,7 +940,7 @@ final class Icons {
     }
 
     /** A clipboard: paste. */
-    static Icon paste(int s) {
+    public static Icon paste(int s) {
         return of(s, g -> {
             g.setColor(new Color(0xB08A5A));
             g.fill(new RoundRectangle2D.Double(3, 3, 14, 16, 3, 3));
@@ -955,7 +955,7 @@ final class Icons {
     }
 
     /** Lines over a document: a list. */
-    static Icon list(int s) {
+    public static Icon list(int s) {
         return of(s, g -> {
             g.setStroke(pen(1.8f));
             for (int i = 0; i < 4; i++) {
@@ -968,7 +968,7 @@ final class Icons {
     }
 
     /** The bottom panel shown: a window with its lower pane. */
-    static Icon pane(int s) {
+    public static Icon pane(int s) {
         return of(s, g -> {
             g.setColor(INK);
             g.setStroke(pen(1.2f));

@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -19,8 +19,9 @@ import java.util.Enumeration;
  * Enhanced with an intuitive directory tree navigation and fluent column file layout.
  */
 class FlatFileChooserPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final FileSystemView fsv = FileSystemView.getFileSystemView();
+    private final transient FileSystemView fsv = FileSystemView.getFileSystemView();
     private File currentDir;
 
     private final FlatPathBar pathBar;
@@ -42,7 +43,6 @@ class FlatFileChooserPanel extends JPanel {
     private final JPanel actionRowPanel;
 
     private File selectedFile;
-    private FlatFileFilter filter = null;
 
     // Flag to prevent selection loop updates between tree listener and manual navigation
     private boolean isAdjustingTreeSelection = false;
@@ -618,36 +618,6 @@ class FlatFileChooserPanel extends JPanel {
         }
     }
 
-    /**
-     * Helper lookup crawler using normalized path comparison.
-     */
-    private DefaultMutableTreeNode findTreeNodeForFile(DefaultMutableTreeNode node, File targetFile) {
-        Object userObj = node.getUserObject();
-        if (userObj instanceof File) {
-            try {
-                String nodePath = ((File) userObj).getCanonicalPath();
-                String targetPath = targetFile.getCanonicalPath();
-                if (nodePath.equals(targetPath)) {
-                    return node;
-                }
-            } catch (Exception ex) {
-                // Fallback to absolute paths if canonical resolution drops
-                if (((File) userObj).getAbsolutePath().equals(targetFile.getAbsolutePath())) {
-                    return node;
-                }
-            }
-        }
-
-        Enumeration<?> children = node.children();
-        while (children.hasMoreElements()) {
-            DefaultMutableTreeNode child = (DefaultMutableTreeNode) children.nextElement();
-            DefaultMutableTreeNode result = findTreeNodeForFile(child, targetFile);
-            if (result != null) {
-                return result;
-            }
-        }
-        return null;
-    }
 
     File getSelectedFile() {
         return selectedFile;
@@ -674,7 +644,6 @@ class FlatFileChooserPanel extends JPanel {
     }
 
     void setFilter(FlatFileFilter filter) {
-        this.filter = filter;
         listModel.setFilter(filter);
         refresh();
     }

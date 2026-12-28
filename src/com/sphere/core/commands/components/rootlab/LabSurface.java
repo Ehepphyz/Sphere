@@ -1,6 +1,6 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.JPanel;
 import java.awt.Graphics;
@@ -13,6 +13,7 @@ import java.awt.LayoutManager;
  * color set after it was installed, so the panel paints it itself.
  */
 class LabSurface extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final boolean raised;
 

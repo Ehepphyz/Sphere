@@ -15,7 +15,7 @@ import java.nio.file.Files;
  * of HepMC3 3.0, whose run information is a GenRunInfoData object beside the
  * tree, are read too.
  */
-public class ReaderRootTree extends Reader {
+public final class ReaderRootTree extends Reader {
 
     private final String treeName;
     private final String branchName;

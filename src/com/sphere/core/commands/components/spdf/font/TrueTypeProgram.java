@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.font;
+package com.sphere.core.commands.components.spdf.font;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.GeneralPath;
@@ -682,8 +682,8 @@ public final class TrueTypeProgram {
                 dy = (flags & 2) != 0 ? s16(q + 2) : u16(q + 2);
                 q += 4;
             } else {
-                dx = (flags & 2) != 0 ? (byte) d[q] : d[q] & 0xff;
-                dy = (flags & 2) != 0 ? (byte) d[q + 1] : d[q + 1] & 0xff;
+                dx = (flags & 2) != 0 ? d[q] : d[q] & 0xff;
+                dy = (flags & 2) != 0 ? d[q + 1] : d[q + 1] & 0xff;
                 q += 2;
             }
             if ((flags & 2) == 0) {
@@ -774,7 +774,7 @@ public final class TrueTypeProgram {
             components(g, all, 0);
         }
         int n = loca.length - 1;
-        com.sphere.components.spdf.cos.ByteBuf glyf = new com.sphere.components.spdf.cos.ByteBuf(glyfLen / 4 + 64);
+        com.sphere.core.commands.components.spdf.cos.ByteBuf glyf = new com.sphere.core.commands.components.spdf.cos.ByteBuf(glyfLen / 4 + 64);
         int[] newLoca = new int[n + 1];
         for (int g = 0; g < n; g++) {
             newLoca[g] = glyf.size();
@@ -786,7 +786,7 @@ public final class TrueTypeProgram {
             }
         }
         newLoca[n] = glyf.size();
-        com.sphere.components.spdf.cos.ByteBuf locaBuf = new com.sphere.components.spdf.cos.ByteBuf(4 * (n + 1));
+        com.sphere.core.commands.components.spdf.cos.ByteBuf locaBuf = new com.sphere.core.commands.components.spdf.cos.ByteBuf(4 * (n + 1));
         for (int v : newLoca) {
             locaBuf.put(v >>> 24).put(v >>> 16).put(v >>> 8).put(v);
         }
@@ -827,7 +827,7 @@ public final class TrueTypeProgram {
             pow *= 2;
             log++;
         }
-        com.sphere.components.spdf.cos.ByteBuf b = new com.sphere.components.spdf.cos.ByteBuf(1 << 16);
+        com.sphere.core.commands.components.spdf.cos.ByteBuf b = new com.sphere.core.commands.components.spdf.cos.ByteBuf(1 << 16);
         b.put(0).put(1).put(0).put(0);
         b.put(n >> 8).put(n);
         b.put((pow * 16) >> 8).put(pow * 16);

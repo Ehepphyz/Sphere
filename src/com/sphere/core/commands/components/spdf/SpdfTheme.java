@@ -1,6 +1,6 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.editor.EditorTheme;
+import com.sphere.core.commands.components.editor.EditorTheme;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;

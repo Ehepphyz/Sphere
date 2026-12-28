@@ -338,22 +338,17 @@ public final class RootEngineCommands {
     }
 
     public static void rootMtOff(String i, CommandExecutionContext c) {
-        final String a = Handlers.args(i, ":root mt off");
-        final String[] w = Handlers.words(a);
         Handlers.send(c, com.sphere.core.rootbackend.RootBackend.CMD_SYS_THREADS,
              0, "off");
     }
 
     public static void rootMtOn(String i, CommandExecutionContext c) {
         final String a = Handlers.args(i, ":root mt on");
-        final String[] w = Handlers.words(a);
         Handlers.send(c, com.sphere.core.rootbackend.RootBackend.CMD_SYS_THREADS,
              0, "on " + Handlers.head(a));
     }
 
     public static void rootMtStatus(String i, CommandExecutionContext c) {
-        final String a = Handlers.args(i, ":root mt status");
-        final String[] w = Handlers.words(a);
         Handlers.send(c, com.sphere.core.rootbackend.RootBackend.CMD_SYS_THREADS,
              0, "status");
     }
@@ -518,9 +513,6 @@ public final class RootEngineCommands {
     /* ------------------------------------------------------------------ */
     /* The user's own pipelines                                            */
     /* ------------------------------------------------------------------ */
-
-    /** Loading a library can take far longer than a round trip to the engine. */
-    private static final long LOAD_TIMEOUT_MS = 20_000L;
 
     private static final String FORGE_USAGE = ":root forge [<name>] [from <recipe words | = formula"
         + " | err = formula | d/dx = formula | copy <pipeline> | file.C[:function]>] [--build [--force]]";
@@ -1699,7 +1691,6 @@ public final class RootEngineCommands {
     }
 
     public static void rootSysCwd(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root sys cwd"));
         Handlers.cling(c, "gSystem->WorkingDirectory()");
     }
 
@@ -1731,12 +1722,10 @@ public final class RootEngineCommands {
     }
 
     public static void rootSysHostname(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root sys hostname"));
         Handlers.cling(c, "gSystem->HostName()");
     }
 
     public static void rootSysPid(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root sys pid"));
         Handlers.cling(c, "gSystem->GetPid()");
     }
 
@@ -1750,12 +1739,10 @@ public final class RootEngineCommands {
     }
 
     public static void rootSysLibraries(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root sys libraries"));
         Handlers.cling(c, "gSystem->GetLibraries()");
     }
 
     public static void rootSysNow(String i, CommandExecutionContext c) {
-        final String[] w = Handlers.words(Handlers.args(i, ":root sys now"));
         Handlers.cling(c, "[]{ TDatime now; return std::string(now.AsString()); }()");
     }
 

@@ -1,8 +1,9 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
 import com.sphere.core.ml.MlLink;
 import com.sphere.core.snn.graph.GraphModel.Cell;
+import com.sphere.utils.JsonObject;
 
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -200,7 +201,7 @@ final class GraphCodeLink {
         return text;
     }
 
-    private static List<String> owners(List<Object> raw) {
+    private static List<String> owners(List<?> raw) {
         final List<String> out = new ArrayList<>();
         for (Object o : raw) {
             out.add(o == null ? null : String.valueOf(o));
@@ -232,7 +233,7 @@ final class GraphCodeLink {
         if (frame == null || file == null) {
             return;
         }
-        final com.sphere.components.editor.CodeTab tab = frame.getEditor().findTabForFile(file.toFile());
+        final com.sphere.core.commands.components.editor.CodeTab tab = frame.getEditor().findTabForFile(file.toFile());
         if (tab == null) {
             return;
         }
@@ -496,7 +497,6 @@ final class GraphCodeLink {
     }
 
     /** What the cortex read: the graph changed (one step of the history), its cells lit, what was not taken said. */
-    @SuppressWarnings("unchecked")
     private void taken(String text, String json) {
         final Object root = Json.parse(json);
         if (!(root instanceof Map<?, ?> m)) {
@@ -543,8 +543,8 @@ final class GraphCodeLink {
             final Set<String> lit = new LinkedHashSet<>();
             final List<String> said = new ArrayList<>();
             for (Object o : changes) {
-                if (o instanceof Map<?, ?> c) {
-                    said.add(describe((Map<String, Object>) c));
+                if (o instanceof JsonObject c) {
+                    said.add(describe(c));
                     if (c.get("cell") != null) {
                         lit.add(String.valueOf(c.get("cell")));
                     } else if (c.get("wire") != null) {
@@ -577,7 +577,7 @@ final class GraphCodeLink {
         } else if (exact) {
             written = text;             // the editor shows the program the graph writes
             if (m.get("owners") instanceof List<?> o) {
-                lineOwners = owners((List<Object>) o);
+                lineOwners = owners(o);
                 ownersText = text;
             }
         } else if (rewrite) {
@@ -640,7 +640,7 @@ final class GraphCodeLink {
             return;
         }
         attach();
-        final com.sphere.components.editor.CodeTab tab = frame == null ? null : frame.getEditor().findTabForFile(file.toFile());
+        final com.sphere.core.commands.components.editor.CodeTab tab = frame == null ? null : frame.getEditor().findTabForFile(file.toFile());
         if (tab != null && tab.isModified() && !force) {
             owed = true;          // being typed in: written once it is saved (the watcher reads the save, and calls back)
             return;
@@ -659,7 +659,7 @@ final class GraphCodeLink {
                 }
                 written = text;
                 SwingUtilities.invokeLater(() -> {
-                    final com.sphere.components.editor.CodeTab t = frame == null ? null : frame.getEditor().findTabForFile(target.toFile());
+                    final com.sphere.core.commands.components.editor.CodeTab t = frame == null ? null : frame.getEditor().findTabForFile(target.toFile());
                     if (t != null && t.isModified() && !force) {
                         owed = true;          // typed in meanwhile: written at the save
                         return;

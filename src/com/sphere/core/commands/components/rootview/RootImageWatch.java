@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImageFileIO;
+import com.sphere.core.commands.components.imaging.ImageFileIO;
 
 import java.io.File;
 import java.nio.file.Path;

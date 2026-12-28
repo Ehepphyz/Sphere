@@ -41,7 +41,7 @@ public final class Bridge {
     /** The reader libraries, carried inside Sphere and written out on first use. */
     public static final List<String> LIBRARIES = List.of(
         "sphere_spx.hpp", "SphereSPX.jl", "sphere_spx.f90", "sphere_lhaglue.f90", "sphere_spx.py",
-        "sphere_mpl.py", "sphere_view.hpp", "sphere_view3d.hpp", "sphere_minuit2.hpp",
+        "sphere_mpl.py", "sphere_view.hpp", "sphere_view3d.hpp", "sphere_view_api.hpp", "sphere_minuit2.hpp",
         // Sphere's Minuit2 autopilot on ROOT's own Minuit2, for ROOT macros, C++ programs and PyROOT
         "sphere_autopilot.hpp",
         // the Sphere x87 ABI: long double on the x87 unit, one C interface for every language (x86-64)
@@ -77,7 +77,13 @@ public final class Bridge {
         "sphere_feynman.py", "sphere_feynman.hpp", "SphereFeynman.jl",
         // TTree::Draw and TTree::Scan with independent loop indices i0$ ... i9$, and ROOT's own pairing of arrays given
         // their exact lengths: the player the ROOT engine and the macros Sphere runs are given
-        "sphere_draw.h");
+        "sphere_draw.h",
+        // Hepstats, the statistics and the error analyses of high-energy physics (derivatives with their errors, error
+        // propagation, intervals, limits, significances, fits): the functions of com.sphere.core.hepstats under the same
+        // names, with the same results, for C++ (header only, C++11), Python and Julia
+        "sphere_hepstats.hpp", "sphere_hepstats.py", "SphereHepstats.jl",
+        // arrays of lists of any length (:sheaf): the same functions, on arrays that stay in Java, from C++, Python and Julia
+        "sphere_sheaf.hpp", "sphere_sheaf.py", "SphereSheaf.jl", "SphereSheafCore.jl");
 
     private static volatile boolean materialized;
 
@@ -147,7 +153,7 @@ public final class Bridge {
             // Where a program's figures go to reach the Plots tab, and a
             // matplotlib whose plt.show() puts them there instead of opening
             // a window. A backend the user chose in the environment is kept.
-            env.put("SPHERE_PLOTS", com.sphere.components.rootview.RootPlotsPanel.plotsFolder().toString());
+            env.put("SPHERE_PLOTS", com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder().toString());
             env.putIfAbsent("MPLBACKEND", "module://sphere_mpl");
             com.sphere.core.ml.MlLink.environment(env);
             com.sphere.core.snn.Snn.environment(env);

@@ -306,7 +306,7 @@ public class HepRotation implements Comparable<HepRotation> {
     // Axis and angle
     // ------------------------------------------------------------------
 
-    public HepRotation set(Hep3Vector aaxis, double ddelta) {
+    public final HepRotation set(Hep3Vector aaxis, double ddelta) {
         final double sinDelta = sin(ddelta), cosDelta = cos(ddelta);
         final double oneMinusCosDelta = 1.0 - cosDelta;
         final Hep3Vector u = aaxis.unit();
@@ -423,7 +423,7 @@ public class HepRotation implements Comparable<HepRotation> {
     // Euler angles
     // ------------------------------------------------------------------
 
-    public HepRotation set(double phi1, double theta1, double psi1) {
+    public final HepRotation set(double phi1, double theta1, double psi1) {
         final double sinPhi = sin(phi1), cosPhi = cos(phi1);
         final double sinTheta = sin(theta1), cosTheta = cos(theta1);
         final double sinPsi = sin(psi1), cosPsi = cos(psi1);
@@ -656,7 +656,7 @@ public class HepRotation implements Comparable<HepRotation> {
         v[2] = v[0].cross(v[1]);
     }
 
-    public HepRotation set(Hep3Vector ccolX, Hep3Vector ccolY, Hep3Vector ccolZ) {
+    public final HepRotation set(Hep3Vector ccolX, Hep3Vector ccolY, Hep3Vector ccolZ) {
         final Hep3Vector ucolX = ccolX.unit();
         final Hep3Vector ucolY = ccolY.unit();
         final Hep3Vector ucolZ = ccolZ.unit();

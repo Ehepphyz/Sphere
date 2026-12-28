@@ -1,7 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootPlotsPanel;
-import com.sphere.core.InProcessEngine;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.clhep.Clhep;
 import com.sphere.core.clhep.ClhepCitations;
 import com.sphere.core.clhep.Quantities;
@@ -220,13 +219,11 @@ public final class ClhepCommands {
     private static final class Args {
         final List<String> plain = new ArrayList<>();
         final List<Op> ops = new ArrayList<>();
-        final String raw;
 
         record Op(String name, List<String> values) {
         }
 
         Args(String text) {
-            raw = text;
             Op current = null;
             for (String w : tokens(text)) {
                 if (w.startsWith("--") && w.length() > 2 && Character.isLetter(w.charAt(2))) {

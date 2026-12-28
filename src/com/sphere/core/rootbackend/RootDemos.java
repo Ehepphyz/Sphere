@@ -287,6 +287,7 @@ public final class RootDemos {
         }
         Files.createDirectories(pictures);
         Files.createDirectories(work);
+        com.sphere.core.bridge.RootExporter.VIEW3D.prepare(null);
         final ExecutorService pool = Executors.newFixedThreadPool(Math.max(1, jobs), r -> {
             final Thread t = new Thread(r, "sphere-root-demo");
             t.setDaemon(true);
@@ -466,21 +467,19 @@ public final class RootDemos {
      * After the demo, every canvas again as a scene for Sphere's TBrowser, and
      * the geometry in memory when no canvas shows it (a ROOT in batch has no
      * OpenGL to draw one). Each step goes through the interpreter on its own,
-     * so a ROOT that cannot read the header loses the scenes, never the demo;
+     * so a ROOT that cannot take the exporter loses the scenes, never the demo;
      * it runs after the end marker, so nothing it says is taken for the demo's.
      */
     private static String sceneExport(Path pictures, String safe) {
-        final Path header;
+        final String exporter;
         try {
-            header = com.sphere.core.bridge.Bridge.libraries().resolve("sphere_view3d.hpp");
+            exporter = com.sphere.core.bridge.RootExporter.VIEW3D.line();
         } catch (IOException | RuntimeException unavailable) {
             return "";
         }
         final String base = slash(pictures) + "/demo_" + safe + "_";
         return "   gErrorIgnoreLevel = kFatal;\n"
-            + "   Int_t included = 0;\n"
-            + "   gROOT->ProcessLine(" + literal("#include " + literal(slash(header))) + ", &included);\n"
-            + "   if (included == 0) {\n"
+            + "   if (gROOT->ProcessLine(" + literal(exporter + ";") + ") != 0) {\n"
             + "      bool geometry = false;\n"
             + "      for (TCanvas *c : canvases) {\n"
             + "         gROOT->ProcessLine(TString::Format(\"SphereView3D::Save((TCanvas *)0x%llx, \\\"%s%s"

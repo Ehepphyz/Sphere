@@ -5,7 +5,6 @@ import com.sphere.core.bridge.BridgeMlinkCheck;
 import com.sphere.core.bridge.Toolchain;
 import com.sphere.core.geantbackend.Geant4Locator;
 import com.sphere.core.ml.MlLink;
-import com.sphere.core.ml.MlLocator;
 import com.sphere.core.rootbackend.RootBackend;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;

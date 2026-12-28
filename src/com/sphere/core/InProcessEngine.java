@@ -648,16 +648,18 @@ public enum InProcessEngine {
             for (int k = 0; k < 4; k++) require(in[k] == out[k], "momentum not conserved at vertex " + v.id());
         }
         final String text = asciiv3(evt);
-        final ReaderAscii r = new ReaderAscii(new ByteArrayInputStream(text.getBytes(StandardCharsets.ISO_8859_1)));
         final GenEvent back = new GenEvent();
-        require(r.readEvent(back) && !r.failed(), "the Asciiv3 reader did not read the event the writer wrote");
+        try (ReaderAscii r = new ReaderAscii(new ByteArrayInputStream(text.getBytes(StandardCharsets.ISO_8859_1)))) {
+            require(r.readEvent(back) && !r.failed(), "the Asciiv3 reader did not read the event the writer wrote");
+        }
         require(asciiv3(back).equals(text), "an event written in Asciiv3 and read back is not the same event");
         require(back.particles().size() == 6 && back.vertices().size() == 2, "the event read back lost particles or vertices");
         final String two = hepmc2(evt);
-        final ReaderAsciiHepMC2 r2 = new ReaderAsciiHepMC2(new ByteArrayInputStream(two.getBytes(StandardCharsets.ISO_8859_1)));
         final GenEvent back2 = new GenEvent();
-        r2.readEvent(back2);
-        require(!r2.failed() && hepmc2(back2).equals(two), "an event written in HepMC2 and read back is not the same event");
+        try (ReaderAsciiHepMC2 r2 = new ReaderAsciiHepMC2(new ByteArrayInputStream(two.getBytes(StandardCharsets.ISO_8859_1)))) {
+            r2.readEvent(back2);
+            require(!r2.failed() && hepmc2(back2).equals(two), "an event written in HepMC2 and read back is not the same event");
+        }
         final GenEvent boosted = new GenEvent(evt);
         require(boosted.boost(new FourVector(0.1, -0.2, 0.3, 0)) && boosted.boost(new FourVector(-0.1, 0.2, -0.3, 0)),
             "a boost below the speed of light was refused");

@@ -1,8 +1,8 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.imaging.ImagingTheme;
-import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.rootview.RootScene;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -35,11 +35,12 @@ import java.util.function.Supplier;
  * on the plot; each new histogram opens in a tab of its own.
  */
 final class AnalysisPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final Hist hist;
-    private final Runnable changed;
-    private final BiConsumer<RootScene, String> open;
-    private final Supplier<List<Hist>> others;
+    private final transient Hist hist;
+    private final transient Runnable changed;
+    private final transient BiConsumer<RootScene, String> open;
+    private final transient Supplier<List<Hist>> others;
     private final JTextArea out = new JTextArea();
     private final JTextField lo = new JTextField(8);
     private final JTextField hi = new JTextField(8);
@@ -51,8 +52,8 @@ final class AnalysisPanel extends JPanel {
     private final JComboBox<String> background = new JComboBox<>(new String[]{"pol2", "pol3", "expo", "powerlaw", "tsallis", "pol1"});
     private final JTextField resolution = new JTextField(6);
     private final JTextField steps = new JTextField("80", 4);
-    private List<HepAnalysis.Peak> lastPeaks = List.of();
-    private HepAnalysis.Fit lastFit;
+    private transient List<HepAnalysis.Peak> lastPeaks = List.of();
+    private transient HepAnalysis.Fit lastFit;
     private static final Color[] FIT_COLORS = {new Color(0xE03030), new Color(0x20A040), new Color(0xE08020),
         new Color(0x9040C0), new Color(0x10A0B0)};
     private int fits;

@@ -1,10 +1,10 @@
 package com.sphere.core.python.jupyterlab;
 
-import com.sphere.components.editor.CodeTextPane;
-import com.sphere.components.editor.CompletionPopup;
-import com.sphere.components.editor.CompletionProvider;
-import com.sphere.components.editor.EditorIcons;
-import com.sphere.components.editor.FuzzyMatcher;
+import com.sphere.core.commands.components.editor.CodeTextPane;
+import com.sphere.core.commands.components.editor.CompletionPopup;
+import com.sphere.core.commands.components.editor.CompletionProvider;
+import com.sphere.core.commands.components.editor.EditorIcons;
+import com.sphere.core.commands.components.editor.FuzzyMatcher;
 
 import java.util.ArrayList;
 import java.util.Comparator;

@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -32,6 +32,7 @@ import java.util.function.Consumer;
  * right: run the file in the Sphere console, preview, find, more.
  */
 public final class BreadcrumbBar extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     public interface Host {
         void openFile(File file);
@@ -41,12 +42,12 @@ public final class BreadcrumbBar extends JPanel {
         List<DocSymbol> symbols();
     }
 
-    private final Host host;
+    private final transient Host host;
     private final JPanel crumbs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
     private File file;
-    private LanguageSpec language = LanguageSpec.NONE;
-    private List<DocSymbol> path = List.of();
+    private transient LanguageSpec language = LanguageSpec.NONE;
+    private transient List<DocSymbol> path = List.of();
     private String untitled = "Untitled";
 
     public BreadcrumbBar(Host host) {
@@ -219,7 +220,9 @@ public final class BreadcrumbBar extends JPanel {
     // ---- Parts -------------------------------------------------------------
 
     private final class Crumb extends JComponent {
-        private final Icon icon;
+        private static final long serialVersionUID = 1L;
+
+        private final transient Icon icon;
         private final String text;
         private final boolean strong;
         private boolean hovered;
@@ -273,7 +276,9 @@ public final class BreadcrumbBar extends JPanel {
     }
 
     private static final class Separator extends JComponent {
-        private final Icon chevron = EditorIcons.chevron(12, EditorTheme::textFaint, false);
+        private static final long serialVersionUID = 1L;
+
+        private final transient Icon chevron = EditorIcons.chevron(12, EditorTheme::textFaint, false);
 
         @Override
         public Dimension getPreferredSize() {

@@ -1,4 +1,4 @@
-package com.sphere.components.vault;
+package com.sphere.core.commands.components.vault;
 
 import java.nio.file.Path;
 
@@ -80,7 +80,7 @@ public final class VaultItem {
 
     /** A macro ROOT runs with .x: C++ in user_scripts/, or any .C file. */
     public boolean isRootMacro() {
-        return info.language == com.sphere.components.editor.LanguageSpec.CPP
+        return info.language == com.sphere.core.commands.components.editor.LanguageSpec.CPP
             && (kind == Kind.MACRO || name().endsWith(".C"))
             && !info.header;
     }

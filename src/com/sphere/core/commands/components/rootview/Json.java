@@ -1,7 +1,9 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
+
+import com.sphere.utils.JsonObject;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -29,9 +31,8 @@ public final class Json {
     }
 
     /** The value at `key` of a parsed object, or null. */
-    @SuppressWarnings("unchecked")
     public static Object get(Object object, String key) {
-        return object instanceof Map<?, ?> map ? ((Map<String, Object>) map).get(key) : null;
+        return object instanceof Map<?, ?> map ? map.get(key) : null;
     }
 
     public static String text(Object object, String key, String fallback) {
@@ -44,10 +45,9 @@ public final class Json {
         return value instanceof Number n ? n.longValue() : fallback;
     }
 
-    @SuppressWarnings("unchecked")
+    /** The list at `key` of a parsed object, to be read, or an empty one. */
     public static List<Object> list(Object object, String key) {
-        Object value = get(object, key);
-        return value instanceof List<?> l ? (List<Object>) l : List.of();
+        return get(object, key) instanceof List<?> l ? Collections.unmodifiableList(l) : List.of();
     }
 
     // ---- the reader --------------------------------------------------------
@@ -68,8 +68,8 @@ public final class Json {
         };
     }
 
-    private Map<String, Object> object() {
-        Map<String, Object> out = new LinkedHashMap<>();
+    private JsonObject object() {
+        JsonObject out = new JsonObject();
         at++;                                   // past the brace
         skipSpace();
         while (at < text.length() && text.charAt(at) != '}') {

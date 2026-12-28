@@ -1,6 +1,6 @@
 package com.sphere.core.hepmc3;
 
-import com.sphere.components.rootview.RootKey;
+import com.sphere.core.commands.components.rootview.RootKey;
 import com.sphere.core.hepmc3.cxx.CFiles;
 import com.sphere.core.rootio.RObject;
 import com.sphere.core.rootio.RootIO;
@@ -14,7 +14,7 @@ import java.util.List;
  * HepMC3's ReaderRoot does (the format WriterRoot writes), with Sphere's own
  * ROOT reader. Keys are visited in the order the file lists them.
  */
-public class ReaderRoot extends Reader {
+public final class ReaderRoot extends Reader {
 
     private RootIO file;
     private boolean open;

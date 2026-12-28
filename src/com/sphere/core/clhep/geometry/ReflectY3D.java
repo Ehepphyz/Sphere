@@ -1,7 +1,7 @@
 package com.sphere.core.clhep.geometry;
 
 /** CLHEP's HepGeom::ReflectY3D: the reflection in the plane y = y0 (0 by default). */
-public class ReflectY3D extends Reflect3D {
+public final class ReflectY3D extends Reflect3D {
 
     public ReflectY3D() {
         this(0);

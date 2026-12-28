@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Expr;
 import com.sphere.core.geant4.GeometryException;
@@ -7,7 +7,6 @@ import com.sphere.core.geant4.Units;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Keyboard entry while drawing, the "dynamic input" of CAD programs: the

@@ -103,10 +103,12 @@ function gf0i(idt,s1,s2,s3,s4,s5,s6,s12,s23,s34,s45,s56,s61,s123,s234,s345,m1,m2
   call initgolem95(6)
   !
   !
+  ! Sphere's fix 3: propagator i follows leg i, so s_mat(1,4) is (p2+p3+p4)^2 = s234, s_mat(2,5) is s345 and
+  ! s_mat(3,6) is s123. Golem95 1.3.4 had s123, s234 and s345 there, each one place off.
   s_mat(1,1) = -2._ki*m2
   s_mat(1,2) = s2-m2-m3
   s_mat(1,3) = s23-m2-m4
-  s_mat(1,4) = s123-m2-m5
+  s_mat(1,4) = s234-m2-m5
   s_mat(1,5) = s61-m2-m6
   s_mat(1,6) = s1-m1-m2
   !
@@ -114,7 +116,7 @@ function gf0i(idt,s1,s2,s3,s4,s5,s6,s12,s23,s34,s45,s56,s61,s123,s234,s345,m1,m2
   s_mat(2,2) = -2._ki*m3
   s_mat(2,3) = s3-m3-m4
   s_mat(2,4) = s34-m3-m5
-  s_mat(2,5) = s234-m3-m6
+  s_mat(2,5) = s345-m3-m6
   s_mat(2,6) = s12-m3-m1
   !
   s_mat(3,1) = s_mat(1,3)
@@ -122,7 +124,7 @@ function gf0i(idt,s1,s2,s3,s4,s5,s6,s12,s23,s34,s45,s56,s61,s123,s234,s345,m1,m2
   s_mat(3,3) = -2._ki*m4
   s_mat(3,4) = s4-m4-m5
   s_mat(3,5) = s45-m4-m6
-  s_mat(3,6) = s345-m4-m1
+  s_mat(3,6) = s123-m4-m1
   !
   s_mat(4,1) = s_mat(1,4)
   s_mat(4,2) = s_mat(2,4)
@@ -375,10 +377,12 @@ function gf0(s1,s2,s3,s4,s5,s6,s12,s23,s34,s45,s56,s61,s123,s234,s345,m1,m2,m3,m
   call initgolem95(6)
   !
   !
+  ! Sphere's fix 3: propagator i follows leg i, so s_mat(1,4) is (p2+p3+p4)^2 = s234, s_mat(2,5) is s345 and
+  ! s_mat(3,6) is s123. Golem95 1.3.4 had s123, s234 and s345 there, each one place off.
   s_mat(1,1) = -2._ki*m2
   s_mat(1,2) = s2-m2-m3
   s_mat(1,3) = s23-m2-m4
-  s_mat(1,4) = s123-m2-m5
+  s_mat(1,4) = s234-m2-m5
   s_mat(1,5) = s61-m2-m6
   s_mat(1,6) = s1-m1-m2
   !
@@ -386,7 +390,7 @@ function gf0(s1,s2,s3,s4,s5,s6,s12,s23,s34,s45,s56,s61,s123,s234,s345,m1,m2,m3,m
   s_mat(2,2) = -2._ki*m3
   s_mat(2,3) = s3-m3-m4
   s_mat(2,4) = s34-m3-m5
-  s_mat(2,5) = s234-m3-m6
+  s_mat(2,5) = s345-m3-m6
   s_mat(2,6) = s12-m3-m1
   !
   s_mat(3,1) = s_mat(1,3)
@@ -394,7 +398,7 @@ function gf0(s1,s2,s3,s4,s5,s6,s12,s23,s34,s45,s56,s61,s123,s234,s345,m1,m2,m3,m
   s_mat(3,3) = -2._ki*m4
   s_mat(3,4) = s4-m4-m5
   s_mat(3,5) = s45-m4-m6
-  s_mat(3,6) = s345-m4-m1
+  s_mat(3,6) = s123-m4-m1
   !
   s_mat(4,1) = s_mat(1,4)
   s_mat(4,2) = s_mat(2,4)

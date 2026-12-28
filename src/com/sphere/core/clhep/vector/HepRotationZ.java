@@ -1,9 +1,7 @@
 package com.sphere.core.clhep.vector;
 
-import com.sphere.core.clhep.units.SystemOfUnits;
 
 import static com.sphere.core.clhep.CMath.cos;
-import static com.sphere.core.clhep.CMath.fabs;
 import static com.sphere.core.clhep.CMath.sin;
 import static com.sphere.core.clhep.CMath.sqrt;
 

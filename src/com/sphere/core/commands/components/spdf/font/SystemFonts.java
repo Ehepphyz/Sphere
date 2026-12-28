@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.font;
+package com.sphere.core.commands.components.spdf.font;
 
 import java.awt.Font;
 import java.awt.GraphicsEnvironment;

@@ -1,6 +1,6 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -71,17 +71,18 @@ import java.util.function.Function;
  * orthographic, F fog, L outline, B background, P saves the picture.
  */
 public final class Space3DPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final Function<SceneBuilder3D.Options, Scene3D> source;
-    private final SceneBuilder3D.Options options;
-    private final Renderer3D r = new Renderer3D();
+    private final transient Function<SceneBuilder3D.Options, Scene3D> source;
+    private final transient SceneBuilder3D.Options options;
+    private final transient Renderer3D r = new Renderer3D();
     private final View view = new View();
     private final JLabel status = new JLabel(" ");
-    private final Consumer<String> report;
-    private Scene3D scene;
+    private final transient Consumer<String> report;
+    private transient Scene3D scene;
 
-    private BufferedImage frame;
-    private BufferedImage quality;
+    private transient BufferedImage frame;
+    private transient BufferedImage quality;
     private long version;
     private final Timer idle;
     private final Timer spin;
@@ -90,7 +91,7 @@ public final class Space3DPanel extends JPanel {
     private boolean autoRotate;
     private double autoSpeed = 0.6;
     private boolean arcball;
-    private Renderer3D.Pick picked;
+    private transient Renderer3D.Pick picked;
     private int fps;
 
     private final double[] initialAngles;
@@ -188,6 +189,8 @@ public final class Space3DPanel extends JPanel {
     /* ------------------------------------------------------------------ */
 
     private final class View extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private Point last;
         private long lastTime;
         private double vx;
@@ -493,8 +496,8 @@ public final class Space3DPanel extends JPanel {
     /* The controls                                                        */
     /* ------------------------------------------------------------------ */
 
-    private final List<Runnable> syncers = new ArrayList<>();
-    private final List<Runnable> checkSyncers = new ArrayList<>();
+    private final transient List<Runnable> syncers = new ArrayList<>();
+    private final transient List<Runnable> checkSyncers = new ArrayList<>();
     private boolean syncing;
 
     private void syncSliders() {
@@ -859,7 +862,7 @@ public final class Space3DPanel extends JPanel {
     /* ------------------------------------------------------------------ */
 
     private File choose(String suggested) {
-        final JFileChooser chooser = new JFileChooser(com.sphere.components.rootview.RootPlotsPanel.plotsFolder().toFile());
+        final JFileChooser chooser = new JFileChooser(com.sphere.core.commands.components.rootview.RootPlotsPanel.plotsFolder().toFile());
         chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), suggested));
         return chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION ? chooser.getSelectedFile() : null;
     }

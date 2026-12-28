@@ -1,6 +1,6 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 import com.sphere.core.rootlab.bench.LabCatalog;
 import com.sphere.core.rootlab.bench.LabResult;
 import com.sphere.core.rootlab.bench.LabRunner;
@@ -42,6 +42,7 @@ import java.util.Map;
  * appear as they come, suite by suite, each failure with what differed.
  */
 final class LabTestView extends LabSurface {
+    private static final long serialVersionUID = 1L;
 
     /** One row of the tree: a test, and what became of it. */
     static final class TestRow {
@@ -112,11 +113,11 @@ final class LabTestView extends LabSurface {
     private final JButton runSelected = ImagingTheme.textButton("Run", "Run the selected suite");
     private final JButton stop = ImagingTheme.textButton("Stop", "Stop the run after the tests in progress");
     private final JButton report = ImagingTheme.textButton("Report", "The run as ROOT's stress programs print it");
-    private final Map<String, SuiteRow> rows = new LinkedHashMap<>();
+    private final transient Map<String, SuiteRow> rows = new LinkedHashMap<>();
     private final Timer spinner = new Timer(100, e -> tree.repaint());
-    private volatile LabRunner runner;
-    private List<LabSuite> lastSuites = List.of();
-    private LabRunner.Summary lastSummary;
+    private transient volatile LabRunner runner;
+    private transient List<LabSuite> lastSuites = List.of();
+    private transient LabRunner.Summary lastSummary;
 
     LabTestView() {
         super(new BorderLayout(), true);
@@ -327,7 +328,7 @@ final class LabTestView extends LabSurface {
             return;
         }
         final String text = LabRunner.report(lastSuites, lastSummary);
-        com.sphere.components.ClipboardBridge.write(text);
+        com.sphere.core.commands.components.ClipboardBridge.write(text);
         details.setText("<html><body><p class=sub>Copied to the clipboard.</p><pre>" + LabViews.esc(text)
             + "</pre></body></html>");
         details.setCaretPosition(0);
@@ -391,6 +392,8 @@ final class LabTestView extends LabSurface {
     }
 
     private static final class Renderer extends DefaultTreeCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected, boolean expanded,
                                                       boolean leaf, int row, boolean focus) {

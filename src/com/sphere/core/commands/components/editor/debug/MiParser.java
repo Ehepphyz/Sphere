@@ -1,4 +1,4 @@
-package com.sphere.components.editor.debug;
+package com.sphere.core.commands.components.editor.debug;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -45,16 +45,12 @@ public final class MiParser {
             return value instanceof String s ? s : null;
         }
 
-        @SuppressWarnings("unchecked")
-        public Map<String, Object> tuple(String key) {
-            Object value = fields.get(key);
-            return value instanceof Map ? (Map<String, Object>) value : null;
+        public Map<?, ?> tuple(String key) {
+            return fields.get(key) instanceof Map<?, ?> value ? value : null;
         }
 
-        @SuppressWarnings("unchecked")
-        public List<Object> list(String key) {
-            Object value = fields.get(key);
-            return value instanceof List ? (List<Object>) value : List.of();
+        public List<?> list(String key) {
+            return fields.get(key) instanceof List<?> value ? value : List.of();
         }
     }
 
@@ -178,7 +174,7 @@ public final class MiParser {
             // A list holds either plain values or key=value pairs; gdb uses both,
             // for example stack=[frame={...},frame={...}].
             int mark = pos;
-            String key = readIdentifier();
+            readIdentifier();
             if (pos < s.length() && s.charAt(pos) == '=') {
                 pos++;
                 list.add(readValue());

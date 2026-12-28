@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -17,12 +17,13 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
 import java.util.Set;
 
-public class PropertiesDialog extends JDialog {
+public final class PropertiesDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
 
     private static final DateTimeFormatter US_DATE_FORMATTER =
             DateTimeFormatter.ofPattern("MM/dd/yyyy HH:mm:ss");
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
     private static final DecimalFormat SIZE_FORMATTER =
             new DecimalFormat("#,##0.##");
 

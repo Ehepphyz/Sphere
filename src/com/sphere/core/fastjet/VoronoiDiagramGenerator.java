@@ -32,14 +32,12 @@ final class VoronoiDiagramGenerator {
     private static final class Site {
         double x, y;
         int sitenbr;
-        int refcnt;
     }
 
     private static final class Edge {
         double a, b, c;
         final Site[] ep = new Site[2];
         final Site[] reg = new Site[2];
-        int edgenbr;
     }
 
     private static final Edge DELETED = new Edge();
@@ -47,7 +45,6 @@ final class VoronoiDiagramGenerator {
     private static final class Halfedge {
         Halfedge elLeft, elRight;
         Edge elEdge;
-        int elRefcnt;
         int elPm;
         Site vertex;
         double ystar;
@@ -64,7 +61,6 @@ final class VoronoiDiagramGenerator {
     private int sqrtNsites;
     private int nvertices;
     private Site bottomsite;
-    private int nedges;
     private int pqHashSize;
     private Halfedge[] pqHash;
     private int pqCount;
@@ -86,7 +82,6 @@ final class VoronoiDiagramGenerator {
             s.x = x;
             s.y = y;
             s.sitenbr = i;
-            s.refcnt = 0;
             sites[i] = s;
             if (x < xmin) xmin = x;
             else if (x > xmax) xmax = x;
@@ -164,7 +159,6 @@ final class VoronoiDiagramGenerator {
         answer.elPm = pm;
         answer.pqNext = null;
         answer.vertex = null;
-        answer.elRefcnt = 0;
         return answer;
     }
 
@@ -180,7 +174,6 @@ final class VoronoiDiagramGenerator {
         final Halfedge he = elHash[b];
         if (he == null || he.elEdge != DELETED) return he;
         elHash[b] = null;
-        he.elRefcnt -= 1;
         return null;
     }
 
@@ -212,11 +205,7 @@ final class VoronoiDiagramGenerator {
             } while (he != elLeftEnd && !rightOf(he, px, py));
         }
         if (bucket > 0 && bucket < elHashSize - 1) {
-            if (elHash[bucket] != null) {
-                elHash[bucket].elRefcnt -= 1;
-            }
             elHash[bucket] = he;
-            elHash[bucket].elRefcnt += 1;
         }
         return he;
     }
@@ -239,7 +228,6 @@ final class VoronoiDiagramGenerator {
 
     private void geominit() {
         nvertices = 0;
-        nedges = 0;
         final double sn = (double) nsites + 4;
         sqrtNsites = (int) Math.sqrt(sn);
         deltay = ymax - ymin;
@@ -250,8 +238,6 @@ final class VoronoiDiagramGenerator {
         final Edge newedge = new Edge();
         newedge.reg[0] = s1;
         newedge.reg[1] = s2;
-        s1.refcnt++;
-        s2.refcnt++;
         newedge.ep[0] = null;
         newedge.ep[1] = null;
         final double dx = s2.x - s1.x;
@@ -268,8 +254,6 @@ final class VoronoiDiagramGenerator {
             newedge.a = dx / dy;
             newedge.c /= dy;
         }
-        newedge.edgenbr = nedges;
-        nedges++;
         return newedge;
     }
 
@@ -321,7 +305,6 @@ final class VoronoiDiagramGenerator {
         final boolean rightOfSite = xint >= e.reg[1].x;
         if ((rightOfSite && el.elPm == LE) || (!rightOfSite && el.elPm == RE)) return null;
         final Site v = new Site();
-        v.refcnt = 0;
         v.x = xint;
         v.y = yint;
         return v;
@@ -363,11 +346,8 @@ final class VoronoiDiagramGenerator {
 
     private void endpoint(Edge e, int lr, Site s) {
         e.ep[lr] = s;
-        s.refcnt++;
         if (e.ep[RE - lr] == null) return;
         clipLine(e);
-        e.reg[LE].refcnt--;
-        e.reg[RE].refcnt--;
     }
 
     private static double dist(Site s, Site t) {
@@ -383,7 +363,6 @@ final class VoronoiDiagramGenerator {
 
     private void pqInsert(Halfedge he, Site v, double offset) {
         he.vertex = v;
-        v.refcnt++;
         he.ystar = v.y + offset;
         Halfedge last = pqHash[pqBucket(he)];
         Halfedge next;
@@ -402,7 +381,6 @@ final class VoronoiDiagramGenerator {
             while (last.pqNext != he) last = last.pqNext;
             last.pqNext = he.pqNext;
             pqCount -= 1;
-            he.vertex.refcnt--;
             he.vertex = null;
         }
     }
@@ -566,7 +544,6 @@ final class VoronoiDiagramGenerator {
                 bisector = heCreate(e, pm);
                 elInsert(llbnd, bisector);
                 endpoint(e, RE - pm, v);
-                v.refcnt--;
                 if ((p = intersect(llbnd, bisector)) != null) {
                     pqDelete(llbnd);
                     pqInsert(llbnd, p, dist(p, bot));

@@ -9,13 +9,10 @@ import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Controller class managing low-latency shared memory polling and dispatching events 
- * from the C++ backend to the Java UI layer using zero-copy memory slices.
+ * Maps the region the C++ engine shares, and checks its header before anything reads it. The events of its ring
+ * are read by RootBackend's own pump.
  */
 public final class RootShmController implements AutoCloseable {
 
@@ -23,16 +20,6 @@ public final class RootShmController implements AutoCloseable {
     private static final String EXECUTABLE_BINARY_NAME = "root-bridge";
 
     private RootShmSegment shmSegment;
-    private RootShmRingBuffer eventRing;
-    private final ExecutorService pollerExecutor = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "root-shm-poller");
-        t.setDaemon(true);
-        return t;
-    });
-
-    private final AtomicBoolean running = new AtomicBoolean(false);
-    private RootShmCanvasRenderer canvasRenderer;
-    private Path activeShmPath;
 
     /**
      * Resolves the SHM path based on user settings or auto-generates the default inside 'rootbackend/'.
@@ -49,7 +36,6 @@ public final class RootShmController implements AutoCloseable {
         // The engine was started against this exact file, so map it directly.
         File target = shmFile;
 
-        this.activeShmPath = target.toPath().toAbsolutePath();
         long actualSize = target.length() > 0 ? target.length() : memorySize;
         this.shmSegment = RootShmSegment.openSharedMemory(target, actualSize);
 
@@ -64,7 +50,6 @@ public final class RootShmController implements AutoCloseable {
 
         long evtOffset = base.get(ValueLayout.JAVA_LONG, RootBackend.HDR_OFF_EVT_RING);
         long evtSize = base.get(ValueLayout.JAVA_LONG, RootBackend.HDR_SIZE_EVT_RING);
-        long evtCapacity = base.get(ValueLayout.JAVA_LONG, RootBackend.HDR_EVT_RING_CAPACITY);
 
         if (evtOffset <= 0 || evtSize <= 0 || evtOffset > actualSize
             || evtSize > actualSize - evtOffset) {
@@ -72,9 +57,6 @@ public final class RootShmController implements AutoCloseable {
                 "Event ring partition is out of range: offset=" + evtOffset
                 + " size=" + evtSize + " in a " + actualSize + " byte region.");
         }
-
-        this.eventRing = new RootShmRingBuffer(base.asSlice(evtOffset, evtSize), evtCapacity);
-        this.running.set(true);
 
         //AppLogger.info("RootShmController connected to C++ shared memory buffer: " + activeShmPath);
     }
@@ -135,61 +117,8 @@ public final class RootShmController implements AutoCloseable {
         }
     }
 
-    private static void cleanStaleShmFile(Path shmPath) {
-        // Intentionally left empty to keep up the SHM file active across restarts
-    }
-
-    private void registerShutdownCleanup() {
-        // Intentionally left empty to preserve the SHM region at shutdown
-    }
-
-    /**
-     * Binds a canvas renderer instance for receiving direct off-heap pixel payload updates.
-     */
-    public void setCanvasRenderer(RootShmCanvasRenderer renderer) {
-        this.canvasRenderer = renderer;
-    }
-
-    /**
-     * Low-latency loop capturing native events from the shared memory ring buffer.
-     */
-
-    @SuppressWarnings("unused")
-
-    private void pollLoop() {
-        int idleCount = 0;
-
-        while (running.get()) {
-            boolean processed = eventRing.tryPollResponse(payload -> {
-                if (canvasRenderer != null) {
-                    canvasRenderer.updatePixelsFromShm(payload);
-                }
-            });
-
-            if (processed) {
-                idleCount = 0;
-            } else {
-                idleCount++;
-                if (idleCount < 1_000) {
-                    Thread.onSpinWait();
-                } else if (idleCount < 10_000) {
-                    Thread.yield();
-                } else {
-                    try {
-                        Thread.sleep(1);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
     @Override
     public void close() {
-        running.set(false);
-        pollerExecutor.shutdownNow();
         if (shmSegment != null) {
             shmSegment.close();
             shmSegment = null;

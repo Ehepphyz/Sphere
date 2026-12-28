@@ -1,13 +1,13 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.font.PdfFont;
-import com.sphere.components.spdf.font.SystemFonts;
-import com.sphere.components.spdf.render.RenderCache;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.font.SystemFonts;
+import com.sphere.core.commands.components.spdf.render.RenderCache;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -68,7 +68,7 @@ public final class FontResolver {
         PdfDict xo = res.getDict("XObject");
         if (xo != null) {
             for (PdfName k : xo.keys()) {
-                if (xo.get(k) instanceof com.sphere.components.spdf.cos.PdfStream s && "Form".equals(s.getName("Subtype"))) {
+                if (xo.get(k) instanceof com.sphere.core.commands.components.spdf.cos.PdfStream s && "Form".equals(s.getName("Subtype"))) {
                     collect(s.getDict("Resources"), depth + 1);
                 }
             }

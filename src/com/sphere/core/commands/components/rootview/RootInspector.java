@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.JScrollPane;
@@ -22,6 +22,7 @@ import java.util.Locale;
  * bins themselves in a table that can be corrected.
  */
 public final class RootInspector extends ViewSurface {
+    private static final long serialVersionUID = 1L;
 
     /** Told when a bin is edited, so the plot can be redrawn. */
     public interface BinListener {
@@ -35,7 +36,7 @@ public final class RootInspector extends ViewSurface {
     private final BinModel binModel = new BinModel();
     private final JTable binTable = new JTable(binModel);
 
-    private BinListener binListener;
+    private transient BinListener binListener;
 
     public RootInspector() {
         super(new BorderLayout(), false);
@@ -283,8 +284,9 @@ public final class RootInspector extends ViewSurface {
 
     /** The bins, with the content column open to correction. */
     private final class BinModel extends AbstractTableModel {
+        private static final long serialVersionUID = 1L;
 
-        private RootHistogram histogram;
+        private transient RootHistogram histogram;
 
         void set(RootHistogram h) {
             this.histogram = h;

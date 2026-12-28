@@ -1,9 +1,10 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import javax.swing.*;
 import java.awt.*;
 
-public class TerminalWindow extends JFrame {
+public final class TerminalWindow extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     public TerminalWindow(String shellCommand) {
         super("Terminal Window");

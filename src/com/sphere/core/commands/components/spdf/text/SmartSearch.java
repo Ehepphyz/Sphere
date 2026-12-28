@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.text;
+package com.sphere.core.commands.components.spdf.text;
 
 import java.text.Normalizer;
 import java.util.ArrayList;

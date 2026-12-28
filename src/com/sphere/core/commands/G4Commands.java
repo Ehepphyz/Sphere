@@ -1,7 +1,7 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.g4editor.G4CodeFrame;
-import com.sphere.components.g4editor.G4EditorFrame;
+import com.sphere.core.commands.components.g4editor.G4CodeFrame;
+import com.sphere.core.commands.components.g4editor.G4EditorFrame;
 import com.sphere.core.geant4.Budget;
 import com.sphere.core.geant4.CodeAdvisor;
 import com.sphere.core.geant4.CppExport;
@@ -14,6 +14,7 @@ import com.sphere.core.geant4.Script;
 import com.sphere.core.geant4.UiCommands;
 import com.sphere.core.geant4.Units;
 import com.sphere.core.geant4.Vec3;
+import com.sphere.core.geantbackend.FateComparison;
 import com.sphere.core.geantbackend.G4Json;
 import com.sphere.core.geantbackend.Geant4AppBuilder;
 import com.sphere.core.geantbackend.Geant4Bridge;
@@ -32,6 +33,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * :g4editor and :g4 -- Geant4 in Sphere. The editor needs nothing installed;
@@ -63,14 +66,34 @@ public final class G4Commands {
         }
     }
 
-    private static List<String> words(String input, String command) {
+    /** A word: what stands between quotes is one with what touches them. */
+    private static final Pattern WORD = Pattern.compile("(?:[^\\s\"]++|\"[^\"]*+(?:\"|$))++");
+
+    /** The words of a command, a name in quotes being one: "my design.gdml", hepmc="my events.hepmc3". */
+    static List<String> words(String input, String command) {
         final List<String> out = new ArrayList<>();
-        for (String w : Handlers.args(input, command).split("\\s+")) {
-            if (!w.isBlank()) {
-                out.add(w);
+        for (String w : quotedWords(input, command)) {
+            final String plain = w.replace("\"", "");
+            if (!plain.isBlank()) {
+                out.add(plain);
             }
         }
         return out;
+    }
+
+    /** The same words with their quotes. */
+    private static List<String> quotedWords(String input, String command) {
+        final List<String> out = new ArrayList<>();
+        final Matcher m = WORD.matcher(Handlers.args(input, command));
+        while (m.find()) {
+            out.add(m.group());
+        }
+        return out;
+    }
+
+    /** A file's name as a command takes it, in quotes when it holds a space. */
+    static String quoted(String name) {
+        return name.contains(" ") ? '"' + name + '"' : name;
     }
 
     /** Opens G4editor, on a GDML file when one is given. */
@@ -267,11 +290,16 @@ public final class G4Commands {
         AppLogger.raw("  :g4 info <design.gdml>               volumes, masses, material budget along z");
         AppLogger.raw("  :g4 advise <folder|design> [fix]     the assistant: the code's mistakes (angles in radians, NIST");
         AppLogger.raw("                                       names, copy numbers, threads) and the detector's (showers)");
+        AppLogger.raw("  :g4 design <e-|gamma> <E> [asks]     a calorimeter designed from what it must do: the Pareto front");
+        AppLogger.raw("                                       of resolution, depth and mass, simulated, written as designs");
+        AppLogger.raw("  :g4 fate <design|layers> [beam]      what becomes of a particle in a design or in water:40cm, in a");
+        AppLogger.raw("                                       second: decay, collision, stop, shower, energy, what gets out");
         AppLogger.raw("  :g4 export <design.gdml> <folder>    a complete Geant4 C++ application (CMake)");
         AppLogger.raw("  :g4 do <design.gdml> <command...>    a G4editor console command, saved back to the file");
         AppLogger.raw("  :g4 bridge build|status|test|stop    the engine in geantbackend/");
-        AppLogger.raw("  :g4 run <design.gdml> <events> [particle] [energy] [B=4]   a run in Geant4, read back:");
-        AppLogger.raw("                                       steps, shower profile, energy kept, resolution");
+        AppLogger.raw("  :g4 run <design.gdml> <events> [particle] [energy] [B=4] [hepmc=f]   a run in Geant4, read back:");
+        AppLogger.raw("                                       steps, shower profile, energy kept, resolution; each volume's");
+        AppLogger.raw("                                       energy beside what :g4 fate expects of the same beam");
         AppLogger.raw("  :g4 commands [/dir/|/command|word]   Geant4's UI commands: browse, help, search");
         AppLogger.raw("  :g4 ui <command>                     a Geant4 UI command, applied by the engine");
         AppLogger.raw("  :g4 macro <file.mac>                 check a macro against Geant4's commands");
@@ -546,13 +574,15 @@ public final class G4Commands {
     }
 
     public static void doCommand(String input, CommandExecutionContext ctx) {
-        final List<String> w = words(input, ":g4 do");
+        // the script keeps its own quotes
+        final List<String> w = quotedWords(input, ":g4 do");
         if (w.size() < 2) {
             Handlers.usage(":g4 do <design.gdml> <G4editor command>");
             return;
         }
-        final Path p = local(w.get(0));
-        final Geometry g = Files.isRegularFile(p) ? read(w.get(0)) : Geometry.blank();
+        final String file = w.get(0).replace("\"", "");
+        final Path p = local(file);
+        final Geometry g = Files.isRegularFile(p) ? read(file) : Geometry.blank();
         if (g == null) {
             return;
         }
@@ -639,15 +669,24 @@ public final class G4Commands {
     public static void run(String input, CommandExecutionContext ctx) {
         final List<String> w = words(input, ":g4 run");
         if (w.size() < 2) {
-            Handlers.usage(":g4 run <design.gdml> <events> [particle] [energy, e.g. 1GeV] [B=4 | B=bx,by,bz, in tesla]");
+            Handlers.usage(":g4 run <design.gdml> <events> [particle] [energy, e.g. 1GeV] [B=4 | B=bx,by,bz, in tesla] "
+                + "[hepmc=events.hepmc3, the particles of each event in place of the gun]");
             return;
         }
-        // a uniform field, in tesla: B=4 along z, or its three components
+        // a uniform field, in tesla: B=4 along z, or its three components; events to shoot in place of the gun
         final List<String> rest = new ArrayList<>(w.subList(2, w.size()));
         final double[] field = new double[3];
+        Path events = null;
         for (java.util.Iterator<String> it = rest.iterator(); it.hasNext(); ) {
             final String t = it.next();
-            if (t.toLowerCase(Locale.ROOT).startsWith("b=")) {
+            if (t.toLowerCase(Locale.ROOT).startsWith("hepmc=")) {
+                events = local(t.substring(6));
+                if (!Files.isRegularFile(events)) {
+                    AppLogger.error("hepmc=" + t.substring(6) + ": no such file");
+                    return;
+                }
+                it.remove();
+            } else if (t.toLowerCase(Locale.ROOT).startsWith("b=")) {
                 final String[] c = t.substring(2).split(",");
                 try {
                     for (int i = 0; i < c.length && i < 3; i++) {
@@ -661,6 +700,7 @@ public final class G4Commands {
             }
         }
         final Path design = local(w.get(0));
+        final Path hepmc = events;
         new Thread(() -> {
             try {
                 if (bridge == null || !bridge.alive()) {
@@ -684,6 +724,15 @@ public final class G4Commands {
                     rest.get(1), Units.Category.ENERGY, "mm"), null) : 1000.0);
                 args.put("field_T", List.of(field[0], field[1], field[2]));
                 args.put("trackEvents", 0);
+                if (hepmc != null) {
+                    // the particles that leave each event, from where they were made, in place of the gun
+                    final com.sphere.core.geant4.HepMCPrimaries.Written p = com.sphere.core.geant4.HepMCPrimaries.write(
+                        hepmc, Integer.parseInt(w.get(1)), hepmc.resolveSibling(hepmc.getFileName() + ".primaries.txt"));
+                    args.put("primaries", bridge.enginePath(p.file()));
+                    AppLogger.info(String.format(Locale.ROOT, "Primaries from %s: %d events, %.1f particles each%s",
+                        hepmc.getFileName(), p.events(), (double) p.particles() / p.events(), p.events() < Integer.parseInt(
+                        w.get(1)) ? ", taken again in turn" : ""));
+                }
                 final Geometry g = read(w.get(0));
                 if (g != null) {
                     args.put("physics", com.sphere.core.geant4.Advisor.recommendedPhysicsList(g));
@@ -693,6 +742,10 @@ public final class G4Commands {
                     (f, m) -> AppLogger.stream(String.format(Locale.ROOT, "  %3.0f%% %s", 100 * f, m))).get();
                 AppLogger.success(String.format(Locale.ROOT, "%d events in %.1f s (%s)", (int) G4Json.num(r, "events", 0),
                     G4Json.num(r, "time_ms", 0) / 1000, G4Json.str(r, "physics", "")));
+                if (G4Json.num(r, "primaries_events", 0) > 0 && G4Json.num(r, "primaries_unknown", 0) > 0) {
+                    AppLogger.warn(String.format(Locale.ROOT, "%d primaries Geant4 has no particle for were left out",
+                        (int) G4Json.num(r, "primaries_unknown", 0)));
+                }
                 for (Map.Entry<String, Object> e : G4Json.obj(r, "edep").entrySet()) {
                     AppLogger.raw(String.format(Locale.ROOT, "  %-24s mean %s  rms %s", e.getKey(),
                         Units.best(G4Json.num(e.getValue(), "mean_MeV", 0), Units.Category.ENERGY),
@@ -700,6 +753,9 @@ public final class G4Commands {
                 }
                 for (String l : RunAdvisor.report(r)) {
                     AppLogger.raw(l);
+                }
+                if (g != null && hepmc == null) {
+                    estimate(r, g, design.getFileName().toString(), field);
                 }
                 if (g != null) {
                     for (com.sphere.core.geant4.Advisor.Advice a : RunAdvisor.review(r, g)) {
@@ -710,6 +766,22 @@ public final class G4Commands {
                 AppLogger.error("geant4-bridge: " + (e.getCause() != null ? e.getCause().getMessage() : e.getMessage()));
             }
         }, "g4-run").start();
+    }
+
+    /** The run beside what :g4 fate expects of the same beam, shot along z from the back of the world. */
+    private static void estimate(Map<String, Object> r, Geometry g, String design, double[] field) {
+        if (field[0] != 0 || field[1] != 0 || field[2] != 0) {
+            AppLogger.raw("  No estimate beside it: :g4 fate knows no magnetic field.");
+            return;
+        }
+        try {
+            final Vec3 from = new Vec3(0, 0, -0.99 * g.world().solid().extent().maxZ());
+            for (String l : ParticleCommands.wrap(FateComparison.lines(r, g, design, from, Vec3.Z), 110)) {
+                AppLogger.raw(l);
+            }
+        } catch (RuntimeException e) {
+            AppLogger.debug(":g4 fate has no estimate for this run: " + e);
+        }
     }
 
     // ------------------------------------------------------------------

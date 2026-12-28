@@ -1,4 +1,4 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -9,7 +9,6 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
@@ -66,7 +65,7 @@ public final class Renderer3D {
     boolean outline = true;
     boolean anaglyph;
     /** A dark ground, as the theme's when it is dark; the user may turn it over. */
-    boolean darkBackground = com.sphere.components.imaging.ImagingTheme.isDark();
+    boolean darkBackground = com.sphere.core.commands.components.imaging.ImagingTheme.isDark();
     boolean colorBar = true;
     boolean hud = true;
     double pointScale = 1;
@@ -309,7 +308,7 @@ public final class Renderer3D {
      */
     private ThemePalette space() {
         final ThemePalette current = ThemeManager.getCurrentPalette();
-        if (darkBackground == com.sphere.components.imaging.ImagingTheme.isDark()) return current;
+        if (darkBackground == com.sphere.core.commands.components.imaging.ImagingTheme.isDark()) return current;
         return darkBackground ? ThemePaletteDark.INSTANCE : ThemePaletteLight.INSTANCE;
     }
 

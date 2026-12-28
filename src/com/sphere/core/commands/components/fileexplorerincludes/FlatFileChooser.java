@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import com.sphere.utils.OSValidator;
 
@@ -12,7 +12,8 @@ import java.io.File;
  * Dialog wrapper for the FlatFileChooserPanel component context.
  * Implements standard blocking modal behavior, platform-specific key bindings, and runtime theme syncing.
  */
-public class FlatFileChooser extends JDialog {
+public final class FlatFileChooser extends JDialog {
+    private static final long serialVersionUID = 1L;
 
     public static final int CANCEL_OPTION = 1;
     public static final int APPROVE_OPTION = 0;

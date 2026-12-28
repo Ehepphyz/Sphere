@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Advisor;
 import com.sphere.core.geant4.CodeAdvisor;
@@ -53,11 +53,11 @@ final class CodeAssistant extends JPanel {
      */
     private static final Set<String> WRITABLE = Set.of("world", "sensitive", "place", "check");
 
-    private final Host host;
+    private final transient Host host;
     private final JPanel list = new Column();
     private final JLabel summary = new JLabel(" ");
     private final JButton fixAll = new JButton("Fix all in the code");
-    private List<CodeAdvisor.Finding> code = List.of();
+    private transient List<CodeAdvisor.Finding> code = List.of();
 
     CodeAssistant(Host host) {
         super(new BorderLayout());

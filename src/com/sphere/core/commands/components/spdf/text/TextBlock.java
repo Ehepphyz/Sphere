@@ -1,6 +1,6 @@
-package com.sphere.components.spdf.text;
+package com.sphere.core.commands.components.spdf.text;
 
-import com.sphere.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.HashMap;

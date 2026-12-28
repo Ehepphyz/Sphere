@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import com.sphere.fonts.FontLoader;
 
@@ -22,11 +22,12 @@ import java.util.function.Consumer;
  * name if anything. Enter renames, Escape leaves everything as it was.
  */
 public final class RenameBox extends EditorWidgets.Card {
+    private static final long serialVersionUID = 1L;
 
     final EditorWidgets.FlatField field = new EditorWidgets.FlatField("New name");
     private final JLabel info = new JLabel();
-    private final SmartRename.Plan plan;
-    private final LanguageSpec spec;
+    private final transient SmartRename.Plan plan;
+    private final transient LanguageSpec spec;
     private final String text;
 
     /** The field takes the keyboard, its text selected: typing replaces the old name. */

@@ -221,7 +221,7 @@ public final class MnContours {
         result.add(new MnPrint.Point(xvaluesYup.get(0), valy + ey[1]));
         if (xvaluesYup.size() == 2) result.add(new MnPrint.Point(xvaluesYup.get(1), valy + ey[1]));
         final MnUserParameterState upar = new MnUserParameterState(minimum.userState());
-        print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+        print.debug((MnPrint.Printable) os -> {
             os.put("List of first ").put(result.size()).put(" points found: \n");
             os.put("Parameters :   ").put(upar.name(px)).put("\t").put(upar.name(py)).endl();
             for (MnPrint.Point p : result) {

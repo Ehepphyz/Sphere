@@ -1,6 +1,6 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
 import java.util.HashMap;
 import java.util.Map;
 

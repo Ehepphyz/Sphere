@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -151,6 +151,8 @@ public final class ImagingTheme {
      * never the painter. Filling here is what makes the editor follow the theme.
      */
     public static final class Surface extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         private final boolean raised;
 
         public Surface(java.awt.LayoutManager layout, boolean raised) {
@@ -267,7 +269,9 @@ public final class ImagingTheme {
      * keeps the panel consistent with the rest of the editor.
      */
     public static final class Tabs extends JPanel {
-        private final java.util.List<String> titles = new java.util.ArrayList<>();
+        private static final long serialVersionUID = 1L;
+
+        private final transient java.util.List<String> titles = new java.util.ArrayList<>();
         private final JPanel cards = new JPanel(new java.awt.CardLayout());
         private final Strip strip = new Strip();
         private int selected;
@@ -312,6 +316,8 @@ public final class ImagingTheme {
         }
 
         private final class Strip extends JComponent {
+            private static final long serialVersionUID = 1L;
+
             private static final int HEIGHT = 28;
 
             Strip() {

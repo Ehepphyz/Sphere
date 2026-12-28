@@ -1,6 +1,6 @@
-package com.sphere.components.rootlab;
+package com.sphere.core.commands.components.rootlab;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 import com.sphere.core.rootlab.hist.LabHist;
 
 import javax.swing.JComponent;
@@ -22,14 +22,46 @@ import java.util.Locale;
  * the full plot on the right.
  */
 public final class MiniPlot extends JComponent {
+    private static final long serialVersionUID = 1L;
 
-    private LabHist hist;
+    private transient LabHist hist;
     private String caption = "";
 
     public MiniPlot() {
         setPreferredSize(new Dimension(260, 100));
         setMinimumSize(new Dimension(120, 80));
         setOpaque(false);
+        // Hepstats: the statistics and errors of the histogram shown
+        final com.sphere.core.hepstats.HepstatsSettings.Context plot = com.sphere.core.hepstats.HepstatsSettings.Context.PLOT;
+        com.sphere.core.hepstats.ui.HepstatsLens.follow(this, plot, "RootLab", p -> hepstatsSample());
+        com.sphere.core.hepstats.ui.HepstatsMenu.popupOn(this, plot, p -> hepstatsSample());
+    }
+
+    private transient LabHist hepstatsOf;
+    private transient com.sphere.core.hepstats.Sample hepstatsKept;
+
+    /** The histogram shown, as Hepstats reads it; null when there is none (or it is not one-dimensional). */
+    public com.sphere.core.hepstats.Sample hepstatsSample() {
+        if (hist == null || hist.dimension != 1 || hist.xaxis == null || hist.xaxis.nbins <= 0) {
+            return null;
+        }
+        if (hist != hepstatsOf) {
+            final int n = hist.xaxis.nbins;
+            final double[] edges = new double[n + 1];
+            final double[] counts = new double[n];
+            final double[] errors = hist.sumw2.length > 0 ? new double[n] : null;
+            for (int b = 1; b <= n; b++) {
+                edges[b - 1] = hist.xaxis.lowEdge(b);
+                counts[b - 1] = hist.content(b);
+                if (errors != null) {
+                    errors[b - 1] = hist.error(b);
+                }
+            }
+            edges[n] = hist.xaxis.upEdge(n);
+            hepstatsKept = com.sphere.core.hepstats.Sample.histogram(hist.name, edges, counts, errors);
+            hepstatsOf = hist;
+        }
+        return hepstatsKept;
     }
 
     public void show(LabHist h, String caption) {

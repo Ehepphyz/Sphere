@@ -146,7 +146,7 @@ public abstract class AxesDefinition {
     }
 
     /** Axes from an exclusive clustering to N jets, ExclusiveJetAxes. */
-    public static class ExclusiveJetAxes extends AxesDefinition {
+    public static sealed class ExclusiveJetAxes extends AxesDefinition {
         protected final JetDefinition def;
 
         public ExclusiveJetAxes(JetDefinition def) {
@@ -190,7 +190,7 @@ public abstract class AxesDefinition {
      * N + nExtra exclusive axes, and the N of them giving the smallest tau,
      * ExclusiveCombinatorialJetAxes (subsets taken in std::prev_permutation order).
      */
-    public static class ExclusiveCombinatorialJetAxes extends AxesDefinition {
+    public static sealed class ExclusiveCombinatorialJetAxes extends AxesDefinition {
         protected final JetDefinition def;
         protected final int nExtra;
 
@@ -273,7 +273,7 @@ public abstract class AxesDefinition {
     }
 
     /** The N hardest inclusive jets, HardestJetAxes. */
-    public static class HardestJetAxes extends AxesDefinition {
+    public static sealed class HardestJetAxes extends AxesDefinition {
         protected final JetDefinition def;
 
         public HardestJetAxes(JetDefinition def) {
@@ -313,7 +313,7 @@ public abstract class AxesDefinition {
     /* ---------------------------------------------------------------- */
 
     /** Exclusive generalized kt with p = 1/2, E scheme. */
-    public static class HalfKT_Axes extends ExclusiveJetAxes {
+    public static sealed class HalfKT_Axes extends ExclusiveJetAxes {
         public HalfKT_Axes() {
             super(new JetDefinition(JetAlgorithm.GENKT, JetDefinition.MAX_ALLOWABLE_R, 0.5));
             setNPass(NO_REFINING);
@@ -325,7 +325,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive kt, E scheme. */
-    public static class KT_Axes extends ExclusiveJetAxes {
+    public static sealed class KT_Axes extends ExclusiveJetAxes {
         public KT_Axes() {
             super(new JetDefinition(JetAlgorithm.KT, JetDefinition.MAX_ALLOWABLE_R, RecombinationScheme.E_SCHEME, Strategy.BEST));
             setNPass(NO_REFINING);
@@ -337,7 +337,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive Cambridge/Aachen, E scheme. */
-    public static class CA_Axes extends ExclusiveJetAxes {
+    public static sealed class CA_Axes extends ExclusiveJetAxes {
         public CA_Axes() {
             super(new JetDefinition(JetAlgorithm.CAMBRIDGE, JetDefinition.MAX_ALLOWABLE_R, RecombinationScheme.E_SCHEME, Strategy.BEST));
             setNPass(NO_REFINING);
@@ -349,7 +349,7 @@ public abstract class AxesDefinition {
     }
 
     /** The hardest inclusive anti-kt jets of radius R0. */
-    public static class AntiKT_Axes extends HardestJetAxes {
+    public static sealed class AntiKT_Axes extends HardestJetAxes {
         protected final double r0;
 
         public AntiKT_Axes(double r0) {
@@ -364,7 +364,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive generalized kt (p = 1/2), winner take all. */
-    public static class WTA_HalfKT_Axes extends ExclusiveJetAxes {
+    public static sealed class WTA_HalfKT_Axes extends ExclusiveJetAxes {
         public WTA_HalfKT_Axes() {
             super(withRecombiner(JetAlgorithm.GENKT, JetDefinition.MAX_ALLOWABLE_R, 0.5, new WinnerTakeAllRecombiner()));
             setNPass(NO_REFINING);
@@ -376,7 +376,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive kt, winner take all. */
-    public static class WTA_KT_Axes extends ExclusiveJetAxes {
+    public static sealed class WTA_KT_Axes extends ExclusiveJetAxes {
         public WTA_KT_Axes() {
             super(withRecombiner(JetAlgorithm.KT, JetDefinition.MAX_ALLOWABLE_R, new WinnerTakeAllRecombiner(), Strategy.BEST));
             setNPass(NO_REFINING);
@@ -388,7 +388,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive C/A, winner take all. */
-    public static class WTA_CA_Axes extends ExclusiveJetAxes {
+    public static sealed class WTA_CA_Axes extends ExclusiveJetAxes {
         public WTA_CA_Axes() {
             super(withRecombiner(JetAlgorithm.CAMBRIDGE, JetDefinition.MAX_ALLOWABLE_R, new WinnerTakeAllRecombiner(), Strategy.BEST));
             setNPass(NO_REFINING);
@@ -400,7 +400,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive generalized kt of power p. */
-    public static class GenKT_Axes extends ExclusiveJetAxes {
+    public static sealed class GenKT_Axes extends ExclusiveJetAxes {
         protected final double p;
         protected final double r0;
 
@@ -422,7 +422,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive generalized kt of power p, winner take all. */
-    public static class WTA_GenKT_Axes extends ExclusiveJetAxes {
+    public static sealed class WTA_GenKT_Axes extends ExclusiveJetAxes {
         protected final double p;
         protected final double r0;
 
@@ -444,7 +444,7 @@ public abstract class AxesDefinition {
     }
 
     /** Exclusive generalized kt of power p, generalized Et recombination of power delta. */
-    public static class GenET_GenKT_Axes extends ExclusiveJetAxes {
+    public static sealed class GenET_GenKT_Axes extends ExclusiveJetAxes {
         protected final double delta;
         protected final double p;
         protected final double r0;
@@ -478,56 +478,56 @@ public abstract class AxesDefinition {
 
     /* ---- one-pass minimization from the seeds above ---- */
 
-    public static class OnePass_HalfKT_Axes extends HalfKT_Axes {
+    public static final class OnePass_HalfKT_Axes extends HalfKT_Axes {
         public OnePass_HalfKT_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass HalfKT"; }
         @Override public String description() { return "One-Pass Minimization from Half KT Axes"; }
         @Override public AxesDefinition create() { final OnePass_HalfKT_Axes c = new OnePass_HalfKT_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_KT_Axes extends KT_Axes {
+    public static final class OnePass_KT_Axes extends KT_Axes {
         public OnePass_KT_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass KT"; }
         @Override public String description() { return "One-Pass Minimization from KT Axes"; }
         @Override public AxesDefinition create() { final OnePass_KT_Axes c = new OnePass_KT_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_CA_Axes extends CA_Axes {
+    public static final class OnePass_CA_Axes extends CA_Axes {
         public OnePass_CA_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass CA"; }
         @Override public String description() { return "One-Pass Minimization from CA Axes"; }
         @Override public AxesDefinition create() { final OnePass_CA_Axes c = new OnePass_CA_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_AntiKT_Axes extends AntiKT_Axes {
+    public static final class OnePass_AntiKT_Axes extends AntiKT_Axes {
         public OnePass_AntiKT_Axes(double r0) { super(r0); setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePassAKT" + f2(r0); }
         @Override public String description() { return "One-Pass Minimization from Anti-KT Axes (R0 = " + f2(r0) + ")"; }
         @Override public AxesDefinition create() { final OnePass_AntiKT_Axes c = new OnePass_AntiKT_Axes(r0); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_WTA_HalfKT_Axes extends WTA_HalfKT_Axes {
+    public static final class OnePass_WTA_HalfKT_Axes extends WTA_HalfKT_Axes {
         public OnePass_WTA_HalfKT_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass WTA HalfKT"; }
         @Override public String description() { return "One-Pass Minimization from Winner-Take-All Half KT Axes"; }
         @Override public AxesDefinition create() { final OnePass_WTA_HalfKT_Axes c = new OnePass_WTA_HalfKT_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_WTA_KT_Axes extends WTA_KT_Axes {
+    public static final class OnePass_WTA_KT_Axes extends WTA_KT_Axes {
         public OnePass_WTA_KT_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass WTA KT"; }
         @Override public String description() { return "One-Pass Minimization from Winner-Take-All KT Axes"; }
         @Override public AxesDefinition create() { final OnePass_WTA_KT_Axes c = new OnePass_WTA_KT_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_WTA_CA_Axes extends WTA_CA_Axes {
+    public static final class OnePass_WTA_CA_Axes extends WTA_CA_Axes {
         public OnePass_WTA_CA_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass WTA CA"; }
         @Override public String description() { return "One-Pass Minimization from Winner-Take-All CA Axes"; }
         @Override public AxesDefinition create() { final OnePass_WTA_CA_Axes c = new OnePass_WTA_CA_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_GenKT_Axes extends GenKT_Axes {
+    public static final class OnePass_GenKT_Axes extends GenKT_Axes {
         public OnePass_GenKT_Axes(double p, double r0) { super(p, r0); setNPass(ONE_PASS); }
         public OnePass_GenKT_Axes(double p) { this(p, JetDefinition.MAX_ALLOWABLE_R); }
         @Override public String shortDescription() { return "OnePass GenKT"; }
@@ -535,7 +535,7 @@ public abstract class AxesDefinition {
         @Override public AxesDefinition create() { final OnePass_GenKT_Axes c = new OnePass_GenKT_Axes(p, r0); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_WTA_GenKT_Axes extends WTA_GenKT_Axes {
+    public static final class OnePass_WTA_GenKT_Axes extends WTA_GenKT_Axes {
         public OnePass_WTA_GenKT_Axes(double p, double r0) { super(p, r0); setNPass(ONE_PASS); }
         public OnePass_WTA_GenKT_Axes(double p) { this(p, JetDefinition.MAX_ALLOWABLE_R); }
         @Override public String shortDescription() { return "OnePass WTA GenKT"; }
@@ -543,7 +543,7 @@ public abstract class AxesDefinition {
         @Override public AxesDefinition create() { final OnePass_WTA_GenKT_Axes c = new OnePass_WTA_GenKT_Axes(p, r0); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_GenET_GenKT_Axes extends GenET_GenKT_Axes {
+    public static final class OnePass_GenET_GenKT_Axes extends GenET_GenKT_Axes {
         public OnePass_GenET_GenKT_Axes(double delta, double p, double r0) { super(delta, p, r0); setNPass(ONE_PASS); }
         public OnePass_GenET_GenKT_Axes(double delta, double p) { this(delta, p, JetDefinition.MAX_ALLOWABLE_R); }
         @Override public String shortDescription() { return "OnePass GenET, GenKT"; }
@@ -563,7 +563,7 @@ public abstract class AxesDefinition {
     /* ---- manual and multi-pass ---- */
 
     /** Axes given by the user (Njettiness.setAxes). */
-    public static class Manual_Axes extends AxesDefinition {
+    public static sealed class Manual_Axes extends AxesDefinition {
         public Manual_Axes() {
             setNPass(NO_REFINING);
             needsManualAxes = true;
@@ -579,7 +579,7 @@ public abstract class AxesDefinition {
         @Override public AxesDefinition create() { final Manual_Axes c = new Manual_Axes(); c.copyPasses(this); return c; }
     }
 
-    public static class OnePass_Manual_Axes extends Manual_Axes {
+    public static final class OnePass_Manual_Axes extends Manual_Axes {
         public OnePass_Manual_Axes() { setNPass(ONE_PASS); }
         @Override public String shortDescription() { return "OnePass Manual"; }
         @Override public String description() { return "One-Pass Minimization from Manual Axes"; }
@@ -587,14 +587,14 @@ public abstract class AxesDefinition {
     }
 
     /** Npass minimizations from jiggled kt seeds (randomized). */
-    public static class MultiPass_Axes extends KT_Axes {
+    public static final class MultiPass_Axes extends KT_Axes {
         public MultiPass_Axes(int npass) { setNPass(npass); }
         @Override public String shortDescription() { return "MultiPass"; }
         @Override public String description() { return "Multi-Pass Axes (Npass = " + nPass + ")"; }
         @Override public AxesDefinition create() { final MultiPass_Axes c = new MultiPass_Axes(nPass); c.copyPasses(this); return c; }
     }
 
-    public static class MultiPass_Manual_Axes extends Manual_Axes {
+    public static final class MultiPass_Manual_Axes extends Manual_Axes {
         public MultiPass_Manual_Axes(int npass) { setNPass(npass); }
         @Override public String shortDescription() { return "MultiPass Manual"; }
         @Override public String description() { return "Multi-Pass Manual Axes (Npass = " + nPass + ")"; }
@@ -603,7 +603,7 @@ public abstract class AxesDefinition {
 
     /* ---- N + nExtra choose N ---- */
 
-    public static class Comb_GenKT_Axes extends ExclusiveCombinatorialJetAxes {
+    public static final class Comb_GenKT_Axes extends ExclusiveCombinatorialJetAxes {
         protected final double p;
         protected final double r0;
 
@@ -629,7 +629,7 @@ public abstract class AxesDefinition {
         @Override public AxesDefinition create() { final Comb_GenKT_Axes c = new Comb_GenKT_Axes(nExtra, p, r0); c.copyPasses(this); return c; }
     }
 
-    public static class Comb_WTA_GenKT_Axes extends ExclusiveCombinatorialJetAxes {
+    public static final class Comb_WTA_GenKT_Axes extends ExclusiveCombinatorialJetAxes {
         protected final double p;
         protected final double r0;
 
@@ -656,7 +656,7 @@ public abstract class AxesDefinition {
         @Override public AxesDefinition create() { final Comb_WTA_GenKT_Axes c = new Comb_WTA_GenKT_Axes(nExtra, p, r0); c.copyPasses(this); return c; }
     }
 
-    public static class Comb_GenET_GenKT_Axes extends ExclusiveCombinatorialJetAxes {
+    public static final class Comb_GenET_GenKT_Axes extends ExclusiveCombinatorialJetAxes {
         protected final double delta;
         protected final double p;
         protected final double r0;

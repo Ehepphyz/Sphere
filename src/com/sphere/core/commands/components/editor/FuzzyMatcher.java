@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 /**
  * Scores how well a typed query matches a name, the way quick-open boxes do:

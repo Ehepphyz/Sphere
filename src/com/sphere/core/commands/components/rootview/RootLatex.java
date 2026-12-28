@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import java.awt.Font;
 import java.awt.font.FontRenderContext;

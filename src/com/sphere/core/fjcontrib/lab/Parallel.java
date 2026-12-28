@@ -19,16 +19,18 @@ final class Parallel {
             for (int i = 0; i < n; i++) out.add(task.apply(i));
             return out;
         }
-        final ForkJoinPool pool = new ForkJoinPool(threads);
-        try {
-            return pool.submit(() -> IntStream.range(0, n).parallel().mapToObj(task).toList()).get();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("interrupted", e);
-        } catch (ExecutionException e) {
-            throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
-        } finally {
-            pool.shutdown();
+        try (ForkJoinPool pool = new ForkJoinPool(threads)) {
+            try {
+                return pool.submit(() -> IntStream.range(0, n).parallel().mapToObj(task).toList()).get();
+            } catch (InterruptedException e) {
+                // closing the pool waits for its tasks: they are stopped first
+                pool.shutdownNow();
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("interrupted", e);
+            } catch (ExecutionException e) {
+                pool.shutdownNow();
+                throw e.getCause() instanceof RuntimeException r ? r : new IllegalStateException(e.getCause());
+            }
         }
     }
 }

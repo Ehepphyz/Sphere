@@ -1,10 +1,9 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.ProjectManifest;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.ProjectManifest;
 
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.KeyEvent;
 import java.io.File;
@@ -14,11 +13,12 @@ import java.util.Objects;
  * Centered orchestration dialog window aggregating property editors, formatting grids,
  * execution logs, and background automation profiles for an active project workspace.
  */
-public class PresetDetailsWindow extends JDialog {
+public final class PresetDetailsWindow extends JDialog {
+    private static final long serialVersionUID = 1L;
 
-    private final WorkspaceManager workspaceManager;
+    private final transient WorkspaceManager workspaceManager;
     private final File projectDirectory;
-    private final ProjectManifest projectManifest;
+    private final transient ProjectManifest projectManifest;
 
     /**
      * Constructs the preset configuration management workspace center window.

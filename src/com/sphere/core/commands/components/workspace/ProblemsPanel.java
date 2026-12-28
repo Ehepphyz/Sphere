@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -15,11 +15,12 @@ import com.sphere.utils.IconManager;
  * Diagnostic tracking sidebar view panel rendering ongoing validation anomalies,
  * experiment profile mismatches, or system rule exceptions in real time.
  */
-public class ProblemsPanel extends JPanel {
+public final class ProblemsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final DefaultListModel<ProblemItem> diagnosticListModel;
     private final JList<ProblemItem> UIListContentNode;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public ProblemsPanel() {
         setLayout(new BorderLayout());
@@ -92,10 +93,11 @@ public class ProblemsPanel extends JPanel {
      * inside the layout view matrix without clipping errors.
      */
     private static final class ProblemAdaptiveCellRenderer extends JPanel implements ListCellRenderer<ProblemItem> {
+        private static final long serialVersionUID = 1L;
 
         private final JTextArea textLayoutArea;
         private final JLabel iconDisplayLabel;
-        private final ThemePalette palette = ThemeManager.getCurrentPalette();
+        private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
         public ProblemAdaptiveCellRenderer() {
             setLayout(new BorderLayout(8, 0));

@@ -225,54 +225,54 @@ final class IOTests {
     }
 
     static int testIO7(TestContext c) {
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputIO7.hepmc");
-        if (inputA.failed()) return 1;
-        final WriterAscii outputA = new WriterAscii("frominputIO7.hepmc");
-        if (outputA.failed()) return 2;
-        int n = 0;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputIO7.hepmc")) {
+            if (inputA.failed()) return 1;
+            try (WriterAscii outputA = new WriterAscii("frominputIO7.hepmc")) {
+                if (outputA.failed()) return 2;
+                int n = 0;
+                while (!inputA.failed()) {
+                    final GenEvent evt = new GenEvent(GEV, MM);
+                    inputA.readEvent(evt);
+                    if (inputA.failed()) {
+                        c.printf("End of file reached. Exit.\n");
+                        break;
+                    }
+                    evt.setRunInfo(new GenRunInfo());
+                    final List<String> wNames = new ArrayList<>();
+                    final List<Double> wValues = new ArrayList<>();
+                    for (int i = 0; i < n + 2; i++) {
+                        wNames.add("testname" + i);
+                        wValues.add(1.0 + 0.1 * i);
+                    }
+                    evt.runInfo().addAttribute("testrunattribute", new IntAttribute(10000 + n));
+                    if (n % 2 == 0) evt.runInfo().setWeightNames(wNames);
+                    else evt.runInfo().setWeightNames(new ArrayList<>());
+                    evt.weights().clear();
+                    evt.weights().addAll(wValues);
+                    outputA.setRunInfo(null);
+                    outputA.writeEvent(evt);
+                    evt.clear();
+                    n++;
+                }
             }
-            evt.setRunInfo(new GenRunInfo());
-            final List<String> wNames = new ArrayList<>();
-            final List<Double> wValues = new ArrayList<>();
-            for (int i = 0; i < n + 2; i++) {
-                wNames.add("testname" + i);
-                wValues.add(1.0 + 0.1 * i);
-            }
-            evt.runInfo().addAttribute("testrunattribute", new IntAttribute(10000 + n));
-            if (n % 2 == 0) evt.runInfo().setWeightNames(wNames);
-            else evt.runInfo().setWeightNames(new ArrayList<>());
-            evt.weights().clear();
-            evt.weights().addAll(wValues);
-            outputA.setRunInfo(null);
-            outputA.writeEvent(evt);
-            evt.clear();
-            n++;
         }
-        inputA.close();
-        outputA.close();
-        final ReaderAscii inputB = new ReaderAscii("frominputIO7.hepmc");
-        if (inputB.failed()) return 3;
-        final WriterAscii outputB = new WriterAscii("fromfrominputIO7.hepmc");
-        if (outputB.failed()) return 4;
-        while (!inputB.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputB.readEvent(evt);
-            if (inputB.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAscii inputB = new ReaderAscii("frominputIO7.hepmc")) {
+            if (inputB.failed()) return 3;
+            try (WriterAscii outputB = new WriterAscii("fromfrominputIO7.hepmc")) {
+                if (outputB.failed()) return 4;
+                while (!inputB.failed()) {
+                    final GenEvent evt = new GenEvent(GEV, MM);
+                    inputB.readEvent(evt);
+                    if (inputB.failed()) {
+                        c.printf("End of file reached. Exit.\n");
+                        break;
+                    }
+                    outputB.setRunInfo(null);
+                    outputB.writeEvent(evt);
+                    evt.clear();
+                }
             }
-            outputB.setRunInfo(null);
-            outputB.writeEvent(evt);
-            evt.clear();
         }
-        inputB.close();
-        outputB.close();
         return c.compareAsciiFiles("fromfrominputIO7.hepmc", "frominputIO7.hepmc");
     }
 
@@ -317,105 +317,105 @@ final class IOTests {
     }
 
     static int testIO9(TestContext c) {
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputIO9.hepmc");
-        if (inputA.failed()) return 1;
         final List<Compression> supported = writable();
         final List<Writer> writersGZ = new ArrayList<>();
-        for (Compression w : supported) {
-            writersGZ.add(new WriterGZ(c.path("frominputIO9.hepmc." + w.label()), WriterAsciiHepMC2::new, null, w));
-            if (writersGZ.get(writersGZ.size() - 1).failed()) return 10 + writersGZ.size();
-        }
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputIO9.hepmc")) {
+            if (inputA.failed()) return 1;
+            for (Compression w : supported) {
+                writersGZ.add(new WriterGZ(c.path("frominputIO9.hepmc." + w.label()), WriterAsciiHepMC2::new, null, w));
+                if (writersGZ.get(writersGZ.size() - 1).failed()) return 10 + writersGZ.size();
             }
-            for (Writer w : writersGZ) w.writeEvent(evt);
-            evt.clear();
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                for (Writer w : writersGZ) w.writeEvent(evt);
+                evt.clear();
+            }
         }
-        inputA.close();
         for (Writer w : writersGZ) w.close();
         writersGZ.clear();
         int result = 0;
         for (Compression w : supported) {
-            final ReaderGZ inputB = new ReaderGZ(c.path("frominputIO9.hepmc." + w.label()), ReaderAsciiHepMC2::new);
-            if (inputB.failed()) return 20;
-            final WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("fromfrominputIO9" + w.label() + ".hepmc");
-            if (outputB.failed()) return 4;
-            copy(c, inputB, outputB);
-            inputB.close();
-            outputB.close();
+            try (ReaderGZ inputB = new ReaderGZ(c.path("frominputIO9.hepmc." + w.label()), ReaderAsciiHepMC2::new)) {
+                if (inputB.failed()) return 20;
+                try (WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("fromfrominputIO9" + w.label() + ".hepmc")) {
+                    if (outputB.failed()) return 4;
+                    copy(c, inputB, outputB);
+                }
+            }
             result += c.compareAsciiFiles("fromfrominputIO9" + w.label() + ".hepmc", "inputIO9.hepmc");
         }
         return result;
     }
 
     static int testIO10(TestContext c) {
-        final ReaderMT inputA = new ReaderMT(c.path("inputIO10.hepmc"), ReaderAsciiHepMC2::new, 3);
         final List<GenEvent> inputAEvents = new ArrayList<>();
-        if (inputA.failed()) return 1;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderMT inputA = new ReaderMT(c.path("inputIO10.hepmc"), ReaderAsciiHepMC2::new, 3)) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                evt.setRunInfo(null);
+                inputAEvents.add(new GenEvent(evt));
             }
-            evt.setRunInfo(null);
-            inputAEvents.add(new GenEvent(evt));
         }
-        inputA.close();
-        final WriterAscii outputA = new WriterAscii("frominputIO10.hepmc");
-        if (outputA.failed()) return 2;
-        inputAEvents.sort(Comparator.comparingInt(GenEvent::eventNumber));
-        for (GenEvent e : inputAEvents) outputA.writeEvent(e);
-        outputA.close();
+        try (WriterAscii outputA = new WriterAscii("frominputIO10.hepmc")) {
+            if (outputA.failed()) return 2;
+            inputAEvents.sort(Comparator.comparingInt(GenEvent::eventNumber));
+            for (GenEvent e : inputAEvents) outputA.writeEvent(e);
+        }
         inputAEvents.clear();
-        final ReaderMT inputB = new ReaderMT(c.path("frominputIO10.hepmc"), ReaderAscii::new, 2);
         final List<GenEvent> inputBEvents = new ArrayList<>();
-        if (inputB.failed()) return 3;
-        while (!inputB.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputB.readEvent(evt);
-            if (inputB.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderMT inputB = new ReaderMT(c.path("frominputIO10.hepmc"), ReaderAscii::new, 2)) {
+            if (inputB.failed()) return 3;
+            while (!inputB.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputB.readEvent(evt);
+                if (inputB.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                inputBEvents.add(new GenEvent(evt));
             }
-            inputBEvents.add(new GenEvent(evt));
         }
-        inputB.close();
-        final WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("fromfrominputIO10.hepmc");
-        if (outputB.failed()) return 4;
-        inputBEvents.sort(Comparator.comparingInt(GenEvent::eventNumber));
-        for (GenEvent e : inputBEvents) outputB.writeEvent(e);
-        outputB.close();
+        try (WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("fromfrominputIO10.hepmc")) {
+            if (outputB.failed()) return 4;
+            inputBEvents.sort(Comparator.comparingInt(GenEvent::eventNumber));
+            for (GenEvent e : inputBEvents) outputB.writeEvent(e);
+        }
         inputBEvents.clear();
         return c.compareAsciiFiles("fromfrominputIO10.hepmc", "inputIO10.hepmc");
     }
 
     private static int lhefToAscii(TestContext c, String in, String out) {
-        final ReaderLHEF inputA = new ReaderLHEF(in);
-        if (inputA.failed()) return 1;
-        final WriterAscii outputA = new WriterAscii(out);
-        if (outputA.failed()) return 2;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            final boolean readRes = inputA.readEvent(evt);
-            if (!readRes && !inputA.failed()) {
-                c.printf("Error reading event from LHE file. Exit.\n");
-                return 1;
+        try (ReaderLHEF inputA = new ReaderLHEF(in)) {
+            if (inputA.failed()) return 1;
+            try (WriterAscii outputA = new WriterAscii(out)) {
+                if (outputA.failed()) return 2;
+                while (!inputA.failed()) {
+                    final GenEvent evt = new GenEvent(GEV, MM);
+                    final boolean readRes = inputA.readEvent(evt);
+                    if (!readRes && !inputA.failed()) {
+                        c.printf("Error reading event from LHE file. Exit.\n");
+                        return 1;
+                    }
+                    if (inputA.failed()) {
+                        c.printf("End of file reached. Exit.\n");
+                        break;
+                    }
+                    if (readRes) outputA.writeEvent(evt);
+                    evt.clear();
+                }
             }
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
-            }
-            if (readRes) outputA.writeEvent(evt);
-            evt.clear();
         }
-        inputA.close();
-        outputA.close();
         return 0;
     }
 
@@ -632,22 +632,23 @@ final class IOTests {
         final COStream cerr = c.cerr;
         if (scenario.equals("truncated") || scenario.equals("invalid") || scenario.equals("missing_count")) {
             final String filename = "inputIO32_" + scenario + ".hepmc";
-            final ReaderAscii reader = new ReaderAscii(filename);
-            if (reader.failed()) {
-                cerr.put("Cannot open ").put(filename).put('\n');
-                return 1;
+            try (ReaderAscii reader = new ReaderAscii(filename)) {
+                if (reader.failed()) {
+                    cerr.put("Cannot open ").put(filename).put('\n');
+                    return 1;
+                }
+                final GenEvent event = new GenEvent();
+                cerr.put("Expected: read_event=false, failed=true, particles=0, vertices=0.\n")
+                    .put("Reader error messages below are expected for this malformed input.\n");
+                final boolean readOk = reader.readEvent(event);
+                cerr.put("Observed: read_event=").put(readOk ? "true" : "false").put(", failed=").put(reader.failed() ? "true" : "false")
+                    .put(", particles=").put(event.particles().size()).put(", vertices=").put(event.vertices().size()).put(".\n");
+                if (readOk || !reader.failed() || !event.particles().isEmpty() || !event.vertices().isEmpty()) {
+                    cerr.put("Expected a failed read and an empty event for: ").put(filename).put('\n');
+                    return 1;
+                }
+                return 0;
             }
-            final GenEvent event = new GenEvent();
-            cerr.put("Expected: read_event=false, failed=true, particles=0, vertices=0.\n")
-                .put("Reader error messages below are expected for this malformed input.\n");
-            final boolean readOk = reader.readEvent(event);
-            cerr.put("Observed: read_event=").put(readOk ? "true" : "false").put(", failed=").put(reader.failed() ? "true" : "false")
-                .put(", particles=").put(event.particles().size()).put(", vertices=").put(event.vertices().size()).put(".\n");
-            if (readOk || !reader.failed() || !event.particles().isEmpty() || !event.vertices().isEmpty()) {
-                cerr.put("Expected a failed read and an empty event for: ").put(filename).put('\n');
-                return 1;
-            }
-            return 0;
         }
         if (scenario.equals("reset")) {
             cerr.put("Expected: the event without @ resets the previous nonzero position to zero.\n");
@@ -688,19 +689,19 @@ final class IOTests {
     /* ---- events changed, skipped, read by several ------------------------------------ */
 
     static int testDelete(TestContext c) {
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputDelete.hepmc");
-        if (inputA.failed()) return 1;
         final List<GenEvent> evts = new ArrayList<>();
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputDelete.hepmc")) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                evts.add(new GenEvent(evt));
             }
-            evts.add(new GenEvent(evt));
         }
-        inputA.close();
         int i = 0;
         int j = 0;
         while (i == j) {
@@ -715,11 +716,11 @@ final class IOTests {
                 v.removeParticleOut(p);
             }
         }
-        final WriterAscii outputA = new WriterAscii("frominputDelete.hepmc");
-        if (outputA.failed()) return 2;
-        for (GenEvent e : evts) outputA.writeEvent(e);
-        evts.clear();
-        outputA.close();
+        try (WriterAscii outputA = new WriterAscii("frominputDelete.hepmc")) {
+            if (outputA.failed()) return 2;
+            for (GenEvent e : evts) outputA.writeEvent(e);
+            evts.clear();
+        }
         final ReaderAscii inputB = new ReaderAscii("frominputDelete.hepmc");
         if (inputB.failed()) return 3;
         final WriterAsciiHepMC2 outputB = new WriterAsciiHepMC2("fromfrominputDelete.hepmc");
@@ -732,43 +733,43 @@ final class IOTests {
 
     static int testSkip1(TestContext c) {
         final long tA = System.nanoTime();
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputSkip1.hepmc");
-        if (inputA.failed()) return 1;
-        final WriterAscii outputA = new WriterAscii("frominputSkip1A.hepmc");
-        if (outputA.failed()) return 2;
-        int i = 0;
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputSkip1.hepmc")) {
+            if (inputA.failed()) return 1;
+            try (WriterAscii outputA = new WriterAscii("frominputSkip1A.hepmc")) {
+                if (outputA.failed()) return 2;
+                int i = 0;
+                while (!inputA.failed()) {
+                    final GenEvent evt = new GenEvent(GEV, MM);
+                    inputA.readEvent(evt);
+                    if (inputA.failed()) {
+                        c.printf("End of file reached. Exit.\n");
+                        break;
+                    }
+                    if (i % 10 == 0) outputA.writeEvent(evt);
+                    i++;
+                    evt.clear();
+                }
             }
-            if (i % 10 == 0) outputA.writeEvent(evt);
-            i++;
-            evt.clear();
         }
-        inputA.close();
-        outputA.close();
         c.printf("Time taken A: %.2fms\n", (System.nanoTime() - tA) / 1e6);
         final long tB = System.nanoTime();
-        final ReaderAsciiHepMC2 inputB = new ReaderAsciiHepMC2("inputSkip1.hepmc");
-        if (inputB.failed()) return 1;
-        final WriterAscii outputB = new WriterAscii("frominputSkip1B.hepmc");
-        if (outputB.failed()) return 2;
-        while (!inputB.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputB.readEvent(evt);
-            if (inputB.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputB = new ReaderAsciiHepMC2("inputSkip1.hepmc")) {
+            if (inputB.failed()) return 1;
+            try (WriterAscii outputB = new WriterAscii("frominputSkip1B.hepmc")) {
+                if (outputB.failed()) return 2;
+                while (!inputB.failed()) {
+                    final GenEvent evt = new GenEvent(GEV, MM);
+                    inputB.readEvent(evt);
+                    if (inputB.failed()) {
+                        c.printf("End of file reached. Exit.\n");
+                        break;
+                    }
+                    outputB.writeEvent(evt);
+                    evt.clear();
+                    inputB.skip(9);
+                }
             }
-            outputB.writeEvent(evt);
-            evt.clear();
-            inputB.skip(9);
         }
-        inputB.close();
-        outputB.close();
         c.printf("Time taken B: %.2fms\n", (System.nanoTime() - tB) / 1e6);
         return c.compareAsciiFiles("frominputSkip1A.hepmc", "frominputSkip1B.hepmc");
     }
@@ -925,56 +926,56 @@ final class IOTests {
 
     static int testSingleVertexHepMC2(TestContext c) {
         Setup.setDebugLevel(60);
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputSingleVertexHepMC2.hepmc");
-        if (inputA.failed()) return 1;
         final List<GenEvent> evts = new ArrayList<>();
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent();
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputSingleVertexHepMC2.hepmc")) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent();
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                evts.add(evt);
             }
-            evts.add(evt);
         }
-        inputA.close();
         if (evts.get(0).particles().size() == 120 && evts.get(0).vertices().size() == 1) return 0;
         return 1;
     }
 
     static int testSherpa140Crash(TestContext c) {
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputSherpa140Crash.hepmc");
-        if (inputA.failed()) return 1;
         final List<GenEvent> evts = new ArrayList<>();
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent();
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputSherpa140Crash.hepmc")) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent();
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                evts.add(evt);
             }
-            evts.add(evt);
         }
-        inputA.close();
         return 0;
     }
 
     static int testThreads1(TestContext c) throws InterruptedException {
         final int copies = 4;
         final int maxThreads = 3;
-        final ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputThreads1.hepmc");
-        if (inputA.failed()) return 1;
         final List<GenEvent> evts = new ArrayList<>();
-        while (!inputA.failed()) {
-            final GenEvent evt = new GenEvent(GEV, MM);
-            inputA.readEvent(evt);
-            if (inputA.failed()) {
-                c.printf("End of file reached. Exit.\n");
-                break;
+        try (ReaderAsciiHepMC2 inputA = new ReaderAsciiHepMC2("inputThreads1.hepmc")) {
+            if (inputA.failed()) return 1;
+            while (!inputA.failed()) {
+                final GenEvent evt = new GenEvent(GEV, MM);
+                inputA.readEvent(evt);
+                if (inputA.failed()) {
+                    c.printf("End of file reached. Exit.\n");
+                    break;
+                }
+                evts.add(new GenEvent(evt));
             }
-            evts.add(new GenEvent(evt));
         }
-        inputA.close();
         final List<List<GenEvent>> thrEvts = new ArrayList<>();
         for (int i = 0; i < copies; i++) {
             final List<GenEvent> copy = new ArrayList<>();
@@ -1002,11 +1003,11 @@ final class IOTests {
             }
         }
         for (int k = 0; k < copies; k++) {
-            final WriterAscii outputA = new WriterAscii("outputThreads1_" + k + ".hepmc");
-            if (outputA.failed()) return 2;
-            for (GenEvent e : thrEvts.get(k)) outputA.writeEvent(e);
-            thrEvts.get(k).clear();
-            outputA.close();
+            try (WriterAscii outputA = new WriterAscii("outputThreads1_" + k + ".hepmc")) {
+                if (outputA.failed()) return 2;
+                for (GenEvent e : thrEvts.get(k)) outputA.writeEvent(e);
+                thrEvts.get(k).clear();
+            }
             if (k > 0) {
                 final int result = c.compareAsciiFiles("outputThreads1_" + (k - 1) + ".hepmc", "outputThreads1_" + k + ".hepmc");
                 if (result != 0) return result;

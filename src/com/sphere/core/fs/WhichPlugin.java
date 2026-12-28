@@ -5,7 +5,6 @@ import com.sphere.core.commands.CommandDefinitions;
 import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;

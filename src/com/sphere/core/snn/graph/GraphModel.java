@@ -1,6 +1,7 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
+import com.sphere.utils.JsonObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -232,23 +233,20 @@ public final class GraphModel {
         modified = false;
     }
 
-    @SuppressWarnings("unchecked")
     public void load(String json) {
         final Object root = Json.parse(json);
-        if (!(root instanceof Map<?, ?> m) || !FORMAT.equals(m.get("format"))) {
+        if (!(root instanceof JsonObject g) || !FORMAT.equals(g.get("format"))) {
             throw new IllegalArgumentException("not a Sphere graph (format " + (root instanceof Map<?, ?> x ? x.get("format") : "?") + ")");
         }
-        final Map<String, Object> g = (Map<String, Object>) root;
         name = Json.text(g, "name", "graph");
         events = (int) number(g.get("events"), 100);
         seed = (long) number(g.get("seed"), 12345);
         cells.clear();
         wires.clear();
         for (Object o : Json.list(g, "cells")) {
-            if (!(o instanceof Map<?, ?> cm)) {
+            if (!(o instanceof JsonObject m2)) {
                 continue;
             }
-            final Map<String, Object> m2 = (Map<String, Object>) cm;
             final Cell c = new Cell();
             c.id = Json.text(m2, "id", "c" + cells.size());
             c.kind = Json.text(m2, "kind", "code");
@@ -256,11 +254,10 @@ public final class GraphModel {
             c.role = Json.text(m2, "role", "");
             c.x = number(m2.get("x"), 40);
             c.y = number(m2.get("y"), 40);
-            if (m2.get("params") instanceof Map<?, ?> p) {
-                c.params.putAll((Map<String, Object>) p);
+            if (m2.get("params") instanceof JsonObject p) {
+                c.params.putAll(p);
             }
-            if (m2.get("libraries") instanceof Map<?, ?> l) {
-                final Map<String, Object> lib = (Map<String, Object>) l;
+            if (m2.get("libraries") instanceof JsonObject lib) {
                 c.libraryMode = Json.text(lib, "mode", "auto");
                 for (String key : List.of("includes", "imports", "using")) {
                     final List<String> lines = new ArrayList<>();

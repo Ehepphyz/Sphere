@@ -42,6 +42,7 @@ public class Recluster implements Transformer {
     private final boolean single;
 
     /** With a full definition; single keeps only the hardest subjet. */
+    @Deprecated
     public Recluster(JetDefinition subjetDef, boolean single) {
         this.subjetDef = subjetDef;
         this.subjetAlg = subjetDef.jetAlgorithm();
@@ -53,11 +54,13 @@ public class Recluster implements Transformer {
         this.single = single;
     }
 
+    @Deprecated
     public Recluster(JetDefinition subjetDef) {
         this(subjetDef, true);
     }
 
     /** An algorithm with R and extra parameter, the recombiner taken from the jet. */
+    @Deprecated
     public Recluster(JetAlgorithm subjetAlg, double subjetRadius, double subjetExtra, boolean single) {
         this.subjetDef = null;
         this.subjetAlg = subjetAlg;
@@ -69,6 +72,7 @@ public class Recluster implements Transformer {
         this.single = single;
     }
 
+    @Deprecated
     public Recluster(JetAlgorithm subjetAlg, double subjetRadius, boolean single) {
         this.subjetDef = null;
         this.subjetAlg = subjetAlg;
@@ -80,10 +84,12 @@ public class Recluster implements Transformer {
         this.single = single;
     }
 
+    @Deprecated
     public Recluster(JetAlgorithm subjetAlg, double subjetRadius) {
         this(subjetAlg, subjetRadius, true);
     }
 
+    @Deprecated
     public Recluster(JetAlgorithm subjetAlg, boolean single) {
         this.subjetDef = null;
         this.subjetAlg = subjetAlg;
@@ -95,6 +101,7 @@ public class Recluster implements Transformer {
         this.single = single;
     }
 
+    @Deprecated
     @Override
     public String description() {
         final StringBuilder o = new StringBuilder("Recluster with subjet_def = ");
@@ -123,6 +130,7 @@ public class Recluster implements Transformer {
         return o.toString();
     }
 
+    @Deprecated
     @Override
     public PseudoJet result(PseudoJet jet) {
         if (!jet.hasConstituents()) {

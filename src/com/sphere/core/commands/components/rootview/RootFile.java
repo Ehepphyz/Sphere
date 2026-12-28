@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -27,6 +27,8 @@ public final class RootFile implements AutoCloseable {
 
     /** A payload compressed with something the JDK cannot inflate. */
     public static final class UnsupportedPayload extends IOException {
+        private static final long serialVersionUID = 1L;
+
         public final String algorithm;
 
         UnsupportedPayload(String algorithm) {
@@ -36,6 +38,8 @@ public final class RootFile implements AutoCloseable {
     }
 
     public static final class NotRootFile extends IOException {
+        private static final long serialVersionUID = 1L;
+
         NotRootFile(String message) {
             super(message);
         }
@@ -452,8 +456,7 @@ public final class RootFile implements AutoCloseable {
 
     private static int inflate(byte[] input, byte[] out, int at, int room, boolean raw, long blockAt)
             throws IOException, DataFormatException {
-        Inflater inflater = new Inflater(raw);
-        try {
+        try (Inflater inflater = new Inflater(raw)) {
             if (raw) {
                 // zlib wants one byte past a raw stream to be sure it has ended.
                 byte[] padded = java.util.Arrays.copyOf(input, input.length + 1);
@@ -478,8 +481,6 @@ public final class RootFile implements AutoCloseable {
                 }
             }
             return written;
-        } finally {
-            inflater.end();
         }
     }
 
@@ -651,7 +652,7 @@ public final class RootFile implements AutoCloseable {
     /** The top level directory record sits in the payload of the first key. */
     private long topDirectoryKeyTable(RootKey top) throws IOException {
         long at = top.payloadAt();
-        ByteBuffer buffer = read(at, (int) Math.min(top.objlen, 256));
+        ByteBuffer buffer = read(at, Math.min(top.objlen, 256));
         // fName and fTitle again, then the directory block
         readString(buffer);
         readString(buffer);

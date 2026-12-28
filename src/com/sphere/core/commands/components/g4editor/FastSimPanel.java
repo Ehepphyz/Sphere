@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.CppExport;
 import com.sphere.core.geant4.FastSimPipeline;
@@ -56,9 +56,9 @@ final class FastSimPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final EditorModel model;
-    private final Function<String, String> settings;
-    private final Consumer<String> console;
+    private final transient EditorModel model;
+    private final transient Function<String, String> settings;
+    private final transient Consumer<String> console;
     private final JTextArea plan = new JTextArea();
     private final JTextArea log = new JTextArea();
     private final JTextField folder = new JTextField(30);
@@ -72,7 +72,7 @@ final class FastSimPanel extends JPanel {
     private final JLabel attached = new JLabel(" ");
     private final Timer replan = new Timer(400, e -> replan());
     private volatile boolean canceled;
-    private Thread worker;
+    private transient Thread worker;
     private String lastSuggested;
 
     FastSimPanel(EditorModel model, Function<String, String> settings, Consumer<String> console) {
@@ -334,7 +334,7 @@ final class FastSimPanel extends JPanel {
     private static final class Chart extends JComponent {
         private static final long serialVersionUID = 1L;
         private static final Color FULL = new Color(0x4C8BF5), FAST = new Color(0xE8833A);
-        private FastSimPipeline.Result result;
+        private transient FastSimPipeline.Result result;
 
         Chart() {
             setPreferredSize(new Dimension(420, 220));

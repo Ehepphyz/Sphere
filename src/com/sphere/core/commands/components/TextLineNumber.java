@@ -1,7 +1,6 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import java.awt.*;
-import java.awt.event.*;
 import java.beans.*;
 import java.util.HashMap;
 import javax.swing.*;
@@ -16,11 +15,13 @@ import javax.swing.text.*;
  *  line in the text component.
  *
  *  This class was designed to be used as a component added to the row header
- *  of a JScrollPane.
+ *  of a JScrollPane, once attach() has tied it to its text component.
  */
 public class TextLineNumber extends JPanel
 	implements CaretListener, DocumentListener, PropertyChangeListener
 {
+	private static final long serialVersionUID = 1L;
+
 	public final static float LEFT = 0.0f;
 	public final static float CENTER = 0.5f;
 	public final static float RIGHT = 1.0f;
@@ -71,7 +72,15 @@ public class TextLineNumber extends JPanel
 	public TextLineNumber(JTextComponent component, int minimumDisplayDigits)
 	{
 		this.component = component;
+		this.minimumDisplayDigits = minimumDisplayDigits;
+	}
 
+	/**
+	 *  Takes the font of the text component and follows it from now on. Apart
+	 *  from the constructor, so that no listener sees a component half made.
+	 */
+	public final void attach()
+	{
 		setFont( component.getFont() );
 
 		setBorderGap( 5 );
@@ -224,16 +233,32 @@ public class TextLineNumber extends JPanel
 			d.setSize(preferredWidth, HEIGHT);
 			setPreferredSize( d );
 			setSize( d );
+			// the row header takes the new width at its next layout: asked for now
+			revalidate();
 		}
 	}
 
 	/**
-	 *  Draw the line numbers
+	 *  Draw the line numbers.
+	 *
+	 *  Only the clip is filled. The component is nearly Integer.MAX_VALUE tall,
+	 *  and on a scaled screen (Windows at 125 %) Direct3D draws nothing at all
+	 *  of a rectangle that tall: the background was never laid, so the row header
+	 *  showed whatever Swing's back buffer held before (the ribbon, the count of
+	 *  words, the frame of a button) and flickered as those were painted again.
 	 */
 	@Override
 	public void paintComponent(Graphics g)
 	{
-		super.paintComponent(g);
+		Rectangle clip = g.getClipBounds();
+		if (clip == null)
+			clip = getVisibleRect();
+
+		if (isOpaque())
+		{
+			g.setColor( getBackground() );
+			g.fillRect(clip.x, clip.y, clip.width, clip.height);
+		}
 
 		//	Determine the width of the space available to draw the line number
 
@@ -243,7 +268,6 @@ public class TextLineNumber extends JPanel
 
 		//  Determine the rows to draw within the clipped bounds.
 
-		Rectangle clip = g.getClipBounds();
 		// Use viewToModel2D and cast the result to int
 		int rowStartOffset = component.viewToModel2D( new java.awt.geom.Point2D.Double(0, clip.y) );
 		int endOffset = component.viewToModel2D( new java.awt.geom.Point2D.Double(0, clip.y + clip.height) );
@@ -272,6 +296,62 @@ public class TextLineNumber extends JPanel
 			}
 			catch(Exception e) {break;}
 		}
+	}
+
+	/*
+	 *  The border is painted over the band of the clip only, for the reason the
+	 *  background is: its edges run the whole height of the component. The band
+	 *  reaches past the clip by the border's own insets, so that a top or bottom
+	 *  edge is drawn only where the component really begins or ends.
+	 */
+	@Override
+	protected void paintBorder(Graphics g)
+	{
+		Border border = getBorder();
+		if (border == null)
+			return;
+
+		Rectangle clip = g.getClipBounds();
+		if (clip == null)
+			clip = getVisibleRect();
+
+		Insets in = border.getBorderInsets(this);
+		int top = clip.y - in.top - 1;
+		int bottom = clip.y + clip.height + in.bottom + 1;
+		if (top < 0)
+			top = 0;
+		if (bottom > getHeight())
+			bottom = getHeight();
+		if (bottom > top)
+			border.paintBorder(this, g, 0, top, getWidth(), bottom - top);
+	}
+
+	/*
+	 *  A new border changes the room around the digits: the width follows. The
+	 *  look and feel sets one before the constructor has run, without a component.
+	 */
+	@Override
+	public void setBorder(Border border)
+	{
+		super.setBorder(border);
+		if (component != null)
+		{
+			lastDigits = 0;
+			setPreferredWidth();
+		}
+	}
+
+	/*
+	 *  The rows are painted again: those of the viewport the numbers stand in
+	 *  when they stand in one.
+	 */
+	private void repaintRows()
+	{
+		Container parent = getParent();
+		if (parent != null)
+			parent.repaint();
+		else
+			repaint();
 	}
 
 	/*
@@ -349,6 +429,13 @@ public class TextLineNumber extends JPanel
 				AttributeSet as = child.getAttributes();
 				String fontFamily = (String)as.getAttribute(StyleConstants.FontFamily);
 				Integer fontSize = (Integer)as.getAttribute(StyleConstants.FontSize);
+				if (fontFamily == null || fontSize == null)
+				{
+					// a plain document says nothing of fonts: its own font's descent
+					// (unboxing the missing size threw, and no number below it was drawn)
+					descent = Math.max(descent, fontMetrics.getDescent());
+					continue;
+				}
 				String key = fontFamily + fontSize;
 
 				FontMetrics fm = fonts.get( key );
@@ -383,8 +470,7 @@ public class TextLineNumber extends JPanel
 
 		if (lastLine != currentLine)
 		{
-//			repaint();
-			getParent().repaint();
+			repaintRows();
 			lastLine = currentLine;
 		}
 	}
@@ -468,8 +554,7 @@ public class TextLineNumber extends JPanel
 			}
 			else
 			{
-//				repaint();
-				getParent().repaint();
+				repaintRows();
 			}
 		}
 	}

@@ -194,7 +194,7 @@ class SphSplitMerge {
         pUncolHard.clear();
         final List<SphMomentum> pSorted = new ArrayList<>(nLeft);
         for (int i = 0; i < nLeft; i++) pSorted.add(pRemain.get(i).copy());
-        StdAlgorithms.sort(pSorted, (a, b) -> a.theta < b.theta);
+        StdAlgorithms.sort(pSorted, SphMomentum[]::new, (a, b) -> a.theta < b.theta);
         int i = 0;
         while (i < nLeft) {
             if (pSorted.get(i).E * pSorted.get(i).E < stableConeSoftE2Cutoff) {
@@ -373,7 +373,7 @@ class SphSplitMerge {
                 }
             }
         } while (candidates.size() > 0);
-        StdAlgorithms.sort(jets, (a, b) -> a.v.E > b.v.E);
+        StdAlgorithms.sort(jets, Jet[]::new, (a, b) -> a.v.E > b.v.E);
         return jets.size();
     }
 

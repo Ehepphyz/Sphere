@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -65,7 +65,8 @@ import com.sphere.fonts.FontLoader;
  * {@link TextBuffer}, which two tabs share when the same file is open in two
  * split groups: typing in one shows in the other, undo walks one history.
  */
-public class CodeTab extends JPanel {
+public final class CodeTab extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     public enum EditorMode { PLAIN_TEXT, MARKDOWN, LATEX }
 
@@ -132,37 +133,37 @@ public class CodeTab extends JPanel {
     private final JLabel infoText = new JLabel();
     private final JPanel infoActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
 
-    private final TextBuffer buffer;
+    private final transient TextBuffer buffer;
     private final SmartUndoManager undoManager;
-    private final BreakpointModel breakpoints;
-    private final SyntaxHighlighter highlighter;
-    private final CodeInsight insight;
-    private final AutoIndenter indenter;
-    private final CompletionPopup completion;
+    private final transient BreakpointModel breakpoints;
+    private final transient SyntaxHighlighter highlighter;
+    private final transient CodeInsight insight;
+    private final transient AutoIndenter indenter;
+    private final transient CompletionPopup completion;
     /** What this view hung on the shared document, taken off again when it closes. */
-    private final List<DocumentListener> ownListeners = new ArrayList<>();
+    private final transient List<DocumentListener> ownListeners = new ArrayList<>();
     private boolean disposed;
 
-    private LanguageSpec language = LanguageSpec.NONE;
+    private transient LanguageSpec language = LanguageSpec.NONE;
     private boolean languagePinned;
     private boolean syncScroll = true;
 
-    private List<EditorDiagnostic> externalDiagnostics = List.of();
-    private List<EditorDiagnostic> insightDiagnostics = List.of();
-    private List<EditorDiagnostic> lensDiagnostics = List.of();
-    private List<EditorDiagnostic> combined = List.of();
-    private SnippetSession snippet;
-    private Host host;
+    private transient List<EditorDiagnostic> externalDiagnostics = List.of();
+    private transient List<EditorDiagnostic> insightDiagnostics = List.of();
+    private transient List<EditorDiagnostic> lensDiagnostics = List.of();
+    private transient List<EditorDiagnostic> combined = List.of();
+    private transient SnippetSession snippet;
+    private transient Host host;
 
     /* Intelligence: Edit Echo, rename, the Units Lens, and what a paused debugger shows. */
-    private final EditEcho echo;
+    private final transient EditEcho echo;
     private final EchoBar echoBar;
     private RenameBox renameBox;
     private boolean smartLens;
     private long lensGeneration;
-    private java.util.Map<Integer, String> lensInlays = java.util.Map.of();
-    private java.util.Map<Integer, String> debugInlays = java.util.Map.of();
-    private java.util.Map<String, String> debugVariables = java.util.Map.of();
+    private transient java.util.Map<Integer, String> lensInlays = java.util.Map.of();
+    private transient java.util.Map<Integer, String> debugInlays = java.util.Map.of();
+    private transient java.util.Map<String, String> debugVariables = java.util.Map.of();
     /** True once this tab set the inlays itself; a tab of G4code keeps the ones its frame gives. */
     private boolean ownsInlays;
 
@@ -741,10 +742,22 @@ public class CodeTab extends JPanel {
         int[] primary = plan.ranges().get(plan.primary());
         int caretIn = Math.max(0, Math.min(editorArea.getCaretPosition() - primary[0], newName.length()));
         int shift = (newName.length() - plan.name().length()) * plan.primary();
+        replaceNames(plan.ranges(), newName);
+        editorArea.setCaretPosition(Math.min(doc.getLength(), primary[0] + shift + caretIn));
+        int n = plan.ranges().size();
+        if (host != null) {
+            host.toast("Renamed " + n + (n == 1 ? " occurrence" : " occurrences") + " of " + plan.name()
+                       + " to " + newName + " " + plan.scope());
+        }
+    }
+
+    /** Puts a new name at each of the ranges, given in the order of the text, as one undo step. */
+    public void replaceNames(List<int[]> ranges, String newName) {
+        Document doc = editorArea.getDocument();
         echo.suspend(() -> editorArea.atomic(() -> {
             try {
-                for (int k = plan.ranges().size() - 1; k >= 0; k--) {
-                    int[] r = plan.ranges().get(k);
+                for (int k = ranges.size() - 1; k >= 0; k--) {
+                    int[] r = ranges.get(k);
                     doc.remove(r[0], r[1] - r[0]);
                     doc.insertString(r[0], newName, null);
                 }
@@ -752,12 +765,6 @@ public class CodeTab extends JPanel {
                 // the document moved under the rename; the part done stays one undo step
             }
         }));
-        editorArea.setCaretPosition(Math.min(doc.getLength(), primary[0] + shift + caretIn));
-        int n = plan.ranges().size();
-        if (host != null) {
-            host.toast("Renamed " + n + (n == 1 ? " occurrence" : " occurrences") + " of " + plan.name()
-                       + " to " + newName + " " + plan.scope());
-        }
     }
 
     // ---- Breakpoints from the keyboard ---------------------------------------

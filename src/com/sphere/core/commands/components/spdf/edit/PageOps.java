@@ -1,14 +1,14 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfDocument;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfRef;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.cos.PdfWriter;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfDocument;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfRef;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.cos.PdfWriter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -242,7 +242,7 @@ public final class PageOps {
                     return have;
                 }
                 PdfObject target = from.getObject(r.num);
-                PdfRef nr = h.add(com.sphere.components.spdf.cos.PdfNull.NULL == target ? new PdfDict() : new PdfDict());
+                PdfRef nr = h.add(com.sphere.core.commands.components.spdf.cos.PdfNull.NULL == target ? new PdfDict() : new PdfDict());
                 done.put(r.num, nr);
                 PdfObject c = copyDirect(target);
                 to.putObject(nr.num, c);

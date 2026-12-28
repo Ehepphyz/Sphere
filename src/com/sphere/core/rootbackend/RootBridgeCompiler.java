@@ -281,8 +281,9 @@ public final class RootBridgeCompiler {
         //AppLogger.info("Initializing Shared Memory (SHM) segment: " + shmPath.toAbsolutePath());
         int maxRetries = 15;
         for (int i = 0; i < maxRetries; i++) {
-            try (RandomAccessFile raf = new RandomAccessFile(filePath.toFile(), "rw")) {
-                // Successfully acquired write access handle; compiler has released the file
+            try {
+                // Opened for writing, and closed at once: the compiler has released the file
+                new RandomAccessFile(filePath.toFile(), "rw").close();
                 return;
             } catch (Exception e) {
                 try {
@@ -826,14 +827,7 @@ public final class RootBridgeCompiler {
             applyEnvironmentVariables(pbCompile, settings);
 
             try {
-                Process process = pbCompile.start();
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) {
-                        AppLogger.debug("[g++] " + line);
-                    }
-                }
-                if (process.waitFor() != 0) {
+                if (!runCompiler(pbCompile)) {
                     AppLogger.error("Failed to compile source file: " + cppFile);
                     cleanupBuildArtifacts(outputDirStr, false);
                     return false;
@@ -896,15 +890,7 @@ public final class RootBridgeCompiler {
 
         boolean compileSuccess = false;
         try {
-            Process process = pbLink.start();
-
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    AppLogger.debug("[g++] " + line);
-                }
-            }
-            compileSuccess = (process.waitFor() == 0);
+            compileSuccess = runCompiler(pbLink);
         } catch (Exception e) {
             AppLogger.error("Linking process interrupted: " + e.getMessage());
         }
@@ -917,6 +903,27 @@ public final class RootBridgeCompiler {
         cleanupBuildArtifacts(outputDirStr, compileSuccess);
 
         return compileSuccess;
+    }
+
+    /**
+     * Runs the compiler or the linker and says whether it succeeded. What it prints is for debug mode,
+     * unless it fails: nothing else says why, so its lines are then shown in any mode.
+     */
+    private static boolean runCompiler(ProcessBuilder builder) throws IOException, InterruptedException {
+        Process process = builder.start();
+        List<String> printed = new ArrayList<>();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                AppLogger.debug("[g++] " + line);
+                printed.add(line);
+            }
+        }
+        boolean succeeded = process.waitFor() == 0;
+        if (!succeeded && !AppLogger.isDebugEnabled()) {
+            printed.forEach(line -> AppLogger.stream("[g++] " + line));
+        }
+        return succeeded;
     }
 
     private static void extractAuxiliaryResources(String outputDir) {

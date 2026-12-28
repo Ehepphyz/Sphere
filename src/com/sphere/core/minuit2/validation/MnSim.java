@@ -148,32 +148,11 @@ public final class MnSim {
         private final double[] measurements;
         private final double[] positions;
         private final double[] mVariances;
-        @SuppressWarnings("unused")
-        private double min;
 
         GaussFcn2(double[] meas, double[] pos, double[] mvar) {
             measurements = meas.clone();
             positions = pos.clone();
             mVariances = mvar.clone();
-            init();
-        }
-
-        private void init() {
-            final int nmeas = measurements.length;
-            double x = 0.;
-            double x2 = 0.;
-            double norm = 0.;
-            final double dx = positions[1] - positions[0];
-            double c = 0.;
-            for (int i = 0; i < nmeas; i++) {
-                norm += measurements[i];
-                x += (measurements[i] * positions[i]);
-                x2 += (measurements[i] * positions[i] * positions[i]);
-                c += dx * measurements[i];
-            }
-            final double mean = x / norm;
-            final double rms2 = x2 / norm - mean * mean;
-            min = value(new double[] {mean, Math.sqrt(rms2), c, mean, Math.sqrt(rms2), c});
         }
 
         @Override

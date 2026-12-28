@@ -1,8 +1,8 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.editor.CodeTextPane;
-import com.sphere.components.editor.LanguageSpec;
-import com.sphere.components.editor.SyntaxHighlighter;
+import com.sphere.core.commands.components.editor.CodeTextPane;
+import com.sphere.core.commands.components.editor.LanguageSpec;
+import com.sphere.core.commands.components.editor.SyntaxHighlighter;
 import com.sphere.core.snn.Snn;
 import com.sphere.core.snn.feynman.FeynCheck;
 import com.sphere.core.snn.feynman.FeynCode;
@@ -338,29 +338,29 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
     // State
     // ------------------------------------------------------------------------------------------------------------------
 
-    private final List<FeynDiagram> diagrams = new ArrayList<>();
+    private final transient List<FeynDiagram> diagrams = new ArrayList<>();
     private int index;
-    private Path file;
-    private Path lastFolder;
+    private transient Path file;
+    private transient Path lastFolder;
     private boolean dirty;
-    private Consumer<List<FeynDiagram>> back;
+    private transient Consumer<List<FeynDiagram>> back;
     private String backName;
     /** What waits for the diagrams being generated (the choice of where they go). */
-    private Runnable afterGenerate;
+    private transient Runnable afterGenerate;
     /** The events drawn one at a time: a file of them, or those ':hepmc' holds (null: none). */
-    private EventSource events;
+    private transient EventSource events;
     /** The number of the event drawn, or asked for last (its source's own count). */
     private int eventAt;
     /** The event the diagram shown is (null once the diagrams are no longer its own). */
-    private FeynEvents.Drawn event;
+    private transient FeynEvents.Drawn event;
     /** The language Run uses when none is said: the last one run. */
     private FeynCode.Language runLanguage = FeynCode.Language.CPP;
 
     private record Snapshot(List<FeynDiagram> diagrams, int index) {
     }
 
-    private final Deque<Snapshot> undo = new ArrayDeque<>();
-    private final Deque<Snapshot> redo = new ArrayDeque<>();
+    private final transient Deque<Snapshot> undo = new ArrayDeque<>();
+    private final transient Deque<Snapshot> redo = new ArrayDeque<>();
 
     // the model's options, and how programs are written
     private boolean ckm;
@@ -386,7 +386,7 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
     private final JTextField processField = new JTextField("e+ e- > mu+ mu-");
     private final DefaultListModel<FeynDiagram> galleryModel = new DefaultListModel<>();
     private final JList<FeynDiagram> gallery = new JList<>(galleryModel);
-    private final Map<FeynDiagram, FeynGeometry> thumbs = new IdentityHashMap<>();
+    private final transient Map<FeynDiagram, FeynGeometry> thumbs = new IdentityHashMap<>();
     private final DefaultMutableTreeNode treeRoot = new DefaultMutableTreeNode();
     private final JTree tree = new JTree(new DefaultTreeModel(treeRoot));
     private final JPanel properties = new JPanel();
@@ -394,23 +394,23 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
     private final JLabel checkSummary = new JLabel(" ");
     private final DefaultListModel<FeynCheck.Item> checkModel = new DefaultListModel<>();
     private final JList<FeynCheck.Item> checkList = new JList<>(checkModel);
-    private FeynCheck.Report report;
+    private transient FeynCheck.Report report;
     private final JTabbedPane bottom = new JTabbedPane();
     /** The program tabs, named after what this machine has: "C++20", "Python 3.14.3", "Julia 1.12.5", "ROOT 6.32/02". */
     private JComponent cppTab, rootTab, pythonTab, juliaTab;
     /** Hears Toolchain's answers (on its thread) and renames the tabs on the Swing thread. */
-    private final Runnable toolsListener = () -> SwingUtilities.invokeLater(this::nameTabs);
+    private final transient Runnable toolsListener = () -> SwingUtilities.invokeLater(this::nameTabs);
     private final JTextPane log = new JTextPane();
     private final CodeTextPane feynText = new CodeTextPane();
-    private final Map<String, CodeTextPane> codeViews = new LinkedHashMap<>();
+    private final transient Map<String, CodeTextPane> codeViews = new LinkedHashMap<>();
     private final JLabel status = new JLabel(" ");
     private final JLabel statusRight = new JLabel(" ");
     /** The program of SphereCoder the diagrams are one with (:scode), and its state in the status bar. */
-    final FeynCodeLink code = new FeynCodeLink(this);
+    final transient FeynCodeLink code = new FeynCodeLink(this);
     private final JLabel codeState = new JLabel();
     private final JLabel particleNow = new JLabel(" ");
     private final Timer previewTimer = new Timer(260, e -> refreshPreview());
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+    private final transient ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         final Thread t = new Thread(r, "feynman-studio");
         t.setDaemon(true);
         return t;
@@ -419,9 +419,9 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
     private JSplitPane leftSplit;
     private JSplitPane body;
     private JSplitPane vertical;
-    private final List<JCheckBox> modelBoxes = new ArrayList<>();
+    private final transient List<JCheckBox> modelBoxes = new ArrayList<>();
     private boolean restylePending;
-    private final PropertyChangeListener themeListener = e -> themeChanged();
+    private final transient PropertyChangeListener themeListener = e -> themeChanged();
 
     private static final String[] MARKS = {"none", "dot", "blob", "cross", "empty", "square"};
     private static final String[] MARK_TITLES = {"None", "Dot", "Blob (a loop, a form factor)", "Cross (a counterterm)",
@@ -829,7 +829,7 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
                 buildProperties();
             }
         });
-        c.putClientProperty("model", (java.util.function.BooleanSupplier) get);
+        c.putClientProperty("model", get);
         modelBoxes.add(c);
         return c;
     }
@@ -3280,7 +3280,7 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
     private void toPlots() {
         final BufferedImage img = FeynPainter.image(FeynGeometry.of(current(), drawing()), 220, false);
         try {
-            final java.io.File f = com.sphere.components.rootview.RootPlotsPanel.showRendered(img, "feynman_" + current().slug());
+            final java.io.File f = com.sphere.core.commands.components.rootview.RootPlotsPanel.showRendered(img, "feynman_" + current().slug());
             say(f == null ? "The Plots tab could not take the picture" : "In the Plots tab: " + f, f == null);
         } catch (RuntimeException | LinkageError e) {
             say("The Plots tab is not there (" + e.getMessage() + ")", true);
@@ -4568,7 +4568,7 @@ public final class FeynStudio extends JFrame implements FeynCanvas.Listener {
     /** A diagram of the gallery: its picture on its card, its number and its title under it. */
     private final class GalleryCell extends JComponent implements ListCellRenderer<FeynDiagram> {
         private static final long serialVersionUID = 1L;
-        private FeynDiagram d;
+        private transient FeynDiagram d;
         private int i;
         private boolean sel;
 

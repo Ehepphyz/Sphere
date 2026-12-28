@@ -1,7 +1,6 @@
 package com.sphere.core.rootbackend;
 
 import com.sphere.core.bridge.Toolchain;
-import com.sphere.utils.AppLogger;
 import com.sphere.utils.SettingsManager;
 
 import java.io.BufferedReader;

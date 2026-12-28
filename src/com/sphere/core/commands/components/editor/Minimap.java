@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.JComponent;
 import javax.swing.JScrollBar;
@@ -28,6 +28,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * file, wherever they are.
  */
 public final class Minimap extends JComponent implements SyntaxHighlighter.Listener {
+    private static final long serialVersionUID = 1L;
 
     public static final int WIDTH = 92;
     private static final int LINE_H = 3;
@@ -63,13 +64,13 @@ public final class Minimap extends JComponent implements SyntaxHighlighter.Liste
     private final CodeTextPane pane;
     private final JScrollPane scroll;
     private final AtomicLong generation = new AtomicLong();
-    private volatile Model model;
-    private List<EditorDiagnostic> diagnostics = List.of();
+    private transient volatile Model model;
+    private transient List<EditorDiagnostic> diagnostics = List.of();
     private byte[] changes = new byte[0];
     private boolean hover;
     private int dragOffset = -1;
     private Color[] colors;
-    private Object colorsKey;
+    private transient Object colorsKey;
 
     public Minimap(CodeTextPane pane, JScrollPane scroll) {
         this.pane = pane;
@@ -420,6 +421,8 @@ public final class Minimap extends JComponent implements SyntaxHighlighter.Liste
      * VS Code does, by narrowing the viewport after the usual layout.
      */
     public static final class ScrollLayout extends ScrollPaneLayout {
+        private static final long serialVersionUID = 1L;
+
         private final Minimap minimap;
 
         public ScrollLayout(Minimap minimap) {

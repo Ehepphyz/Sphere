@@ -1,6 +1,5 @@
 package com.sphere.core.python.jupyterlab.kernel;
 
-import com.sphere.utils.AppLogger;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

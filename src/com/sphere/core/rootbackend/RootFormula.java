@@ -740,8 +740,8 @@ public final class RootFormula {
 
     static List<Node> children(Node n) {
         return switch (n) {
-            case Num x -> List.of();
-            case Var x -> List.of();
+            case Num _ -> List.of();
+            case Var _ -> List.of();
             case Neg x -> List.of(x.arg());
             case Not x -> List.of(x.arg());
             case Bin x -> List.of(x.left(), x.right());
@@ -786,7 +786,7 @@ public final class RootFormula {
                 case "<", "<=", ">", ">=", "==", "!=", "&&", "||" -> true;
                 default -> false;
             };
-            case Not x -> true;
+            case Not _ -> true;
             case Cond c -> isCondition(c.yes()) && isCondition(c.no());
             case Num num -> "true".equals(num.text()) || "false".equals(num.text());
             default -> false;
@@ -1181,7 +1181,7 @@ public final class RootFormula {
      */
     public static Node derivative(Node n, String x) throws Problem {
         return switch (n) {
-            case Num num -> num(0);
+            case Num _ -> num(0);
             case Var v -> num(v.name().equals(x) ? 1 : 0);
             case Neg g -> neg(derivative(g.arg(), x));
             case Not no -> throw new Problem("a condition has no derivative", from(no));
@@ -2337,7 +2337,7 @@ public final class RootFormula {
                     yield false;
                 }
                 case Neg g -> nonPos(g.arg());
-                case Not x -> true;
+                case Not _ -> true;
                 case Cond c -> nonNeg(c.yes()) && nonNeg(c.no());
                 case Call c -> switch (c.fn() == null ? "" : c.fn()) {
                     case "sqrt", "abs", "exp", "cosh", "hypot", "erfc", "acos" -> true;

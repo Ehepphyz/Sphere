@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import java.io.File;
 import java.io.IOException;
@@ -46,6 +46,8 @@ public final class EditorFileIO {
     }
 
     public static final class TooLargeException extends IOException {
+        private static final long serialVersionUID = 1L;
+
         public final long size;
 
         TooLargeException(long size) {
@@ -60,7 +62,9 @@ public final class EditorFileIO {
      * ISO-8859-1. Nothing was written; the encoder's own message ("Input length = 1") said none of that.
      */
     public static final class UnencodableException extends IOException {
-        public final Charset charset;
+        private static final long serialVersionUID = 1L;
+
+        public final transient Charset charset;
 
         UnencodableException(Charset charset, int codePoint) {
             super(charset.displayName() + " has no byte for '" + new String(Character.toChars(codePoint))

@@ -1,9 +1,8 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import javax.swing.*;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -11,12 +10,13 @@ import java.util.List;
  * Functional list data model handling file indexing, type filtering, and directory sorting.
  * Optimized with asynchronous background loading to prevent UI lag on directories with thousands of files.
  */
-public class FlatFileListModel extends AbstractListModel<File> {
+public final class FlatFileListModel extends AbstractListModel<File> {
+    private static final long serialVersionUID = 1L;
 
     private File directory;
-    private List<File> children = Collections.synchronizedList(new ArrayList<>());
-    private FlatFileFilter filter = null;
-    private SwingWorker<List<File>, Void> activeWorker = null;
+    private transient List<File> children = Collections.synchronizedList(new ArrayList<>());
+    private transient FlatFileFilter filter = null;
+    private transient SwingWorker<List<File>, Void> activeWorker = null;
 
     public FlatFileListModel(File initialDir) {
         setDirectory(initialDir);

@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import com.sphere.core.cpp.CppDiagnosticsEngine;
 import com.sphere.core.cpp.CppDiagnosticsParser;

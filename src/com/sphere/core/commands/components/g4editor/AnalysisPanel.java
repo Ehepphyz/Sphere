@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Advisor;
 import com.sphere.core.geant4.Budget;
@@ -51,20 +51,20 @@ final class AnalysisPanel extends JTabbedPane {
 
     private static final long serialVersionUID = 1L;
 
-    private final EditorModel model;
+    private final transient EditorModel model;
     private final Viewport vp;
-    private final Consumer<String> run;
+    private final transient Consumer<String> run;
 
     final JPanel assistant = new JPanel();
     private final JPanel assistantList = new JPanel();
-    private List<Overlaps.Fault> faults = List.of();
+    private transient List<Overlaps.Fault> faults = List.of();
     private final JLabel overlapStatus = new JLabel(" ");
     private final JProgressBar progress = new JProgressBar(0, 100);
     private final AbstractTableModel faultModel;
     private final Heatmap heatmap = new Heatmap();
     private final JTextArea rayInfo = new JTextArea(6, 40);
     private final AbstractTableModel massModel;
-    private List<Mass.Line> masses = List.of();
+    private transient List<Mass.Line> masses = List.of();
     private final Timer adviceTimer;
 
     AnalysisPanel(EditorModel model, Viewport vp, Consumer<String> runCommand) {
@@ -234,10 +234,14 @@ final class AnalysisPanel extends JTabbedPane {
     /** Cards shown at most: past that a list is read by its kinds, and each card is an HTML label to lay out. */
     private static final int MAX_CARDS = 150;
     /** Placements by name, made once per refresh: looking each card's target up through the document was quadratic. */
-    private Map<String, PhysicalVolume> placementsByName = Map.of();
+    private transient Map<String, PhysicalVolume> placementsByName = Map.of();
+
+    /** What a review found: the advice, and the placements by name it was made with. */
+    private record Review(List<Advisor.Advice> advice, Map<String, PhysicalVolume> byName) {
+    }
 
     /** The review in progress, so a newer one replaces an older one still running. */
-    private SwingWorker<?, ?> reviewing;
+    private transient SwingWorker<?, ?> reviewing;
 
     /**
      * Reviews the design aside and shows the findings: the review reads the whole geometry, a quarter of a
@@ -249,30 +253,29 @@ final class AnalysisPanel extends JTabbedPane {
             reviewing.cancel(false);
         }
         final long revision = model.geometry.revision();
-        reviewing = new SwingWorker<Object[], Void>() {
+        reviewing = new SwingWorker<Review, Void>() {
             @Override
-            protected Object[] doInBackground() {
+            protected Review doInBackground() {
                 final List<Advisor.Advice> list = Advisor.review(model.geometry);
                 final Map<String, PhysicalVolume> byName = new HashMap<>();
                 for (PhysicalVolume pv : model.geometry.placements()) {
                     byName.putIfAbsent(pv.name(), pv);
                 }
-                return new Object[] {list, byName};
+                return new Review(list, byName);
             }
 
             @Override
-            @SuppressWarnings("unchecked")
             protected void done() {
                 if (isCancelled()) {
                     return;
                 }
                 try {
-                    final Object[] r = get();
+                    final Review r = get();
                     if (model.geometry.revision() != revision) {
                         adviceTimer.restart();
                         return;
                     }
-                    showAdvice((List<Advisor.Advice>) r[0], (Map<String, PhysicalVolume>) r[1]);
+                    showAdvice(r.advice(), r.byName());
                 } catch (Exception e) {
                     adviceTimer.restart(); // edited while it was read
                 }
@@ -471,7 +474,7 @@ final class AnalysisPanel extends JTabbedPane {
 
     final class Heatmap extends JComponent {
         private static final long serialVersionUID = 1L;
-        Budget.Map2D map;
+        transient Budget.Map2D map;
         boolean lambda;
         String message = "Scan the material budget: geantinos from the origin in every direction.";
         private int hx = -1, hy = -1;
@@ -496,6 +499,32 @@ final class AnalysisPanel extends JTabbedPane {
             };
             addMouseListener(ma);
             addMouseMotionListener(ma);
+            // Hepstats: the statistics of the budget, its profile over phi and every direction's value
+            final com.sphere.core.hepstats.HepstatsSettings.Context chart = com.sphere.core.hepstats.HepstatsSettings.Context.CHART;
+            com.sphere.core.hepstats.ui.HepstatsLens.follow(this, chart, "the material budget", p -> hepstatsSample());
+            com.sphere.core.hepstats.ui.HepstatsMenu.popupOn(this, chart, p -> hepstatsSample());
+        }
+
+        private transient Object hepstatsOf;
+        private transient com.sphere.core.hepstats.Sample hepstatsKept;
+
+        /** The profile over phi as points, and the value of every direction scanned, as Hepstats reads them. */
+        com.sphere.core.hepstats.Sample hepstatsSample() {
+            if (map == null || map.na() <= 0 || map.nphi() <= 0) {
+                return null;
+            }
+            final Object of = lambda ? map.lambda() : map.x0();
+            if (of != hepstatsOf) {
+                final double[] prof = lambda ? map.profileLambda() : map.profileX0();
+                final double[] a = new double[prof.length];
+                for (int i = 0; i < a.length; i++) {
+                    a[i] = map.aMin() + (i + 0.5) * (map.aMax() - map.aMin()) / prof.length;
+                }
+                hepstatsKept = com.sphere.core.hepstats.Sample.points(lambda ? "lambda_I profile" : "X0 profile", a, prof, null,
+                    null).withValues((double[]) of, null).named(lambda ? "lambda_I budget" : "X0 budget");
+                hepstatsOf = of;
+            }
+            return hepstatsKept;
         }
 
         private final int left = 48, right = 70, top = 14, bottom = 34;

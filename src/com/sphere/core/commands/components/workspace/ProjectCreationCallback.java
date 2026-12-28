@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 /**
  * Functional observer contract designed to receive lifecycle interception alerts 

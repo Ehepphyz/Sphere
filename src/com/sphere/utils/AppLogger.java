@@ -14,7 +14,8 @@ public class AppLogger {
     // Thread visibility fences for cross-platform process streaming
     private static volatile ConsoleUI logTarget;
     private static volatile SessionManager session;
-    private static volatile boolean debugEnabled = true; // Enabled by default, can be toggled via [D+]/[D-]
+    // Off until debug mode is asked for: ":log level debug", or "Display Verbose [D]" in the console's menu
+    private static volatile boolean debugEnabled = false;
 
     // Reusable, thread-safe date-time formatter for file serialization
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -172,13 +173,6 @@ public class AppLogger {
     }
 
     /**
-     * Dispatches processed sequences synchronously to active text panes and files.
-     * Maps inline token signatures cleanly to strict ConsoleUI LogLevels to preserve CPU cycles.
-     *
-     * @param untagged the level to use when the message carries no [x] marker.
-     *                 PLAIN for Sphere's own text, NONE for sub-process streams.
-     */
-    /**
      * Where the lines of a piece of work go instead of the console: a window that shows them (the Sphere Neural
      * Network's brain runs its commands this way). Closed, it lets the lines go to the console again.
      */
@@ -209,6 +203,13 @@ public class AppLogger {
         }
     }
 
+    /**
+     * Dispatches processed sequences synchronously to active text panes and files.
+     * Maps inline token signatures cleanly to strict ConsoleUI LogLevels to preserve CPU cycles.
+     *
+     * @param untagged the level to use when the message carries no [x] marker.
+     *                 PLAIN for Sphere's own text, NONE for sub-process streams.
+     */
     private static void writeToTargets(String message, LogLevel untagged) {
         if (message == null) return;
 

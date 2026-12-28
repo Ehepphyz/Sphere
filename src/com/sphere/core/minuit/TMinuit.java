@@ -28,7 +28,7 @@ import java.util.Arrays;
  * {@link #setErrorOutput} (ROOT's error handler when not set), and the
  * scanf of MNPARS reads {@link #setInput}.
  */
-public class TMinuit {
+public final class TMinuit {
 
     /** The minimization function: FCN(npar, gin, f, u, iflag), npar and f by reference. */
     @FunctionalInterface
@@ -590,7 +590,8 @@ public class TMinuit {
                 case 10:
                     na = naa - 1;
                     if (na < 1) na = 1;
-                    // fall through
+                    L = 20;
+                    continue;
                 case 20:
                     awid = (ah - al) / (double) na;
                     log_ = (int) TMath.log10(awid);
@@ -618,7 +619,8 @@ public class TMinuit {
                         L = 10;
                         continue;
                     }
-                    // fall through
+                    L = 200;
+                    continue;
                 case 200:
                     alb = al / bwid[0];
                     lwid = (int) alb;
@@ -1178,7 +1180,8 @@ public class TMinuit {
                     fU[ke2 - 1] = u2min;
                     ierrf[0] = 0;
                     fCstatu = "FAILED";
-                    // fall through
+                    L = 2000;
+                    continue flow;
                 case 2000:
                     fCfrom = "MNContour ";
                     fNfcnfr = nfcnco;
@@ -1471,7 +1474,8 @@ public class TMinuit {
                     }
                 }
                 // L450, L460: we have two points with the right slope
-                // fall through
+                    L = 460;
+                    continue flow;
                 case 460: {
                     aopt[0] = alsb[1] + (aim - flsb[1]) / dfda;
                     fdist = TMath.min(Math.abs(aim - flsb[0]), Math.abs(aim - flsb[1]));
@@ -1668,7 +1672,8 @@ public class TMinuit {
                     continue flow;
                 case 950:
                     iercr[0] = 3;
-                    // fall through
+                    L = 1000;
+                    continue flow;
                 case 1000:
                     if (ldebug) {
                         itoohi = 0;
@@ -2338,7 +2343,8 @@ public class TMinuit {
                     return;
                 case 900: // fix
                     ltofix = true;
-                    // fall through
+                    L = 901;
+                    continue flow;
                 case 901: { // (also release)
                     lfreed = false;
                     lfixed = false;
@@ -2577,7 +2583,8 @@ public class TMinuit {
                     continue flow;
                 case 4000: // punch
                     cneway = "SAVE      ";
-                    // fall through
+                    L = 3100;
+                    continue flow;
                 case 3100: // come from obsolete commands
                     Printf(" OBSOLETE COMMAND:%s   PLEASE USE:%s", fCword, cneway);
                     fCword = cneway;
@@ -3610,7 +3617,8 @@ public class TMinuit {
                     if (fISW[4] >= 0) {
                         Printf("START ATTEMPT NO.%2d TO FIND NEW MINIMUM", loop);
                     }
-                    // fall through
+                    L = 30;
+                    continue;
                 case 30:
                     mncalf(fX, ycalf);
                     fAmin = ycalf[0];
@@ -3640,7 +3648,8 @@ public class TMinuit {
                     }
                     fEDM = fAmin;
                     sig2 = fEDM;
-                    // fall through
+                    L = 50;
+                    continue;
                 case 50: // start main loop
                     if (fAmin < 0) {
                         L = 95;
@@ -3703,7 +3712,8 @@ public class TMinuit {
                         L = 50;
                         continue;
                     }
-                    // fall through
+                    L = 73;
+                    continue;
                 case 73: // calculate new point **
                     for (i = 1; i <= fNpar; ++i) {
                         fPstst[i - 1] = fP[i + jh[0] * fMaxpar - fMaxpar - 1] * .5 + fPbar[i - 1] * .5;
@@ -3727,7 +3737,8 @@ public class TMinuit {
                         Printf(" AN IMPROVEMENT ON THE PREVIOUS MINIMUM HAS BEEN FOUND");
                     }
                     reg = .1;
-                    // fall through
+                    L = 100;
+                    continue;
                 case 100: // ask if point is new
                     mninex(fX);
                     fAmin = eval(nparx, fAmin, 4);
@@ -3783,7 +3794,8 @@ public class TMinuit {
                     continue;
                 case 300:
                     fISW[0] = 1;
-                    // fall through
+                    L = 325;
+                    continue;
                 case 325:
                     for (i = 1; i <= fNpar; ++i) {
                         fDirin[i - 1] = fIMPRdsav[i - 1] * .01;
@@ -3791,7 +3803,8 @@ public class TMinuit {
                     }
                     fAmin = fApsi;
                     fEDM = sigsav;
-                    // fall through
+                    L = 350;
+                    continue;
                 case 350:
                     mninex(fX);
                     if (fISW[4] > 0) {
@@ -4370,7 +4383,8 @@ public class TMinuit {
                         L = 10;
                         continue;
                     }
-                    // fall through
+                    L = 2;
+                    continue;
                 case 2: { // get gradient at start point
                     mninex(fX);
                     if (fISW[2] == 1) {
@@ -4430,7 +4444,8 @@ public class TMinuit {
                         }
                     }
                 }
-                // fall through
+                    L = 10;
+                    continue;
                 case 10: // ready to start first iteration
                     ++nrstrt;
                     if (nrstrt > fIstrat + 1) {
@@ -4466,7 +4481,8 @@ public class TMinuit {
                     mnwerr();
                     if (iswtr >= 1) mnprin(3, fAmin);
                     if (iswtr >= 2) mnmatu(0);
-                    // fall through
+                    L = 24;
+                    continue;
                 case 24: // start main loop
                     if (fNfcn - npfn >= fNfcnmx) {
                         L = 190;
@@ -4521,7 +4537,8 @@ public class TMinuit {
                     mnderi();
                     // calculate new EDM
                     npsdf = 0;
-                    // fall through
+                    L = 81;
+                    continue;
                 case 81:
                     fEDM = 0;
                     gvg = 0;
@@ -4690,7 +4707,8 @@ public class TMinuit {
                     }
                     fCstatu = "CONVERGED ";
                     fISW[3] = 1;
-                    // fall through
+                    L = 400;
+                    continue;
                 case 400: // come here in any case
                     fCfrom = "MIGRAD  ";
                     fNfcnfr = nfcnmg;
@@ -5538,7 +5556,7 @@ public class TMinuit {
                 final int k = nextSeed / 53668;
                 nextSeed = (nextSeed - k * 53668) * 40014 - k * 12211;
                 if (nextSeed < 0) nextSeed += 2147483563;
-                val[0] = (double) (nextSeed * 4.656613e-10);
+                val[0] = nextSeed * 4.656613e-10;
                 gIseed = nextSeed;
             }
         }
@@ -6169,7 +6187,8 @@ public class TMinuit {
                         L = 100;
                         continue;
                     }
-                    // fall through
+                    L = 200;
+                    continue;
                 case 200: // set up range for parameter IPAR
                     iint = fNiofex[ipar - 1];
                     ubest = fU[ipar - 1];
@@ -6240,13 +6259,15 @@ public class TMinuit {
                     continue;
                 case 700:
                     Printf(" REQUESTED RANGE OUTSIDE LIMITS FOR PARAMETER  %d", ipar);
-                    // fall through
+                    L = 800;
+                    continue;
                 case 800:
                     if (iparwd <= 0) {
                         L = 100;
                         continue;
                     }
-                    // fall through
+                    L = 900;
+                    continue;
                 case 900: // finished with all parameters
                     if (fISW[4] >= 0) mnprin(5, fAmin);
                     return;
@@ -6594,7 +6615,8 @@ public class TMinuit {
                     continue;
                 case 280: // set debug
                     iset = 1;
-                    // fall through
+                    L = 281;
+                    continue;
                 case 281:
                     idbopt = (int) fWord7[0];
                     if (idbopt > 6) {
@@ -6722,7 +6744,8 @@ public class TMinuit {
                     Printf("                    %s", SET_CSTRAT[0]);
                     Printf("                    %s", SET_CSTRAT[1]);
                     Printf("                    %s", SET_CSTRAT[2]);
-                    // fall through
+                    L = 1172;
+                    continue;
                 case 1172:
                     Printf(" NOW USING STRATEGY %s", SET_CSTRAT[fIstrat]);
                     return;
@@ -6785,7 +6808,8 @@ public class TMinuit {
                     ckind = "SET ";
                     ctemp2 = TStr.sub(fCword, 3, 7);
                     if (TStr.strcmp(ctemp2, "SHO") != 0) ckind = "SHOW";
-                    // fall through
+                    L = 2100;
+                    continue;
                 case 2100:
                     Printf(" THE FORMAT OF THE %4s COMMAND IS:", ckind);
                     Printf(" %s xxx    [numerical arguments if any]", ckind);
@@ -6901,7 +6925,8 @@ public class TMinuit {
                     fEDM = fBigedm;
                     sig2 = fEDM;
                     ncycl = 0;
-                    // fall through
+                    L = 50;
+                    continue;
                 case 50: // start main loop
                     if (sig2 < fEpsi && fEDM < fEpsi) {
                         L = 76;
@@ -6962,7 +6987,8 @@ public class TMinuit {
                         L = 66;
                         continue;
                     }
-                    // fall through
+                    L = 65;
+                    continue;
                 case 65: // accept minimum point of parabola, PRHO
                     mnrazz(yrho, fPrho, fSIMPy, jh, jl);
                     L = 68;
@@ -6977,7 +7003,8 @@ public class TMinuit {
                     continue;
                 case 67:
                     mnrazz(ystst, fPstst, fSIMPy, jh, jl);
-                    // fall through
+                    L = 68;
+                    continue;
                 case 68:
                     ++ncycl;
                     if (fISW[4] < 2) {
@@ -7000,7 +7027,8 @@ public class TMinuit {
                         L = 50;
                         continue;
                     }
-                    // fall through
+                    L = 73;
+                    continue;
                 case 73: // calculate new point **
                     for (i = 1; i <= fNpar; ++i) {
                         fPstst[i - 1] = beta * fP[i + jh[0] * fMaxpar - fMaxpar - 1] + (1 - beta) * fPbar[i - 1];
@@ -7034,7 +7062,8 @@ public class TMinuit {
                     fCstatu = "CALL LIMIT";
                     fISW[3] = -1;
                     fISW[0] = 1;
-                    // fall through
+                    L = 80;
+                    continue;
                 case 80:
                     for (i = 1; i <= fNpar; ++i) {
                         pb = 0;
@@ -7056,7 +7085,8 @@ public class TMinuit {
                         L = 1;
                         continue;
                     }
-                    // fall through
+                    L = 90;
+                    continue;
                 case 90:
                     if (fISW[4] >= 0) mnprin(5, fAmin);
                     return;

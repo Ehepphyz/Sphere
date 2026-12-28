@@ -49,7 +49,7 @@ public abstract class MnApplication {
         if (print.shows(MnPrint.Verbosity.DEBUG)) {
             final List<MinimumState> iterationStates = min.states();
             print.debug("State resulting from Migrad after", iterationStates.size(), "iterations:", state);
-            print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+            print.debug((MnPrint.Printable) os -> {
                 for (int i = 0; i < iterationStates.size(); ++i) {
                     final MinimumState st = iterationStates.get(i);
                     os.put("\n----------> Iteration ").put(i).put('\n');

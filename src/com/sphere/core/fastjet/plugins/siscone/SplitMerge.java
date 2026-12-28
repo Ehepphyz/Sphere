@@ -163,7 +163,6 @@ class SplitMerge {
     }
 
     void initPleft() {
-        int j = 0;
         double etaMin = 0.0;
         double etaMax = 0.0;
         pRemain.clear();
@@ -175,7 +174,6 @@ class SplitMerge {
                 pRemain.add(c);
                 c.parentIndex = i;
                 c.index = 1;
-                j++;
                 p.index = 0;
                 etaMin = (p.eta < etaMin) ? p.eta : etaMin;
                 etaMax = (etaMax < p.eta) ? p.eta : etaMax;
@@ -207,7 +205,7 @@ class SplitMerge {
         pUncolHard.clear();
         final List<Cmomentum> pSorted = new ArrayList<>(nLeft);
         for (int i = 0; i < nLeft; i++) pSorted.add(pRemain.get(i).copy());
-        StdAlgorithms.sort(pSorted, (a, b) -> a.eta < b.eta);
+        StdAlgorithms.sort(pSorted, Cmomentum[]::new, (a, b) -> a.eta < b.eta);
         int i = 0;
         while (i < nLeft) {
             if (pSorted.get(i).perp2() < stableConeSoftPt2Cutoff) {
@@ -381,7 +379,7 @@ class SplitMerge {
                 }
             }
         } while (candidates.size() > 0);
-        StdAlgorithms.sort(jets, (a, b) -> a.v.perp2() > b.v.perp2());
+        StdAlgorithms.sort(jets, Cjet[]::new, (a, b) -> a.v.perp2() > b.v.perp2());
         return jets.size();
     }
 

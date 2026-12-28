@@ -42,7 +42,6 @@ import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -59,6 +58,7 @@ import java.util.function.Consumer;
  * Cling, through Sphere's gateway, through a C++ library built from it -- or that it is not.
  */
 final class GraphCanvas extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     interface Listener {
         void selectionChanged();
@@ -78,43 +78,43 @@ final class GraphCanvas extends JComponent {
     }
 
     /** The cells the doctor marks: "error" or "warning", by id. */
-    Map<String, String> marks = Map.of();
+    transient Map<String, String> marks = Map.of();
     private Timer animation;
 
-    GraphModel model = new GraphModel();
-    GraphCatalog catalog = GraphCatalog.fallback();
-    private final Listener listener;
+    transient GraphModel model = new GraphModel();
+    transient GraphCatalog catalog = GraphCatalog.fallback();
+    private final transient Listener listener;
     double zoom = 1;
     double panX = 60;
     double panY = 70;
     final LinkedHashSet<Cell> selection = new LinkedHashSet<>();
-    Wire selectedWire;
+    transient Wire selectedWire;
     String function = "data";
     String language = "cpp";
     boolean grid = true;
     boolean labels = true;
 
-    private Cell hover;
-    private Wire hoverWire;
+    private transient Cell hover;
+    private transient Wire hoverWire;
     private String hoverPort;
     private boolean hoverPortOut;
     private boolean hoverHandle;
     private int hoverTool = -1;
-    private Point2D pressWorld;
-    private Map<Cell, Point2D> moving;
+    private transient Point2D pressWorld;
+    private transient Map<Cell, Point2D> moving;
     private boolean moved;
-    private Point2D rubberStart;
-    private Rectangle2D rubber;
+    private transient Point2D rubberStart;
+    private transient Rectangle2D rubber;
     private Point panStart;
     private double panX0;
     private double panY0;
-    private Cell linkFrom;
+    private transient Cell linkFrom;
     private String linkPort;
     private String linkFunction;
-    private Point2D linkTo;
+    private transient Point2D linkTo;
     private float phase;
     private final Timer pulse;
-    private final List<Tool> tools = new ArrayList<>();
+    private final transient List<Tool> tools = new ArrayList<>();
 
     private record Tool(String icon, String tip, Runnable action, BooleanSupplier on) {
         Tool(String icon, String tip, Runnable action) {
@@ -127,15 +127,15 @@ final class GraphCanvas extends JComponent {
     boolean suggest = true;
     /** The impact of the cell selected: what feeds it (blue) and what depends on it (orange), the rest dimmed. */
     boolean impact = true;
-    private List<GraphSense.Ghost> ghosts = List.of();
-    private final List<Cell> ghostCells = new ArrayList<>();         // the cell each ghost would add (null: an arrow)
-    private final List<Rectangle2D> ghostBoxes = new ArrayList<>();  // where each ghost is drawn and clicked
+    private transient List<GraphSense.Ghost> ghosts = List.of();
+    private final transient List<Cell> ghostCells = new ArrayList<>();         // the cell each ghost would add (null: an arrow)
+    private final transient List<Rectangle2D> ghostBoxes = new ArrayList<>();  // where each ghost is drawn and clicked
     private int ghostFocus;
     private int hoverGhost = -1;
-    private Set<Cell> upstream = Set.of();
-    private Set<Cell> downstream = Set.of();
+    private transient Set<Cell> upstream = Set.of();
+    private transient Set<Cell> downstream = Set.of();
     /** The cells a change read from the code (:scode) touched, lit until the time given. */
-    private final Map<String, Long> flashUntil = new LinkedHashMap<>();
+    private final transient Map<String, Long> flashUntil = new LinkedHashMap<>();
     private Timer flashTimer;
     private static final Color FROM_CODE = new Color(0x7A4BA6);
     private static final long FLASH = 2800;
@@ -517,13 +517,8 @@ final class GraphCanvas extends JComponent {
             final List<Wire> wires = new ArrayList<>();
             GraphPlanner.Route r = route;
             if (r == null) {
-                GraphPlanner.Link best = null;
-                for (GraphPlanner.Link l : planner.links(model, from, c)) {
-                    if (port == null || port.equals(l.out())) {
-                        best = l;
-                        break;
-                    }
-                }
+                final GraphPlanner.Link best = planner.links(model, from, c).stream()
+                    .filter(l -> port == null || port.equals(l.out())).findFirst().orElse(null);
                 if (best != null && best.score() > 0) {
                     wires.add(GraphPlanner.wire(from.id + "." + best.out(), c.id + "." + best.in(), best.function()));
                     says = from.title + "." + best.out() + " → " + c.title + "." + best.in()
@@ -1505,6 +1500,27 @@ final class GraphCanvas extends JComponent {
         lines.add("min " + fmt(value(p, "min")) + "   median " + fmt(value(p, "q50")) + "   max " + fmt(value(p, "max")));
         lines.add("99 % within [" + fmt(value(p, "q005")) + ", " + fmt(value(p, "q995")) + "]"
             + (Boolean.TRUE.equals(p.get("integers")) ? ", whole numbers" : ""));
+        // Hepstats: what the SNN shows of the values that went through (their histogram)
+        final com.sphere.core.hepstats.Sample hs = probeSample(title, p);
+        if (hs != null) {
+            com.sphere.core.hepstats.Pointed.set(hs, com.sphere.core.hepstats.HepstatsSettings.Context.SNN, "an SNN arrow");
+            if (com.sphere.core.hepstats.HepstatsSettings.lens()) {
+                final List<com.sphere.core.hepstats.Catalog.Line> more = com.sphere.core.hepstats.ui.HepstatsLens.lines(
+                    com.sphere.core.hepstats.HepstatsSettings.Context.SNN, hs, this::repaint);
+                if (!more.isEmpty()) {
+                    lines.add("Hepstats (right click: more, code, what to show)");
+                    int k = 0;
+                    for (com.sphere.core.hepstats.Catalog.Line l : more) {
+                        if (k++ >= 10) {
+                            lines.add("  … " + (more.size() - 10) + " more");
+                            break;
+                        }
+                        final String t = l.label() + ": " + l.text();
+                        lines.add("  " + (t.length() > 80 ? t.substring(0, 79) + "…" : t));
+                    }
+                }
+            }
+        }
         g.setFont(CreoLook.ui(11f, false));
         final FontMetrics fm = g.getFontMetrics();
         int width = 260;
@@ -1565,6 +1581,35 @@ final class GraphCanvas extends JComponent {
             g.drawString(l, x + 12, ly);
             ly += 16;
         }
+    }
+
+    private transient Map<String, Object> keptProbe;
+    private transient com.sphere.core.hepstats.Sample keptSample;
+
+    /** The histogram of what went through an arrow, as Hepstats reads it; null when the probe holds none. */
+    private com.sphere.core.hepstats.Sample probeSample(String name, Map<String, Object> p) {
+        if (p == keptProbe) {
+            return keptSample;
+        }
+        final List<?> bins = p.get("bins") instanceof List<?> b ? b : List.of();
+        final double lo = value(p, "lo");
+        final double hi = value(p, "hi");
+        com.sphere.core.hepstats.Sample s = null;
+        if (!bins.isEmpty() && Double.isFinite(lo) && Double.isFinite(hi) && hi > lo) {
+            final int n = bins.size();
+            final double[] edges = new double[n + 1];
+            final double[] counts = new double[n];
+            for (int i = 0; i <= n; i++) {
+                edges[i] = lo + (hi - lo) * i / n;
+            }
+            for (int i = 0; i < n; i++) {
+                counts[i] = GraphPlanner.num(bins.get(i));
+            }
+            s = com.sphere.core.hepstats.Sample.histogram(name, edges, counts, null);
+        }
+        keptProbe = p;
+        keptSample = s;
+        return s;
     }
 
     /** A number of a probe, NaN where the cortex wrote none (no value went through). */
@@ -2106,7 +2151,7 @@ final class GraphCanvas extends JComponent {
     // The menu of the right button
     // ------------------------------------------------------------------------------------------------------------------
 
-    Consumer<String> onKindRequest = k -> addKind(k);
+    transient Consumer<String> onKindRequest = k -> addKind(k);
 
     private void popup(MouseEvent e, Point2D w) {
         final JPopupMenu menu = new JPopupMenu();
@@ -2141,6 +2186,17 @@ final class GraphCanvas extends JComponent {
             }
             menu.add(fn);
             item(menu, "Delete the arrow", this::deleteSelection);
+            final Map<String, Object> probe = probeOf(x);
+            if (probe != null) {
+                final Cell from = model.cell(x.fromCell());
+                final com.sphere.core.hepstats.Sample s = probeSample((from == null ? x.fromCell() : from.title) + " · "
+                    + x.fromPort(), probe);
+                if (s != null) {
+                    menu.addSeparator();
+                    menu.add(com.sphere.core.hepstats.ui.HepstatsMenu.menu(com.sphere.core.hepstats.HepstatsSettings.Context.SNN,
+                        () -> s));
+                }
+            }
         } else {
             final JMenu add = new JMenu("Add a cell");
             final Map<String, JMenu> families = new LinkedHashMap<>();
@@ -2168,10 +2224,5 @@ final class GraphCanvas extends JComponent {
 
     static Font font() {
         return CreoLook.ui(12f, false);
-    }
-
-    @SuppressWarnings("unused")
-    private static int keyOf(int k) {
-        return KeyEvent.VK_DELETE + k;
     }
 }

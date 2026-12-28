@@ -1,21 +1,23 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.rootview.RootPadPainter.AxisRef;
-import com.sphere.components.rootview.RootPadPainter.PaletteRef;
-import com.sphere.components.rootview.RootPadPainter.StatsRef;
-import com.sphere.components.rootview.RootPadPainter.TitleRef;
-import com.sphere.components.rootview.RootPadPainter.View;
-import com.sphere.components.rootview.RootScene.AxisStyle;
-import com.sphere.components.rootview.RootScene.Entry;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Group;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
-import com.sphere.components.rootview.RootScene.Pave;
-import com.sphere.components.rootview.RootScene.Segment;
-import com.sphere.components.rootview.RootScene.Shape;
-import com.sphere.components.rootview.RootScene.Text;
+import com.sphere.core.commands.components.rootview.RootPadPainter.AxisRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.PaletteRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.StatsRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.TitleRef;
+import com.sphere.core.commands.components.rootview.RootPadPainter.View;
+import com.sphere.core.commands.components.rootview.RootScene.AxisStyle;
+import com.sphere.core.commands.components.rootview.RootScene.Entry;
+import com.sphere.core.commands.components.rootview.RootScene.Framed;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Group;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootScene.Pave;
+import com.sphere.core.commands.components.rootview.RootScene.Segment;
+import com.sphere.core.commands.components.rootview.RootScene.Shape;
+import com.sphere.core.commands.components.rootview.RootScene.Text;
 
 import javax.swing.JOptionPane;
 import java.awt.Color;
@@ -409,14 +411,37 @@ public final class RootActions {
             final String s = s(a, 0, "");
             if (t.object instanceof AxisRef r) setAxisTitle(t, r.axis(), s);
             else if (t.object instanceof PaletteRef r) r.hist().zTitle = s;
-            else if (t.object instanceof TitleRef r) r.owner().title = s;
-            else if (t.object instanceof Item i) i.title = s;
+            else if (t.object instanceof TitleRef r) setTitles(t, r.owner(), s);
+            else if (t.object instanceof Item i) setTitles(t, i, s);
             else if (t.object instanceof Pad p) p.title = s;
             else if (t.object instanceof RootScene sc) sc.title = s;
             return "title set";
         }).current = t -> new Object[]{t.object instanceof AxisRef r ? axisTitle(t, r.axis())
-            : t.object instanceof TitleRef r ? r.owner().title : t.object instanceof Item i ? i.title
+            : t.object instanceof TitleRef r ? title(r.owner()) : t.object instanceof Item i ? title(i)
             : t.object instanceof Pad p ? p.title : t.scene.title};
+    }
+
+    /** Whether an object has axes, whose titles are written with its own. */
+    private static boolean hasAxes(Item i) {
+        return i instanceof Hist || i instanceof Framed || i instanceof Graph2D;
+    }
+
+    private static String title(Item i) {
+        return hasAxes(i) ? RootFrame.titles(i.title) : i.title;
+    }
+
+    /** Sets a title as ROOT reads it: what follows each ";" is the title of an axis. Those that are not written stay. */
+    private static void setTitles(RootTarget t, Item i, String written) {
+        if (!hasAxes(i)) {
+            i.title = written;
+            return;
+        }
+        final String[] parts = RootFrame.parts(written);
+        i.title = parts[0];
+        for (int axis = 0; axis < Math.min(3, parts.length - 1); axis++) {
+            if (i == t.pad.main()) setAxisTitle(t, axis, parts[axis + 1]);
+            else setAxisTitle(i, axis, parts[axis + 1]);
+        }
     }
 
     static String axisTitle(RootTarget t, int axis) {
@@ -424,22 +449,30 @@ public final class RootActions {
         if (main instanceof Hist h) {
             return axis == 0 ? h.x.title : axis == 1 ? (h.dim == 1 ? h.yTitle : h.y.title) : (h.dim == 3 ? h.z.title : h.zTitle);
         }
-        if (main instanceof Graph g) return axis == 0 ? g.xTitle : g.yTitle;
+        if (main instanceof Framed f) return axis == 0 ? f.xTitle : f.yTitle;
+        if (main instanceof Graph2D g) return axis == 0 ? g.xTitle : axis == 1 ? g.yTitle : g.zTitle;
         return "";
     }
 
-    static void setAxisTitle(RootTarget t, int axis, String s) {
-        final Item main = t.pad.main();
-        if (main instanceof Hist h) {
+    private static void setAxisTitle(Item i, int axis, String s) {
+        if (i instanceof Hist h) {
             if (axis == 0) h.x.title = s;
             else if (axis == 1 && h.dim == 1) h.yTitle = s;
             else if (axis == 1) h.y.title = s;
             else if (h.dim == 3) h.z.title = s;
             else h.zTitle = s;
-        } else if (main instanceof Graph g) {
+        } else if (i instanceof Framed f) {
+            if (axis == 0) f.xTitle = s;
+            else if (axis == 1) f.yTitle = s;
+        } else if (i instanceof Graph2D g) {
             if (axis == 0) g.xTitle = s;
-            else g.yTitle = s;
+            else if (axis == 1) g.yTitle = s;
+            else g.zTitle = s;
         }
+    }
+
+    static void setAxisTitle(RootTarget t, int axis, String s) {
+        setAxisTitle(t.pad.main(), axis, s);
         final View v = view(t);
         if (axis == 0) v.xTitle = null;
         if (axis == 1) v.yTitle = null;
@@ -447,12 +480,18 @@ public final class RootActions {
     }
 
     static boolean removeItem(Pad pad, Item it) {
-        if (pad.items.remove(it)) return true;
-        for (Item i : pad.items) {
-            if (i instanceof Group g && g.items.remove(it)) return true;
-            if (i instanceof Hist h && h.fits.remove(it)) return true;
-        }
+        if (removeItem(pad.items, it)) return true;
         for (Pad p : pad.pads) if (removeItem(p, it)) return true;
+        return false;
+    }
+
+    /** Takes an object out of a list, or out of what the list's members hold: a group's own, and the functions fitted to them. */
+    private static boolean removeItem(List<? extends Item> items, Item it) {
+        if (items.remove(it)) return true;
+        for (Item i : items) {
+            if (i instanceof Group g && removeItem(g.items, it) || i instanceof Hist h && h.fits.remove(it)
+                || i instanceof Framed f && f.fits.remove(it)) return true;
+        }
         return false;
     }
 
@@ -804,6 +843,14 @@ public final class RootActions {
             if (axis == 1 && h.dim == 1) {
                 h.min = Double.NaN;
                 h.max = Double.NaN;
+            }
+        } else if (t.item() instanceof Framed f) {
+            if (axis == 0) {
+                f.lo = Double.NaN;
+                f.hi = Double.NaN;
+            } else if (axis == 1) {
+                f.min = Double.NaN;
+                f.max = Double.NaN;
             }
         }
         return "unzoomed";

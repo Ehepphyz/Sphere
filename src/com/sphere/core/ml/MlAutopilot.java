@@ -300,8 +300,9 @@ public final class MlAutopilot {
                 }
             }
         }
+        final Map<String, Object> graphFacts = graph == null ? Map.of() : graphFacts(graph, reasons, needs);
         if (graph != null) {
-            facts.put("graph", graphFacts(graph, reasons, needs));
+            facts.put("graph", graphFacts);
         }
         if (zoo != null) {
             facts.put("network", zooFacts(zoo, reasons));
@@ -311,8 +312,10 @@ public final class MlAutopilot {
         }
         final boolean torch = py.get("torch") != null, jax = py.get("jax") != null, keras = py.get("keras") != null;
         final boolean pyhf = py.get("pyhf") != null, tf = py.get("tensorflow") != null;
-        @SuppressWarnings("unchecked")
-        final List<String> engines = (List<String>) py.getOrDefault("engines_running", List.of());
+        final List<String> engines = new ArrayList<>();
+        if (py.get("engines_running") instanceof List<?> running) {
+            running.forEach(one -> engines.add(String.valueOf(one)));
+        }
         final String engine;
         switch (intent) {
             case "status" -> {
@@ -359,10 +362,8 @@ public final class MlAutopilot {
             }
             case "train", "finetune" -> {
                 if (graph != null && data != null) {
-                    @SuppressWarnings("unchecked")
-                    final Map<String, Object> gf = (Map<String, Object>) facts.get("graph");
-                    final boolean grads = Boolean.TRUE.equals(gf.get("java_gradients"));
-                    final double tape = gf.get("tape_mb_per_row") instanceof Number n ? n.doubleValue() : 0;
+                    final boolean grads = Boolean.TRUE.equals(graphFacts.get("java_gradients"));
+                    final double tape = graphFacts.get("tape_mb_per_row") instanceof Number n ? n.doubleValue() : 0;
                     if (grads) {
                         engine = "java (GraphAutograd + GraphTrainer)";
                         final int batch = tape > 0 ? (int) Math.max(8, Math.min(512, Math.floor(m.budgetMb() / Math.max(1, m.cores()) / tape)))
@@ -579,8 +580,7 @@ public final class MlAutopilot {
         if (flags.containsKey("model")) {
             return flags.get("model");
         }
-        @SuppressWarnings("unchecked")
-        final Map<String, Object> d = (Map<String, Object>) facts.getOrDefault("dataset", Map.of());
+        final Map<?, ?> d = facts.get("dataset") instanceof Map<?, ?> found ? found : Map.of();
         final int points = d.get("points") instanceof Number n ? n.intValue() : 0;
         final long jets = d.get("jets") instanceof Number n ? n.longValue() : 0;
         if (points == 0) {

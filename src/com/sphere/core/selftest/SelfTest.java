@@ -1,8 +1,8 @@
 package com.sphere.core.selftest;
 
-import com.sphere.components.editor.EditorFileIO;
-import com.sphere.components.vault.VaultRunner;
-import com.sphere.components.workspace.MinimalJson;
+import com.sphere.core.commands.components.editor.EditorFileIO;
+import com.sphere.core.commands.components.vault.VaultRunner;
+import com.sphere.core.commands.components.workspace.MinimalJson;
 import com.sphere.core.commandrouterincludes.Tokenizer;
 import com.sphere.core.geant4.Expr;
 import com.sphere.core.telemetry.RunLog;
@@ -51,6 +51,8 @@ public final class SelfTest {
 
     /** Thrown inside a check: the first thing that did not hold. */
     private static final class Broken extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
         Broken(String what) {
             super(what);
         }

@@ -1,6 +1,7 @@
 package com.sphere.core.snn.graph;
 
-import com.sphere.components.rootview.Json;
+import com.sphere.core.commands.components.rootview.Json;
+import com.sphere.utils.JsonObject;
 
 import java.awt.Color;
 import java.util.ArrayList;
@@ -94,21 +95,18 @@ public final class GraphCatalog {
         };
     }
 
-    @SuppressWarnings("unchecked")
     public static GraphCatalog parse(String json) {
         final GraphCatalog c = new GraphCatalog();
-        final Object root = Json.parse(json);
-        if (!(root instanceof Map<?, ?> rm)) {
+        if (!(Json.parse(json) instanceof JsonObject m)) {
             throw new IllegalArgumentException("the cortex's catalog is not an object");
         }
-        final Map<String, Object> m = (Map<String, Object>) rm;
         c.side = Json.text(m, "side", "");
         c.error = m.get("error") == null ? null : String.valueOf(m.get("error"));
         for (Object o : Json.list(m, "kinds")) {
-            final Map<String, Object> k = (Map<String, Object>) o;
+            final JsonObject k = (JsonObject) o;
             final List<ParamInfo> params = new ArrayList<>();
             for (Object p : Json.list(k, "params")) {
-                final Map<String, Object> pm = (Map<String, Object>) p;
+                final JsonObject pm = (JsonObject) p;
                 final List<String> choices = new ArrayList<>();
                 for (Object ch : Json.list(pm, "choices")) {
                     choices.add(String.valueOf(ch));
@@ -127,7 +125,7 @@ public final class GraphCatalog {
         }
         if (m.get("types") instanceof Map<?, ?> types) {
             types.forEach((name, v) -> {
-                final Map<String, Object> t = (Map<String, Object>) v;
+                final JsonObject t = (JsonObject) v;
                 c.typeColors.put(String.valueOf(name), color(Json.text(t, "color", "#59626E")));
                 c.typeDocs.put(String.valueOf(name), Json.text(t, "doc", ""));
                 final List<String> acc = new ArrayList<>();
@@ -139,14 +137,14 @@ public final class GraphCatalog {
         }
         if (m.get("functions") instanceof Map<?, ?> fs) {
             fs.forEach((name, v) -> {
-                final Map<String, Object> f = (Map<String, Object>) v;
+                final JsonObject f = (JsonObject) v;
                 c.functionColors.put(String.valueOf(name), color(Json.text(f, "color", "#59626E")));
                 c.functionTitles.put(String.valueOf(name), Json.text(f, "title", String.valueOf(name)));
             });
         }
         if (m.get("roles") instanceof Map<?, ?> rs) {
             rs.forEach((name, v) -> {
-                final Map<String, Object> r = (Map<String, Object>) v;
+                final JsonObject r = (JsonObject) v;
                 c.roleShapes.put(String.valueOf(name), Json.text(r, "shape", "rectangle"));
                 c.roleTitles.put(String.valueOf(name), Json.text(r, "title", String.valueOf(name)));
             });
@@ -155,7 +153,7 @@ public final class GraphCatalog {
             for (String lang : GraphModel.LANGUAGES) {
                 if (inst.get(lang) instanceof List<?> list) {
                     for (Object o : list) {
-                        c.installed.get(lang).add(module(lang, (Map<String, Object>) o));
+                        c.installed.get(lang).add(module(lang, (JsonObject) o));
                     }
                 }
             }
@@ -167,11 +165,10 @@ public final class GraphCatalog {
         return c;
     }
 
-    @SuppressWarnings("unchecked")
     private static List<PortInfo> ports(List<Object> list) {
         final List<PortInfo> out = new ArrayList<>();
         for (Object o : list) {
-            final Map<String, Object> p = (Map<String, Object>) o;
+            final JsonObject p = (JsonObject) o;
             out.add(new PortInfo(Json.text(p, "name", ""), Json.text(p, "type", "number"), Boolean.TRUE.equals(p.get("optional"))));
         }
         return out;

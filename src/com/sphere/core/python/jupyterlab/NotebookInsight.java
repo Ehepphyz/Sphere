@@ -1,7 +1,7 @@
 package com.sphere.core.python.jupyterlab;
 
-import com.sphere.components.editor.EditorDiagnostic;
-import com.sphere.components.editor.TokenKind;
+import com.sphere.core.commands.components.editor.EditorDiagnostic;
+import com.sphere.core.commands.components.editor.TokenKind;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -63,8 +63,8 @@ final class NotebookInsight {
      * and the cell that made it. An older kernel tool sends kinds alone; the
      * family then stays unknown.
      */
-    static Map<String, com.sphere.components.editor.PySemantics.Live> live(List<Map<String, Object>> results) {
-        Map<String, com.sphere.components.editor.PySemantics.Live> out = new HashMap<>();
+    static Map<String, com.sphere.core.commands.components.editor.PySemantics.Live> live(List<Map<String, Object>> results) {
+        Map<String, com.sphere.core.commands.components.editor.PySemantics.Live> out = new HashMap<>();
         for (Map<String, Object> r : results) {
             Map<?, ?> types = map(r.get("types"));
             Map<?, ?> stale = map(r.get("stale"));
@@ -72,9 +72,9 @@ final class NotebookInsight {
                 String name = String.valueOf(e.getKey());
                 Map<?, ?> t = map(types.get(name));
                 Object why = stale.get(name);
-                out.put(name, new com.sphere.components.editor.PySemantics.Live(
+                out.put(name, new com.sphere.core.commands.components.editor.PySemantics.Live(
                     String.valueOf(e.getValue()),
-                    com.sphere.components.editor.PySemantics.Family.of(t.get("f") == null ? null : String.valueOf(t.get("f"))),
+                    com.sphere.core.commands.components.editor.PySemantics.Family.of(t.get("f") == null ? null : String.valueOf(t.get("f"))),
                     t.get("t") == null ? "" : String.valueOf(t.get("t")),
                     t.get("i") == null ? "" : String.valueOf(t.get("i")),
                     why == null ? null : String.valueOf(why),

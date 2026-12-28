@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Mesh;
 import com.sphere.core.geant4.Vec3;
@@ -111,7 +111,6 @@ final class Raster {
         float[] x, y, d;
         int argb;
         int width;
-        boolean depthTest;
         float minY, maxY;
     }
 
@@ -398,7 +397,6 @@ final class Raster {
         final LineItem li = new LineItem();
         li.argb = argb;
         li.width = width;
-        li.depthTest = depthTest;
         final int n = seg.length / 3;
         li.x = new float[n];
         li.y = new float[n];
@@ -863,11 +861,11 @@ final class Raster {
     // Frame
     // ------------------------------------------------------------------
 
-    /** Renders everything queued since begin(). */
     /** -Dg4editor.raster.stats=true prints each frame's stage times and counts. */
     private static final boolean STATS = Boolean.getBoolean("g4editor.raster.stats");
     private final java.util.concurrent.atomic.AtomicLong busy = new java.util.concurrent.atomic.AtomicLong();
 
+    /** Renders everything queued since begin(). */
     void end() {
         final long t0 = System.nanoTime();
         // Vertex stage, in parallel per item
@@ -1248,10 +1246,6 @@ final class Raster {
         int size() {
             return n;
         }
-
-        float[] array() {
-            return Arrays.copyOf(a, n);
-        }
     }
 
     private static final class IntList {
@@ -1267,10 +1261,6 @@ final class Raster {
                 a = Arrays.copyOf(a, a.length * 2);
             }
             a[n++] = v;
-        }
-
-        int[] array() {
-            return Arrays.copyOf(a, n);
         }
     }
 }

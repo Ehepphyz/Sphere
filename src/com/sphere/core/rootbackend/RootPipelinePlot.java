@@ -32,6 +32,7 @@ import java.util.Locale;
  * computed in Java as the formula is typed.
  */
 public final class RootPipelinePlot extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     /** One curve: its name, its values at the plot's x, and its color. */
     public record Series(String name, double[] ys, Color color) { }
@@ -41,22 +42,22 @@ public final class RootPipelinePlot extends JComponent {
 
     private enum Mode { MESSAGE, CURVES, BARS }
 
-    private final ThemePalette palette;
+    private final transient ThemePalette palette;
     private Mode mode = Mode.MESSAGE;
     private String title = "";
     private String message = "";
     private String xLabel = "";
     private double[] xs = new double[0];
-    private Series primary;
-    private Series secondary;
+    private transient Series primary;
+    private transient Series secondary;
     private double mark = Double.NaN;
     private double markValue = Double.NaN;
     private String markLabel = "";
-    private List<Bar> bars = List.of();
+    private transient List<Bar> bars = List.of();
     private boolean percent = true;
 
     /** The primary's exact value at any x, when it can be computed rather than read off a sample. */
-    private java.util.function.DoubleUnaryOperator exact;
+    private transient java.util.function.DoubleUnaryOperator exact;
 
     /** Where the pointer is over the curve, in pixels; -1 when it is not. */
     private int hover = -1;
@@ -94,6 +95,39 @@ public final class RootPipelinePlot extends JComponent {
         };
         addMouseMotionListener(reader);
         addMouseListener(reader);
+        // Hepstats: the statistics and errors of the curve or the bars drawn
+        final com.sphere.core.hepstats.HepstatsSettings.Context chart = com.sphere.core.hepstats.HepstatsSettings.Context.CHART;
+        com.sphere.core.hepstats.ui.HepstatsLens.follow(this, chart, "the pipeline's plot", p -> hepstatsSample());
+        com.sphere.core.hepstats.ui.HepstatsMenu.popupOn(this, chart, p -> hepstatsSample());
+    }
+
+    private transient Object hepstatsOf;
+    private transient com.sphere.core.hepstats.Sample hepstatsKept;
+
+    /** The curve drawn as points, or the bars' values, as Hepstats reads them; null when nothing is drawn. */
+    public com.sphere.core.hepstats.Sample hepstatsSample() {
+        final Object of = mode == Mode.CURVES ? primary : mode == Mode.BARS ? bars : null;
+        if (of == null) {
+            return null;
+        }
+        if (of != hepstatsOf) {
+            hepstatsOf = of;
+            hepstatsKept = null;
+            if (mode == Mode.CURVES && primary.ys() != null) {
+                final int n = Math.min(xs.length, primary.ys().length);
+                if (n > 0) {
+                    hepstatsKept = com.sphere.core.hepstats.Sample.points(primary.name(), java.util.Arrays.copyOf(xs, n),
+                        java.util.Arrays.copyOf(primary.ys(), n), null, null);
+                }
+            } else if (mode == Mode.BARS && !bars.isEmpty()) {
+                final double[] v = new double[bars.size()];
+                for (int i = 0; i < v.length; i++) {
+                    v[i] = bars.get(i).value();
+                }
+                hepstatsKept = com.sphere.core.hepstats.Sample.values(title, v, null);
+            }
+        }
+        return hepstatsKept;
     }
 
     /**

@@ -1,6 +1,6 @@
 package com.sphere.core.rootlab.suites;
 
-import com.sphere.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootFile;
 import com.sphere.core.rootlab.RootFsck;
 import com.sphere.core.rootlab.bench.LabContext;
 import com.sphere.core.rootlab.bench.LabFailure;
@@ -106,7 +106,7 @@ public final class IntegritySuite implements LabSuite {
         final Path p = ctx.scratch().resolve("zlib-copy.root");
         try (RootFile in = new RootFile(LabContext.resource("stressHistogram.5.18.00.root"))) {
             final var info = in.streamerInfoKey();
-            com.sphere.components.rootview.RootKey h = null;
+            com.sphere.core.commands.components.rootview.RootKey h = null;
             for (var n : in.tree().children) {
                 if (n.name.equals("rr1D-h1")) {
                     h = n.key;

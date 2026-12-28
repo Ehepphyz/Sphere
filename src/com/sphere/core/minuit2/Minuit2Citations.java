@@ -1,7 +1,6 @@
 package com.sphere.core.minuit2;
 
 import com.sphere.Sphere;
-import com.sphere.core.hepmc3.cxx.NativeMath;
 
 /**
  * Version and references of Sphere's Java Minuit2, for the Citation window

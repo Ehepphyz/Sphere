@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
@@ -23,16 +23,19 @@ import java.util.function.Consumer;
  * entry is a button that changes what it shows.
  */
 public final class EditorStatusBar extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     /** One clickable entry. */
     public static final class Segment extends JComponent {
-        private Icon icon;
+        private static final long serialVersionUID = 1L;
+
+        private transient Icon icon;
         private String text = "";
-        private Icon icon2;
+        private transient Icon icon2;
         private String text2 = "";
         private Color dot;
         private boolean hovered;
-        private Consumer<Segment> onClick;
+        private transient Consumer<Segment> onClick;
 
         Segment(String tooltip) {
             setToolTipText(tooltip);

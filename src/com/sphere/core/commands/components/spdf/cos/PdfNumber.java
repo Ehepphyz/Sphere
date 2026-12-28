@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.cos;
+package com.sphere.core.commands.components.spdf.cos;
 
 /** An integer or a real; PDF lets either stand where a number is expected. */
 public final class PdfNumber implements PdfObject {

@@ -465,7 +465,6 @@ public final class Geometry {
         // Map from (parent instance, pv, copy) to instance: walk the flattened list by structure
         Instance cur = all.get(0);
         path.add(cur);
-        double[] q = {p.x(), p.y(), p.z()};
         outer:
         while (true) {
             final double[] local = new double[3];

@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Geometry;
 import com.sphere.core.geant4.LogicalVolume;
@@ -53,11 +53,11 @@ final class ModelTree extends JPanel {
         }
     }
 
-    private final EditorModel model;
+    private final transient EditorModel model;
     private final JTree tree;
     private final DefaultTreeModel treeModel;
     private boolean syncing;
-    private BiConsumer<MouseEvent, Node> menu = (e, n) -> { };
+    private transient BiConsumer<MouseEvent, Node> menu = (e, n) -> { };
 
     ModelTree(EditorModel model) {
         super(new BorderLayout());
@@ -279,8 +279,8 @@ final class ModelTree extends JPanel {
     /** Placements revealed when the selection names ones whose rows are not made yet. */
     private static final int MAX_REVEALED = 64;
     /** For each volume, the placement through which the tree first reaches it; for each placement, its mother. */
-    private Map<LogicalVolume, PhysicalVolume> firstPlacement;
-    private Map<PhysicalVolume, LogicalVolume> motherOf;
+    private transient Map<LogicalVolume, PhysicalVolume> firstPlacement;
+    private transient Map<PhysicalVolume, LogicalVolume> motherOf;
 
     private void syncSelection() {
         if (syncing) {
@@ -398,8 +398,8 @@ final class ModelTree extends JPanel {
         private static final long serialVersionUID = 1L;
         private static final Color LV = new Color(0x7a8494), REPLICA = new Color(0x2a8a5a), MATERIAL = new Color(0x8a93a3),
             SENSITIVE = new Color(0xd07020), HIDDEN = new Color(0xb0b0b0), ERROR = new Color(0xd03030);
-        private final List<String> runs = new ArrayList<>();
-        private final List<Color> colors = new ArrayList<>();   // null: the label's own (selected or not)
+        private final transient List<String> runs = new ArrayList<>();
+        private final transient List<Color> colors = new ArrayList<>();   // null: the label's own (selected or not)
         private boolean bold;
 
         private void run(String text, Color c) {

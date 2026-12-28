@@ -78,16 +78,16 @@ public class WindowManager {
         // This path builds the frame directly rather than going through
         // openFileInternally, so an image and a .root file are turned away here
         // as well.
-        if (com.sphere.components.imaging.ImageFileIO.isImage(file)) {
+        if (com.sphere.core.commands.components.imaging.ImageFileIO.isImage(file)) {
             com.sphere.ui.ImageEditorFrame.show(file);
             return null;
         }
-        if (com.sphere.components.rootview.RootFile.isRootFile(file)) {
+        if (com.sphere.core.commands.components.rootview.RootFile.isRootFile(file)) {
             com.sphere.ui.RootViewerFrame.show(file);
             return null;
         }
         // A PDF goes to :spdf, in a tab of the main SphereCoder window.
-        if (com.sphere.components.SphereCoder.isPdf(file)) {
+        if (com.sphere.core.commands.components.SphereCoder.isPdf(file)) {
             SphereCoderFrame main = com.sphere.Sphere.editorWindow();
             if (main != null) {
                 main.setVisible(true);
@@ -96,8 +96,8 @@ public class WindowManager {
                 return main;
             }
         }
-        if (file.length() > com.sphere.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
-            com.sphere.components.editor.LargeFileViewer.show(file);
+        if (file.length() > com.sphere.core.commands.components.editor.EditorFileIO.MAX_OPEN_BYTES) {
+            com.sphere.core.commands.components.editor.LargeFileViewer.show(file);
             return null;
         }
 
@@ -109,7 +109,6 @@ public class WindowManager {
             editorFrame = new SphereCoderFrame(file);
             
             // Clean up memory cache context footprints when the physicist exits the frame manually
-            final SphereCoderFrame frameReference = editorFrame;
             editorFrame.addWindowListener(new java.awt.event.WindowAdapter() {
                 @Override
                 public void windowClosed(java.awt.event.WindowEvent e) {

@@ -1,14 +1,13 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.MinimalJson;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.MinimalJson;
 import com.sphere.utils.AppLogger;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,10 +20,11 @@ import java.util.Objects;
  * Migration verification dashboard layout. Safely audits, handles schema additions,
  * and updates local experimental baseline presets dynamically without blocking the main rendering engine.
  */
-public class PresetMigrationPanel extends JPanel {
+public final class PresetMigrationPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private final WorkspaceManager workspaceManager;
-    private final Path targetPresetFilePath;
+    private final transient WorkspaceManager workspaceManager;
+    private final transient Path targetPresetFilePath;
     private final JTextArea terminalLogOutputArea;
     private final JButton btnApplyMigration;
 
@@ -85,15 +85,8 @@ public class PresetMigrationPanel extends JPanel {
                 }
 
                 String rawJsonContent = Files.readString(targetPresetFilePath, StandardCharsets.UTF_8);
-                Object parsedJsonRoot = MinimalJson.parseStrict(rawJsonContent);
-
-                if (!(parsedJsonRoot instanceof Map<?, ?>)) {
-                    throw new IllegalArgumentException("Target configuration parsing failure: JSON structural layout does not map to an object root container.");
-                }
-
-                // Safe runtime conversion wrapper
-                @SuppressWarnings("unchecked")
-                Map<String, Object> workspaceSettingsRootMap = (Map<String, Object>) parsedJsonRoot;
+                // Anything but one whole JSON object is refused here, with the reason
+                Map<String, Object> workspaceSettingsRootMap = MinimalJson.parseStrict(rawJsonContent);
                 boolean structuralChangesDetected = false;
 
                 // Sync expected analytical experiments data matrices

@@ -1,8 +1,9 @@
-package com.sphere.components.editor.debug;
+package com.sphere.core.commands.components.editor.debug;
 
-import com.sphere.components.editor.BreakpointModel;
-import com.sphere.components.editor.DebugAdapter;
+import com.sphere.core.commands.components.editor.BreakpointModel;
+import com.sphere.core.commands.components.editor.DebugAdapter;
 import com.sphere.core.python.jupyterlab.JupylabXedParser;
+import com.sphere.utils.JsonObject;
 import com.sphere.utils.SettingsManager;
 
 import java.io.BufferedReader;
@@ -143,9 +144,7 @@ public final class PdbAdapter implements DebugAdapter {
             }
             try {
                 s.setSoTimeout(5000);
-                String hello = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8))
-                    .readLine();
-                if (hello != null && hello.contains("\"" + token + "\"")) {
+                if (firstLine(s.getInputStream()).contains("\"" + token + "\"")) {
                     s.setSoTimeout(0);
                     return s;
                 }
@@ -155,6 +154,15 @@ public final class PdbAdapter implements DebugAdapter {
             s.close();
         }
         return null;
+    }
+
+    /** The first line a socket sends, byte by byte so that nothing after it is taken; 4 KB is far more than the driver's. */
+    private static String firstLine(java.io.InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream line = new java.io.ByteArrayOutputStream();
+        for (int c = in.read(); c >= 0 && c != '\n' && line.size() < 4096; c = in.read()) {
+            line.write(c);
+        }
+        return line.toString(StandardCharsets.UTF_8);
     }
 
     /** A command sent to a finished session used to report the state as running. */
@@ -397,18 +405,16 @@ public final class PdbAdapter implements DebugAdapter {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void handle(String line) {
-        Map<String, Object> message;
+        final JsonObject message;
         try {
-            Object parsed = new JupylabXedParser(line).parse();
-            if (!(parsed instanceof Map)) {
-                return;
-            }
-            message = (Map<String, Object>) parsed;
+            message = JsonObject.of(new JupylabXedParser(line).parse());
         } catch (RuntimeException ex) {
             // Not protocol: something wrote to the real stdout before the redirect.
             output(line, false);
+            return;
+        }
+        if (message == null) {
             return;
         }
         switch (String.valueOf(message.get("t"))) {

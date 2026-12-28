@@ -1,9 +1,9 @@
 package com.sphere.core.bridge;
 
-import com.sphere.components.rootview.RootAxis;
-import com.sphere.components.rootview.RootGraph;
-import com.sphere.components.rootview.RootHistogram;
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootAxis;
+import com.sphere.core.commands.components.rootview.RootGraph;
+import com.sphere.core.commands.components.rootview.RootHistogram;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.utils.AppLogger;
 
 import java.io.IOException;

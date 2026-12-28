@@ -21,7 +21,7 @@ import java.util.TreeSet;
  * V vertices and P particles, a particle naming either its production vertex
  * or, when that vertex is implicit, its single mother.
  */
-public class ReaderAscii extends Reader {
+public final class ReaderAscii extends Reader {
 
     private static final int BUFFER = 262144;
 

@@ -1,14 +1,14 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.edit.FontResolver;
-import com.sphere.components.spdf.edit.RichText;
-import com.sphere.components.spdf.edit.TextComposer;
-import com.sphere.components.spdf.edit.TextEdit;
-import com.sphere.components.spdf.font.SystemFonts;
-import com.sphere.components.spdf.render.PageRenderer;
-import com.sphere.components.spdf.render.TextGlyph;
-import com.sphere.components.spdf.text.TextBlock;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.edit.FontResolver;
+import com.sphere.core.commands.components.spdf.edit.RichText;
+import com.sphere.core.commands.components.spdf.edit.TextComposer;
+import com.sphere.core.commands.components.spdf.edit.TextEdit;
+import com.sphere.core.commands.components.spdf.font.SystemFonts;
+import com.sphere.core.commands.components.spdf.render.PageRenderer;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.text.TextBlock;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Graphics2D;

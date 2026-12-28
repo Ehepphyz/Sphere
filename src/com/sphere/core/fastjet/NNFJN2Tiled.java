@@ -2,6 +2,7 @@ package com.sphere.core.fastjet;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 
@@ -22,7 +23,7 @@ public final class NNFJN2Tiled<B extends NNFJTiledBriefJet<B>> {
     private final double requestedTileSize;
 
     // the brief jets, by slot
-    private Object[] bj;
+    private ArrayList<B> bj;
     private double[] nnH;
     private double[] nnL;
     private int[] nn;
@@ -73,7 +74,7 @@ public final class NNFJN2Tiled<B extends NNFJTiledBriefJet<B>> {
     public void start(List<PseudoJet> jets) {
         initialiseTiles(jets);
         n = jets.size();
-        bj = new Object[n];
+        bj = new ArrayList<>(Collections.nCopies(n, null));
         nnH = new double[n];
         nnL = new double[n];
         nn = new int[n];
@@ -253,9 +254,8 @@ public final class NNFJN2Tiled<B extends NNFJTiledBriefJet<B>> {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private B jet(int slot) {
-        return (B) bj[slot];
+        return bj.get(slot);
     }
 
     private void computeDiJ(int s, int posn) {
@@ -354,7 +354,7 @@ public final class NNFJN2Tiled<B extends NNFJTiledBriefJet<B>> {
 
     private void setJetInfo(int s, PseudoJet jet, int jetIndex) {
         final B b = factory.apply(jet);
-        bj[s] = b;
+        bj.set(s, b);
         index[s] = jetIndex;
         nnH[s] = b.geometricalBeamDistance();
         nnL[s] = b.lowWord();

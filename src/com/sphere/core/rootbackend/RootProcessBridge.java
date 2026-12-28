@@ -7,7 +7,6 @@ import java.io.RandomAccessFile;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.nio.charset.StandardCharsets;
-import java.lang.invoke.VarHandle;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
@@ -27,7 +26,6 @@ public final class RootProcessBridge implements AutoCloseable {
     // SHM Off-Heap Memory Region
     private RootShmSegment commandShmSegment;
     private MemorySegment commandSegment;
-    private static final VarHandle LONG_HANDLE = ValueLayout.JAVA_LONG.varHandle();
 
     private int cmdRingCapacityPow2 = 10;
 

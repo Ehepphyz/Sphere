@@ -164,7 +164,7 @@ final class CreoFileMenu {
     /** A command of the left column. */
     private final class Row extends JPanel {
         private static final long serialVersionUID = 1L;
-        final Item item;
+        final transient Item item;
         boolean over;
 
         Row(Item item) {

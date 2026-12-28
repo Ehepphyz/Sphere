@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.UndoableEditEvent;
@@ -18,12 +18,13 @@ import javax.swing.undo.UndoableEdit;
  * grouped explicitly through {@link #begin()} and {@link #end()}.
  */
 public final class SmartUndoManager extends UndoManager {
+    private static final long serialVersionUID = 1L;
 
     private enum Kind { INSERT, DELETE, OTHER }
 
     private static final long MERGE_WINDOW_MS = 1200;
 
-    private final Document doc;
+    private final transient Document doc;
     private CompoundEdit typing;
     private Kind typingKind = Kind.OTHER;
     private int typingEdge = -1;
@@ -197,6 +198,8 @@ public final class SmartUndoManager extends UndoManager {
 
     /** A compound edit that remembers where its first change happened. */
     private static final class Group extends CompoundEdit {
+        private static final long serialVersionUID = 1L;
+
         int firstOffset = -1;
 
         @Override

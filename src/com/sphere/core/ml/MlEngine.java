@@ -2,6 +2,7 @@ package com.sphere.core.ml;
 
 import com.sphere.core.bridge.Bridge;
 import com.sphere.core.geantbackend.G4Json;
+import com.sphere.utils.JsonObject;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -159,7 +160,6 @@ public final class MlEngine implements AutoCloseable {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private void deliver(String text) {
         final Map<String, Object> msg;
         try {
@@ -189,7 +189,7 @@ public final class MlEngine implements AutoCloseable {
         }
         if (Boolean.TRUE.equals(msg.get("ok"))) {
             final Object r = msg.get("result");
-            f.complete(r instanceof Map ? (Map<String, Object>) r : Map.of("value", r == null ? "" : r));
+            f.complete(r instanceof JsonObject o ? o : Map.of("value", r == null ? "" : r));
         } else {
             f.completeExceptionally(new EngineException(G4Json.str(msg, "error", "sphere-ml failed")));
         }

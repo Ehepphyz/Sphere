@@ -1,4 +1,4 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -8,7 +8,6 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 
-import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.fonts.FontLoader;
@@ -17,7 +16,8 @@ import com.sphere.fonts.FontLoader;
  * Header dashboard UI panel summarizing project configurations,
  * active research scopes, and explicit timeline metadata records.
  */
-public class SectionSummaryHeader extends JPanel {
+public final class SectionSummaryHeader extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JLabel titleLabel;
     private final JLabel subtitleLabel;

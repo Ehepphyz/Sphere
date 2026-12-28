@@ -1,6 +1,6 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
-import com.sphere.components.imaging.svg.SvgDocument;
+import com.sphere.core.commands.components.imaging.svg.SvgDocument;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -296,11 +296,21 @@ public final class ImageFileIO {
         final double scale = Math.min((double) maxSide / w, (double) maxSide / h);
         final int nw = Math.max(1, (int) Math.round(w * scale));
         final int nh = Math.max(1, (int) Math.round(h * scale));
-        BufferedImage out = new BufferedImage(nw, nh, BufferedImage.TYPE_INT_ARGB);
+        // By halves first: reduced further than that in one go, thin lines and
+        // small text lose the pixels that fall between the samples.
+        BufferedImage from = image;
+        while (from.getWidth() > 2 * nw && from.getHeight() > 2 * nh) {
+            from = scaled(from, from.getWidth() / 2, from.getHeight() / 2);
+        }
+        return scaled(from, nw, nh);
+    }
+
+    private static BufferedImage scaled(BufferedImage image, int w, int h) {
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         java.awt.Graphics2D g = out.createGraphics();
         try {
             ImageDocument.applyQuality(g);
-            g.drawImage(image, 0, 0, nw, nh, null);
+            g.drawImage(image, 0, 0, w, h, null);
         } finally {
             g.dispose();
         }

@@ -379,6 +379,23 @@ public final class RFileWriter implements AutoCloseable {
     }
 
     /**
+     * Writes the bytes of an RNTuple, pages or an envelope, as they are: a record of
+     * class RBlob without a name, which no directory lists (its key has version 1004,
+     * 64-bit positions).
+     *
+     * @return where the bytes are in the file, behind the key
+     */
+    public long writeBlob(byte[] bytes) throws IOException {
+        final int keylen = keylen("RBlob", "", "", true);
+        final int nbytes = keylen + bytes.length;
+        final long at = allocate(nbytes);
+        final byte[] header = keyHeader(nbytes, 1004, bytes.length, datime(), keylen, 1, at, BEGIN, "RBlob", "", "");
+        writeAt(at, header);
+        writeAt(at + header.length, bytes);
+        return at + keylen;
+    }
+
+    /**
      * TFile::WriteStreamerInfo: the list of class descriptions behind its own
      * key, which no directory lists; the earlier one, if any, is freed.
      */
@@ -495,12 +512,12 @@ public final class RFileWriter implements AutoCloseable {
         final byte[] buf = new byte[65536];
         for (int from = 0; from < payload.length; from += MAX_ZIP_BUFFER) {
             final int len = Math.min(MAX_ZIP_BUFFER, payload.length - from);
-            final Deflater d = new Deflater(Math.min(level, 9));
-            d.setInput(payload, from, len);
-            d.finish();
             final ByteArrayOutputStream z = new ByteArrayOutputStream(len / 2 + 64);
-            while (!d.finished()) z.write(buf, 0, d.deflate(buf));
-            d.end();
+            try (Deflater d = new Deflater(Math.min(level, 9))) {
+                d.setInput(payload, from, len);
+                d.finish();
+                while (!d.finished()) z.write(buf, 0, d.deflate(buf));
+            }
             final int packed = z.size();
             if (packed >= payload.length) return payload;
             zipped.write('Z');

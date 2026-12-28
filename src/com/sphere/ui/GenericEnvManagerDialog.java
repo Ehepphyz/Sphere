@@ -1,7 +1,6 @@
 package com.sphere.ui;
 
 import com.sphere.core.EnvBackend;
-import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.fonts.FontLoader;
@@ -16,14 +15,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-public class GenericEnvManagerDialog extends JDialog {
+public final class GenericEnvManagerDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
+
     private final EnvBackend backend;
-    private final SettingsManager settings;
+    private final transient SettingsManager settings;
 
     private JTextPane consoleLogArea;
     private JLabel statusBadgeLabel;
@@ -146,7 +144,7 @@ public class GenericEnvManagerDialog extends JDialog {
                 // GEANT4_DIR names an installation, possibly inside WSL, not a program:
                 // what answers is Sphere's engine, geant4-bridge, built against it.
                 if (backend == EnvBackend.GEANT4) {
-                    return geant4RoundTrip(cleanRawPath, this::publish);
+                    return geant4RoundTrip(cleanRawPath, line -> publish(line));
                 }
 
                 boolean isDirectoryTarget =
@@ -363,7 +361,7 @@ public class GenericEnvManagerDialog extends JDialog {
                     // successful compilation without starting either: the "compiler"
                     // was a mock that always reported exit code 0, so a missing or
                     // broken g++ showed ONLINE. The compiler is now really run.
-                    return toolchainRoundTrip(program, backend == EnvBackend.CPP, this::publish);
+                    return toolchainRoundTrip(program, backend == EnvBackend.CPP, line -> publish(line));
                 }
 
                 // =============================================================
@@ -509,26 +507,6 @@ public class GenericEnvManagerDialog extends JDialog {
         }
     }
 
-    /**
-     * Converts a microsecond-precision Unix timestamp into a readable U.S. formatted date string
-     */
-    private String formatUsTimestamp(long timestampUs) {
-        try {
-            long seconds = timestampUs / 1_000_000;
-            long nanos = (timestampUs % 1_000_000) * 1_000;
-
-            java.time.Instant instant = java.time.Instant.ofEpochSecond(seconds, nanos);
-
-            java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter
-                    .ofPattern("MMM dd, yyyy hh:mm:ss a z")
-                    .withLocale(java.util.Locale.US)
-                    .withZone(java.time.ZoneId.systemDefault());
-
-            return formatter.format(instant);
-        } catch (Exception e) {
-            return "Invalid Timestamp (" + timestampUs + ")";
-        }
-    }
     /** The program named tool in a folder or its bin folder, else wherever settings.conf and the PATH lead. */
     private String toolIn(String folder, String tool, String configKey) {
         final boolean windows = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
@@ -660,7 +638,7 @@ public class GenericEnvManagerDialog extends JDialog {
             return "ERROR";
         } finally {
             if (dir != null) {
-                com.sphere.components.fileexplorerincludes.ContextMenuBuilder.deleteDirectoryRecursive(dir.toFile());
+                com.sphere.core.commands.components.fileexplorerincludes.ContextMenuBuilder.deleteDirectoryRecursive(dir.toFile());
             }
         }
     }

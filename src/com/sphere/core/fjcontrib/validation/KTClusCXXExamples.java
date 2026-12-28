@@ -60,7 +60,7 @@ final class KTClusCXXExamples {
                                 double radius, double ycut, double ecut) {
         final ClusterSequence cs = new ClusterSequence(input, KTClusCXXPlugin.jetDefinition(mode, radius));
         final List<PseudoJet> jets = new ArrayList<>(inclusive ? cs.inclusiveJets() : cs.exclusiveJets(ecut * ecut * ycut));
-        StdSort.sort(jets, (a, b) -> a.E() > b.E() ? -1 : 0);
+        StdSort.sort(jets, PseudoJet[]::new, (a, b) -> a.E() > b.E() ? -1 : 0);
         final double[] dmerge = new double[input.size()];
         for (int i = 0; i < dmerge.length; i++) dmerge[i] = cs.exclusiveDmergeMax(i);
         o.p("Parameters: ").p(modeText).p(" ").p(radius).p(" ").p(ycut).p(" ").p(ecut).endl();

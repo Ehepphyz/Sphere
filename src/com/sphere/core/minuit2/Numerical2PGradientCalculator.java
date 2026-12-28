@@ -61,7 +61,7 @@ public final class Numerical2PGradientCalculator extends GradientCalculator {
             }
         }
         if (print.shows(MnPrint.Verbosity.DEBUG)) {
-            print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+            print.debug((MnPrint.Printable) os -> {
                 final int pr = os.precision();
                 os.precision(13);
                 os.endl();
@@ -106,7 +106,7 @@ public final class Numerical2PGradientCalculator extends GradientCalculator {
             if (print.shows(MnPrint.Verbosity.TRACE)) {
                 final int jj = j;
                 final double gi = grd.get(i), g2i = g2.get(i), xi = x.get(i), st = step;
-                print.trace((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+                print.trace((MnPrint.Printable) os -> {
                     final int pr = os.precision();
                     os.precision(13);
                     os.setw(10).put(trafo.name(trafo.extOfInt(i))).setw(5).put(jj).put("  ").put(xi).put(" ").put(st)

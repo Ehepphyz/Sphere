@@ -1,15 +1,15 @@
-package com.sphere.components.spherebrowser;
+package com.sphere.core.commands.components.spherebrowser;
 
-import com.sphere.components.rootview.RootScene;
-import com.sphere.components.rootview.RootScene.Cloud3D;
-import com.sphere.components.rootview.RootScene.GeoMesh;
-import com.sphere.components.rootview.RootScene.Geometry;
-import com.sphere.components.rootview.RootScene.Graph;
-import com.sphere.components.rootview.RootScene.Graph2D;
-import com.sphere.components.rootview.RootScene.Group;
-import com.sphere.components.rootview.RootScene.Hist;
-import com.sphere.components.rootview.RootScene.Item;
-import com.sphere.components.rootview.RootScene.Pad;
+import com.sphere.core.commands.components.rootview.RootScene;
+import com.sphere.core.commands.components.rootview.RootScene.Cloud3D;
+import com.sphere.core.commands.components.rootview.RootScene.GeoMesh;
+import com.sphere.core.commands.components.rootview.RootScene.Geometry;
+import com.sphere.core.commands.components.rootview.RootScene.Graph;
+import com.sphere.core.commands.components.rootview.RootScene.Graph2D;
+import com.sphere.core.commands.components.rootview.RootScene.Group;
+import com.sphere.core.commands.components.rootview.RootScene.Hist;
+import com.sphere.core.commands.components.rootview.RootScene.Item;
+import com.sphere.core.commands.components.rootview.RootScene.Pad;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
@@ -68,7 +68,7 @@ public final class SceneBuilder3D {
         /** Read a color map back into values when the picture's colors come from a known palette. */
         public boolean decodePalette = true;
         /** A picture's paper and ink re-inked for a dark theme, its data colors kept. */
-        public boolean themePaper = com.sphere.components.imaging.ImagingTheme.isDark();
+        public boolean themePaper = com.sphere.core.commands.components.imaging.ImagingTheme.isDark();
         public double reliefHeight = 0.22;
         /** How far a geometry's volumes are pulled from its center, 0 none. */
         public double explode;
@@ -419,7 +419,6 @@ public final class SceneBuilder3D {
                 }
                 final double v = sum / Math.max(1, count);
                 final double z = zOf(v, o.logZ, r[2]);
-                final double frac = (z - r[0]) / (r[1] - r[0]);
                 final double x = 0.5 * (h.x.edge(i * step) + h.x.edge(Math.min(nx, (i + 1) * step)));
                 final double y = 0.5 * (h.y.edge(j * step) + h.y.edge(Math.min(ny, (j + 1) * step)));
                 idx[j * gx + i] = m.vertex(x, y, Math.max(r[0], z), Palettes.at(pal, cf(z, r)), v);
@@ -461,7 +460,6 @@ public final class SceneBuilder3D {
             for (int i = 0; i < nx; i++) {
                 final double v = h.at(i, j);
                 if (v == 0 && !h.isFunction()) continue;
-                final double frac = (zOf(v, o.logZ, r[2]) - r[0]) / (r[1] - r[0]);
                 final int c = Palettes.at(pal, cf(zOf(v, o.logZ, r[2]), r));
                 final int a = f.vertex(h.x.edge(i), h.y.edge(j), z0, c, v);
                 final int b = f.vertex(h.x.edge(i + 1), h.y.edge(j), z0, c, v);
@@ -971,7 +969,7 @@ public final class SceneBuilder3D {
         final String scaleName = o.decodePalette ? recognizePalette(img) : null;
         final Color[] scale = scaleName == null ? null : Palettes.get(scaleName);
         // The colors shown; the heights are always read from the picture's own.
-        final BufferedImage paint = o.themePaper ? com.sphere.components.imaging.ImagingTheme.onThemePaper(img) : img;
+        final BufferedImage paint = o.themePaper ? com.sphere.core.commands.components.imaging.ImagingTheme.onThemePaper(img) : img;
         for (int j = 0; j < gy; j++) {
             for (int i = 0; i < gx; i++) {
                 long r = 0;

@@ -634,7 +634,7 @@ public final class GenEvent {
     /** Removes particles as removeParticle does, the highest id first. */
     public void removeParticles(List<GenParticle> v) {
         final List<GenParticle> sorted = new ArrayList<>(v);
-        com.sphere.core.hepmc3.cxx.StdSort.sort(sorted, (p1, p2) -> p1.id() > p2.id());
+        com.sphere.core.hepmc3.cxx.StdSort.sort(sorted, GenParticle[]::new, (p1, p2) -> p1.id() > p2.id());
         for (GenParticle p : sorted) removeParticle(p);
     }
 

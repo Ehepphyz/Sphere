@@ -1,8 +1,7 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
-import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -30,9 +29,10 @@ import java.util.Locale;
  * assignment ready for the notebook.
  */
 public final class DigitizerPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final ImageCanvas canvas;
-    private final Digitizer digitizer;
+    private final transient Digitizer digitizer;
     private final PointTable table = new PointTable();
     private final JLabel status = new JLabel();
     private final JTextField seriesName = new JTextField("series");
@@ -232,7 +232,7 @@ public final class DigitizerPanel extends JPanel {
     }
 
     private void copy(String text) {
-        com.sphere.components.ClipboardBridge.write(text);
+        com.sphere.core.commands.components.ClipboardBridge.write(text);
     }
 
     private void saveCsv() {
@@ -275,6 +275,8 @@ public final class DigitizerPanel extends JPanel {
 
     /** The picked points, in the plot's own units. */
     private final class PointTable extends JTable {
+        private static final long serialVersionUID = 1L;
+
         private final AbstractTableModel model = new AbstractTableModel() {
             @Override
             public int getRowCount() {

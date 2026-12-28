@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Script;
 
@@ -32,12 +32,12 @@ final class ConsolePanel extends JPanel {
 
     private final JTextPane out = new JTextPane();
     private final JTextField in = new JTextField();
-    private final List<String> history = new ArrayList<>();
+    private final transient List<String> history = new ArrayList<>();
     private int historyPos = -1;
-    private Script script;
+    private transient Script script;
     private final SimpleAttributeSet sCmd = new SimpleAttributeSet(), sText = new SimpleAttributeSet(),
         sErr = new SimpleAttributeSet(), sLog = new SimpleAttributeSet(), sOk = new SimpleAttributeSet();
-    private List<String> completions = List.of();
+    private transient List<String> completions = List.of();
     private int completionIndex;
     private String completionStem;
 

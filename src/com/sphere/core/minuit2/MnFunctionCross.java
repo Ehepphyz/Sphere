@@ -38,7 +38,7 @@ public final class MnFunctionCross {
         final double[] alsb = {0., 0., 0.};
         final double[] flsb = {0., 0., 0.};
         final MnPrint print = new MnPrint("MnFunctionCross");
-        print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+        print.debug((MnPrint.Printable) os -> {
             for (int i = 0; i < par.length; ++i) {
                 os.put("Parameter ").put(par[i]).put(" value ").put(pmid[i]).put(" dir ").put(pdir[i])
                     .put(" function min = ").put(aminsv).put(" contour value aim = (fmin + up) = ").put(aim);
@@ -75,7 +75,7 @@ public final class MnFunctionCross {
         }
         if (aulim < aopt + tla) limset = true;
         final MnMigrad migrad = new MnMigrad(fcn, state, strategy.nextLower());
-        print.info((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+        print.info((MnPrint.Printable) os -> {
             os.put("Run Migrad with fixed parameters:");
             for (int i = 0; i < npar; ++i) os.put("\n  Pos ").put(par[i]).put(": ").put(state.name(par[i])).put(" = ").put(pmid[i]);
         });
@@ -105,7 +105,7 @@ public final class MnFunctionCross {
         }
         print.debug("flsb[0]", flsb[0], "aopt", aopt);
         final double aopt1 = aopt;
-        print.info((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+        print.info((MnPrint.Printable) os -> {
             os.put("Run Migrad again (2nd) with fixed parameters:");
             for (int i = 0; i < npar; ++i) {
                 os.put("\n  Pos ").put(par[i]).put(": ").put(state.name(par[i])).put(" = ").put(pmid[i] + (aopt1) * pdir[i]);
@@ -157,7 +157,7 @@ public final class MnFunctionCross {
                         }
                         final double aoptI = aopt;
                         final long itI = it;
-                        print.info((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+                        print.info((MnPrint.Printable) os -> {
                             os.put("Run Migrad again (iteration ").put(itI).put(" ) :");
                             for (int i = 0; i < npar; ++i) {
                                 os.put("\n  parameter ").put(par[i]).put(" (").put(state.name(par[i])).put(") fixed to ")
@@ -220,7 +220,7 @@ public final class MnFunctionCross {
                     limset = true;
                 }
                 final double aopt3 = aopt;
-                print.info((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+                print.info((MnPrint.Printable) os -> {
                     os.put("Run Migrad again (3rd) with fixed parameters:");
                     for (int i = 0; i < npar; ++i) {
                         os.put("\n  Pos ").put(par[i]).put(": ").put(state.name(par[i])).put(" = ").put(pmid[i] + (aopt3) * pdir[i]);
@@ -365,7 +365,7 @@ public final class MnFunctionCross {
                     }
                     final double aopt5 = aopt;
                     final int ipt5 = ipt;
-                    print.info((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+                    print.info((MnPrint.Printable) os -> {
                         os.put("Run Migrad again at new point (#iter = ").put(ipt5 + 1).put(" ):");
                         for (int i = 0; i < npar; ++i) {
                             os.put("\n\t - parameter ").put(par[i]).put(" fixed to ").put(pmid[i] + (aopt5) * pdir[i]);

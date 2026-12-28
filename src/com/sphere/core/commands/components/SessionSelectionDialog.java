@@ -1,19 +1,17 @@
-package com.sphere.components;
+package com.sphere.core.commands.components;
 
 import javax.swing.*;
 import java.awt.*;
 import java.nio.file.Path;
 import java.util.List;
 import com.sphere.utils.SessionManager;
-import com.sphere.theme.ThemeManager;
-import com.sphere.theme.ThemePalette;
 
-public class SessionSelectionDialog extends JDialog {
+public final class SessionSelectionDialog extends JDialog {
+    private static final long serialVersionUID = 1L;
     
     private final JList<String> sessionList;
     private final DefaultListModel<String> listModel;
     private String selectedSessionName = null;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public SessionSelectionDialog(Frame parent) {
         super(parent, "Select Session to Edit", true);

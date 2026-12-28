@@ -1,13 +1,14 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.imaging.ImageDocument;
-import com.sphere.components.imaging.ImageEditorPanel;
-import com.sphere.components.imaging.ImageFileIO;
-import com.sphere.components.spdf.cos.PdfPage;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.edit.ImageOps;
-import com.sphere.components.spdf.render.Op;
-import com.sphere.components.spdf.render.PageImage;
+import com.sphere.core.commands.components.imaging.ImageDocument;
+import com.sphere.core.commands.components.imaging.ImageEditorPanel;
+import com.sphere.core.commands.components.imaging.ImageFileIO;
+import com.sphere.core.commands.components.spdf.cos.PdfPage;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.edit.ImageOps;
+import com.sphere.core.commands.components.spdf.render.Op;
+import com.sphere.core.commands.components.spdf.render.PageImage;
+import com.sphere.utils.FileLists;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.Toolkit;
@@ -572,8 +573,7 @@ final class ImageTools {
                 }
             }
             if (cb.isDataFlavorAvailable(DataFlavor.javaFileListFlavor)) {
-                @SuppressWarnings("unchecked")
-                List<File> files = (List<File>) cb.getData(DataFlavor.javaFileListFlavor);
+                List<File> files = FileLists.of(cb.getData(DataFlavor.javaFileListFlavor));
                 for (File f : files) {
                     if (ImageFileIO.isImage(f)) {
                         insertFile(page, f, at);

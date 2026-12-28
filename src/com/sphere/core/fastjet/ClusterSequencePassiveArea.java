@@ -8,7 +8,7 @@ import java.util.List;
  * cluster with the hard particles for Cambridge and anti-kt, one ghost at a
  * time otherwise.
  */
-public class ClusterSequencePassiveArea extends ClusterSequence1GhostPassiveArea {
+public final class ClusterSequencePassiveArea extends ClusterSequence1GhostPassiveArea {
 
     private boolean useVoronoiEmptyArea;
 

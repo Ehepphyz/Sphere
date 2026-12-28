@@ -1,6 +1,6 @@
 package com.sphere.core.commands;
 
-import com.sphere.components.rootview.RootPlotsPanel;
+import com.sphere.core.commands.components.rootview.RootPlotsPanel;
 import com.sphere.core.bridge.Bridge;
 import com.sphere.core.bridge.BridgeOutbox;
 import com.sphere.core.bridge.Spx;

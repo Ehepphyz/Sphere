@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import javax.swing.BorderFactory;
 import javax.swing.JComponent;
@@ -6,11 +6,16 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.File;
 
@@ -19,11 +24,19 @@ import java.io.File;
  * transparency ground, its size, and its weight on disk.
  *
  * Reading happens off the event thread, so hovering a folder full of large
- * files never freezes the explorer.
+ * files never freezes the explorer. The picture is read at the size it is shown
+ * at, in the display's own pixels, and again once the pane has changed size, so
+ * that the text in it stays as sharp as the room allows.
  */
 public final class ImagePreviewPane extends JPanel {
+    private static final long serialVersionUID = 1L;
 
+    /** The side it asks for, and reads at until something has given it a size. */
     private static final int MAX_SIDE = 320;
+
+    /** A picture as it was read: reduced to the room it had, and its own size. */
+    private record Reading(BufferedImage image, int width, int height) {
+    }
 
     private final Thumbnail thumbnail = new Thumbnail();
     private final JLabel caption = new JLabel();
@@ -32,7 +45,10 @@ public final class ImagePreviewPane extends JPanel {
     private File current;
     /** Date and size of the file shown, so the same name written again is read again. */
     private String currentStamp;
-    private SwingWorker<BufferedImage, Void> worker;
+    private transient SwingWorker<Reading, Void> worker;
+    private transient Reading shown;
+    /** Waits for a resize to end before the picture is read again. */
+    private final Timer settle = new Timer(200, e -> refit());
 
     public ImagePreviewPane() {
         setLayout(new BorderLayout(0, 6));
@@ -50,6 +66,13 @@ public final class ImagePreviewPane extends JPanel {
 
         add(thumbnail, BorderLayout.CENTER);
         add(labels, BorderLayout.SOUTH);
+        settle.setRepeats(false);
+        thumbnail.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) {
+                settle.restart();
+            }
+        });
         clear();
     }
 
@@ -67,6 +90,7 @@ public final class ImagePreviewPane extends JPanel {
     public void clear() {
         current = null;
         currentStamp = null;
+        shown = null;
         thumbnail.set(null);
         caption.setText("No image selected");
         detail.setText(" ");
@@ -89,16 +113,21 @@ public final class ImagePreviewPane extends JPanel {
         currentStamp = stamp;
         caption.setText(file.getName());
         detail.setText("reading...");
+        shown = null;
         thumbnail.set(null);
         repaint();
+        read(file);
+    }
 
+    private void read(File file) {
         if (worker != null && !worker.isDone()) {
             worker.cancel(true);
         }
+        final Dimension room = thumbnail.room();
         worker = new SwingWorker<>() {
             @Override
-            protected BufferedImage doInBackground() {
-                return ImageFileIO.readPreview(file, MAX_SIDE);
+            protected Reading doInBackground() {
+                return reading(file, room);
             }
 
             @Override
@@ -106,25 +135,56 @@ public final class ImagePreviewPane extends JPanel {
                 if (isCancelled() || !file.equals(current)) {
                     return;
                 }
-                BufferedImage image = null;
+                Reading r = null;
                 try {
-                    image = get();
+                    r = get();
                 } catch (Exception ignored) {
                     // A file that cannot be decoded simply shows no preview.
                 }
-                thumbnail.set(image);
-                detail.setText(describe(file, image));
+                shown = r;
+                thumbnail.set(r == null ? null : r.image());
+                detail.setText(describe(file, r));
                 repaint();
             }
         };
         worker.execute();
     }
 
-    private static String describe(File file, BufferedImage image) {
+    /** The picture reduced to a room in pixels; a drawing in vectors is drawn at that size. */
+    private static Reading reading(File file, Dimension room) {
+        final BufferedImage whole = ImageFileIO.readPreview(file,
+            vector(file) ? Math.max(room.width, room.height) : Integer.MAX_VALUE);
+        if (whole == null) {
+            return null;
+        }
+        final int w = whole.getWidth();
+        final int h = whole.getHeight();
+        final double fit = Math.min(1, Math.min((double) room.width / w, (double) room.height / h));
+        return new Reading(ImageFileIO.scaleToFit(whole, Math.max(1, (int) Math.round(fit * Math.max(w, h)))), w, h);
+    }
+
+    /** Reads the picture again when the room it has now asks for another size of it. */
+    private void refit() {
+        if (current == null || shown == null) {
+            return;
+        }
+        final Dimension room = thumbnail.room();
+        final double fit = Math.min((double) room.width / shown.width(), (double) room.height / shown.height());
+        final double wanted = shown.width() * (vector(current) ? fit : Math.min(1, fit));
+        if (Math.abs(wanted - shown.image().getWidth()) > 1.5) {
+            read(current);
+        }
+    }
+
+    private static boolean vector(File file) {
+        return "svg".equals(ImageFileIO.extension(file.getName()));
+    }
+
+    private static String describe(File file, Reading image) {
         StringBuilder sb = new StringBuilder();
         if (image != null) {
-            sb.append(image.getWidth()).append(" x ").append(image.getHeight());
-            if ("svg".equals(ImageFileIO.extension(file.getName()))) {
+            sb.append(image.width()).append(" x ").append(image.height());
+            if (vector(file)) {
                 sb.append(" preview, vector");
             }
             sb.append("   ");
@@ -152,7 +212,9 @@ public final class ImagePreviewPane extends JPanel {
     }
 
     private static final class Thumbnail extends JComponent {
-        private BufferedImage image;
+        private static final long serialVersionUID = 1L;
+
+        private transient BufferedImage image;
 
         Thumbnail() {
             setPreferredSize(new Dimension(MAX_SIDE, MAX_SIDE));
@@ -161,6 +223,17 @@ public final class ImagePreviewPane extends JPanel {
         void set(BufferedImage image) {
             this.image = image;
             repaint();
+        }
+
+        /** The room a picture has, in the display's pixels: 1.25 of them to a unit on a display at 125 %. */
+        Dimension room() {
+            if (getWidth() <= 8 || getHeight() <= 8) {
+                return new Dimension(MAX_SIDE, MAX_SIDE);
+            }
+            final GraphicsConfiguration gc = getGraphicsConfiguration();
+            final AffineTransform t = gc == null ? new AffineTransform() : gc.getDefaultTransform();
+            return new Dimension(Math.max(1, (int) Math.round((getWidth() - 8) * t.getScaleX())),
+                                 Math.max(1, (int) Math.round((getHeight() - 8) * t.getScaleY())));
         }
 
         @Override
@@ -187,7 +260,17 @@ public final class ImagePreviewPane extends JPanel {
                         ground.dispose();
                     }
                     ImageDocument.applyQuality(g);
-                    g.drawImage(image, x, y, dw, dh, null);
+                    final AffineTransform t = g.getTransform();
+                    if (Math.abs(dw * t.getScaleX() - image.getWidth()) < 2
+                        && Math.abs(dh * t.getScaleY() - image.getHeight()) < 2) {
+                        // Read at this very size: pixel on pixel, nothing blurred.
+                        g.setTransform(new AffineTransform());
+                        g.drawImage(image, (int) Math.round(t.getTranslateX() + x * t.getScaleX()),
+                                    (int) Math.round(t.getTranslateY() + y * t.getScaleY()), null);
+                        g.setTransform(t);
+                    } else {
+                        g.drawImage(image, x, y, dw, dh, null);
+                    }
                     g.setColor(ImagingTheme.border());
                     g.drawRect(x, y, dw - 1, dh - 1);
                 }

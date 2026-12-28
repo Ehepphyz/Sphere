@@ -1,6 +1,6 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 import com.sphere.core.rootbackend.RootBackend;
 
 import javax.swing.BorderFactory;
@@ -28,6 +28,7 @@ import java.nio.file.Path;
  * interpreter command, the button says so instead of appearing to work.
  */
 public final class RootMacroPane extends ViewSurface {
+    private static final long serialVersionUID = 1L;
 
     private final JTextArea source = new JTextArea();
     private final JTextArea output = new JTextArea();
@@ -77,7 +78,7 @@ public final class RootMacroPane extends ViewSurface {
         run.addActionListener(e -> execute());
         save.addActionListener(e -> saveAs());
         copy.addActionListener(e ->
-            com.sphere.components.ClipboardBridge.write(source.getText()));
+            com.sphere.core.commands.components.ClipboardBridge.write(source.getText()));
 
         refreshState();
     }

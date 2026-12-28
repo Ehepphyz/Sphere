@@ -108,7 +108,7 @@ public class ButcherTableau {
         return print(new COStream()).str();
     }
 
-    public static class EulerTableau extends ButcherTableau {
+    public static final class EulerTableau extends ButcherTableau {
         public EulerTableau() {
             super("Euler Method", 1);
             setA(0, 0, 0);
@@ -117,7 +117,7 @@ public class ButcherTableau {
         }
     }
 
-    public static class MidpointTableau extends ButcherTableau {
+    public static final class MidpointTableau extends ButcherTableau {
         public MidpointTableau() {
             super("Midpoint Method", 2);
             setA(1, 0, 1 / 2.0);
@@ -128,7 +128,7 @@ public class ButcherTableau {
         }
     }
 
-    public static class TrapezoidTableau extends ButcherTableau {
+    public static final class TrapezoidTableau extends ButcherTableau {
         public TrapezoidTableau() {
             super("Trapezoid Method", 2);
             setA(1, 0, 1);
@@ -139,7 +139,7 @@ public class ButcherTableau {
         }
     }
 
-    public static class RK31Tableau extends ButcherTableau {
+    public static final class RK31Tableau extends ButcherTableau {
         public RK31Tableau() {
             super("RK31 Method", 3);
             setA(1, 0, 2 / 3.0);
@@ -154,7 +154,7 @@ public class ButcherTableau {
         }
     }
 
-    public static class RK32Tableau extends ButcherTableau {
+    public static final class RK32Tableau extends ButcherTableau {
         public RK32Tableau() {
             super("RK32 Method", 3);
             setA(1, 0, 1 / 2.0);
@@ -169,7 +169,7 @@ public class ButcherTableau {
         }
     }
 
-    public static class ClassicalRungeKuttaTableau extends ButcherTableau {
+    public static final class ClassicalRungeKuttaTableau extends ButcherTableau {
         public ClassicalRungeKuttaTableau() {
             super("Classical Runge Kutta Method", 4);
             setA(1, 0, 1 / 2.0);
@@ -189,7 +189,7 @@ public class ButcherTableau {
         }
     }
 
-    public static class ThreeEighthsRuleTableau extends ButcherTableau {
+    public static final class ThreeEighthsRuleTableau extends ButcherTableau {
         public ThreeEighthsRuleTableau() {
             super("Three-Eighths Rule Method", 4);
             setA(1, 0, 1 / 3.0);

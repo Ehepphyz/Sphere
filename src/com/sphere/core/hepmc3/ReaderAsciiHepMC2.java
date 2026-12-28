@@ -21,7 +21,7 @@ import java.util.TreeMap;
  * nothing entering or leaving removed, and the tree added in topological
  * order.
  */
-public class ReaderAsciiHepMC2 extends Reader {
+public final class ReaderAsciiHepMC2 extends Reader {
 
     private static final int BUFFER = 262144;
 

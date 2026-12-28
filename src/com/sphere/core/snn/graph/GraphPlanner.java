@@ -1349,8 +1349,4 @@ final class GraphPlanner {
     private static String capital(String s) {
         return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
     }
-
-    private static String plural(String w) {
-        return w.endsWith("s") || w.endsWith("+") || w.endsWith("-") ? w : w + "s";
-    }
 }

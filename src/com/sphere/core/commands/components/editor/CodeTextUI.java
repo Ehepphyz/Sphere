@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import com.sphere.fonts.FontLoader;
 import com.sphere.theme.ThemeManager;
@@ -20,6 +20,7 @@ import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.font.FontRenderContext;
 import java.awt.font.GlyphVector;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
@@ -107,10 +108,13 @@ public final class CodeTextUI extends BasicTextAreaUI {
             throws BadLocationException {
         SyntaxHighlighter h = pane.getSyntax();
         Styles styles = Styles.forPane(pane);
-        // The view places the caret and the selection with the component's
-        // metrics; glyphs are put on that same grid, or the text would drift
-        // from both by a fraction of a pixel per character.
+        // The view places the caret and the selection with the advances of the
+        // component's metrics, which are fractions of a pixel when the screen is
+        // scaled (8.8 px for a 14 pt mono at 125 %). Glyphs go on that same grid:
+        // rounded to 9 px, the text ran 0.2 px a character ahead of the caret, a
+        // whole character after sixty.
         FontMetrics fm = pane.getFontMetrics(styles.base);
+        styles.measure(fm);
         int n = h == null ? 0 : h.spanCount();
         int i = h == null ? 0 : h.firstSpanAfter(p0);
         int pos = p0;
@@ -138,13 +142,13 @@ public final class CodeTextUI extends BasicTextAreaUI {
                 // and behind it a chip in the color of what the kernel holds under it.
                 SemanticStyle.Look look = SemanticStyle.look(sem);
                 if ((look.decorations() & SemanticStyle.D_CAP) != 0 && look.cap() != null) {
-                    chip(g, look, x, x + runWidth(fm, seg), y, fm);
+                    chip(g, look, x, x + runWidth(styles, seg), y, fm);
                 }
                 g.setColor(look.color());
                 Font font = styles.fontFor(look.fontStyle());
                 g.setFont(font);
                 float x0 = x;
-                x = drawRun(g, font, fm, seg, x, y, expander, pos);
+                x = drawRun(g, font, styles, seg, x, y, expander, pos);
                 if (look.decorations() != 0) {
                     decorate(g, look, x0, x, y, fm);
                 }
@@ -152,7 +156,7 @@ public final class CodeTextUI extends BasicTextAreaUI {
                 g.setColor(styles.color(kind));
                 Font font = styles.font(kind);
                 g.setFont(font);
-                x = drawRun(g, font, fm, seg, x, y, expander, pos);
+                x = drawRun(g, font, styles, seg, x, y, expander, pos);
             }
             pos = segEnd;
         }
@@ -218,16 +222,16 @@ public final class CodeTextUI extends BasicTextAreaUI {
     }
 
     /** The width a run of a name takes on the view's grid (names hold no tabs). */
-    private static float runWidth(FontMetrics fm, Segment seg) {
+    private static float runWidth(Styles styles, Segment seg) {
         float w = 0;
         for (int k = 0; k < seg.count; k++) {
-            w += fm.charWidth(seg.array[seg.offset + k]);
+            w += styles.advance(seg.array[seg.offset + k]);
         }
         return w;
     }
 
-    /** Draws a piece of a line, each glyph at the x the view's metrics give it. */
-    private static float drawRun(Graphics2D g, Font font, FontMetrics fm, Segment seg, float x, float y,
+    /** Draws a piece of a line, each glyph at the x the view gives it. */
+    private static float drawRun(Graphics2D g, Font font, Styles styles, Segment seg, float x, float y,
                                  TabExpander expander, int startOffset) {
         char[] a = seg.array;
         int off = seg.offset;
@@ -238,11 +242,11 @@ public final class CodeTextUI extends BasicTextAreaUI {
             char c = a[off + k];
             if (c == '\t' || c == '\n' || c == '\r') {
                 if (runStart >= 0) {
-                    drawGlyphs(g, font, fm, a, off + runStart, k - runStart, runX, y);
+                    drawGlyphs(g, font, styles, a, off + runStart, k - runStart, runX, y);
                     runStart = -1;
                 }
                 if (c == '\t') {
-                    x = expander != null ? expander.nextTabStop(x, startOffset + k) : x + fm.charWidth(' ') * 4;
+                    x = expander != null ? expander.nextTabStop(x, startOffset + k) : x + styles.advance(' ') * 4;
                 }
                 continue;
             }
@@ -250,15 +254,15 @@ public final class CodeTextUI extends BasicTextAreaUI {
                 runStart = k;
                 runX = x;
             }
-            x += fm.charWidth(c);
+            x += styles.advance(c);
         }
         if (runStart >= 0) {
-            drawGlyphs(g, font, fm, a, off + runStart, count - runStart, runX, y);
+            drawGlyphs(g, font, styles, a, off + runStart, count - runStart, runX, y);
         }
         return x;
     }
 
-    private static void drawGlyphs(Graphics2D g, Font font, FontMetrics fm, char[] a, int from, int len,
+    private static void drawGlyphs(Graphics2D g, Font font, Styles styles, char[] a, int from, int len,
                                    float x, float y) {
         GlyphVector gv = font.createGlyphVector(g.getFontRenderContext(), Arrays.copyOfRange(a, from, from + len));
         if (gv.getNumGlyphs() != len) {
@@ -269,7 +273,7 @@ public final class CodeTextUI extends BasicTextAreaUI {
         float px = 0;
         for (int k = 0; k < len; k++) {
             gv.setGlyphPosition(k, new Point2D.Float(px, 0));
-            px += fm.charWidth(a[from + k]);
+            px += styles.advance(a[from + k]);
         }
         g.drawGlyphVector(gv, x, y);
     }
@@ -318,6 +322,52 @@ public final class CodeTextUI extends BasicTextAreaUI {
                 pane.styleCache = s;
             }
             return s;
+        }
+
+        /** The metrics the advances were measured with: those of the screen the pane was last painted on. */
+        private FontRenderContext measuredWith;
+        private Font measured;
+        private final float[] latin = new float[256];
+        private final Map<Character, Float> others = new java.util.HashMap<>();
+
+        /** Measures again when the font or the screen's scale changed since the last paint. */
+        void measure(FontMetrics fm) {
+            FontRenderContext frc = fm.getFontRenderContext();
+            if (fm.getFont() != measured || !frc.equals(measuredWith)) {
+                measured = fm.getFont();
+                measuredWith = frc;
+                Arrays.fill(latin, -1f);
+                others.clear();
+            }
+        }
+
+        /**
+         * The advance of a character as the view measures it to place the caret
+         * (PlainView's floating-point path sums Font.getStringBounds widths), so
+         * that the glyphs stand where the caret and the selection say they do.
+         */
+        float advance(char c) {
+            if (c < 256) {
+                float w = latin[c];
+                if (w < 0) {
+                    w = width(c);
+                    latin[c] = w;
+                }
+                return w;
+            }
+            Float w = others.get(c);
+            if (w == null) {
+                if (others.size() > 4096) {
+                    others.clear();
+                }
+                w = width(c);
+                others.put(c, w);
+            }
+            return w;
+        }
+
+        private float width(char c) {
+            return (float) measured.getStringBounds(new char[] { c }, 0, 1, measuredWith).getWidth();
         }
 
         Color color(TokenKind kind) {

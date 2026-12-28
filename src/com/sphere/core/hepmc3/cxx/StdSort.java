@@ -2,6 +2,7 @@ package com.sphere.core.hepmc3.cxx;
 
 import java.util.List;
 import java.util.function.BiPredicate;
+import java.util.function.IntFunction;
 
 /**
  * libstdc++'s std::sort, step for step: introsort with the median of three
@@ -17,12 +18,11 @@ public final class StdSort {
     private StdSort() {
     }
 
-    /** std::sort(list.begin(), list.end(), less). */
-    public static <T> void sort(List<T> list, BiPredicate<? super T, ? super T> less) {
+    /** std::sort(list.begin(), list.end(), less); array makes an array of the elements, such as {@code GenParticle[]::new}. */
+    public static <T> void sort(List<T> list, IntFunction<T[]> array, BiPredicate<? super T, ? super T> less) {
         final int n = list.size();
         if (n < 2) return;
-        @SuppressWarnings("unchecked")
-        final T[] a = (T[]) list.toArray();
+        final T[] a = list.toArray(array);
         introsortLoop(a, 0, n, 2 * lg(n), less);
         finalInsertionSort(a, 0, n, less);
         for (int i = 0; i < n; i++) list.set(i, a[i]);

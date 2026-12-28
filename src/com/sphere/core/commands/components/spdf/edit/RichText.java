@@ -1,9 +1,9 @@
-package com.sphere.components.spdf.edit;
+package com.sphere.core.commands.components.spdf.edit;
 
-import com.sphere.components.spdf.font.PdfFont;
-import com.sphere.components.spdf.render.TextGlyph;
-import com.sphere.components.spdf.text.TextBlock;
-import com.sphere.components.spdf.text.TextLine;
+import com.sphere.core.commands.components.spdf.font.PdfFont;
+import com.sphere.core.commands.components.spdf.render.TextGlyph;
+import com.sphere.core.commands.components.spdf.text.TextBlock;
+import com.sphere.core.commands.components.spdf.text.TextLine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

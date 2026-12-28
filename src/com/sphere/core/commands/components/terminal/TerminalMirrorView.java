@@ -1,4 +1,4 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
@@ -14,7 +14,8 @@ import java.awt.BorderLayout;
  * the colors, stays in step for free, and no longer rebuilds the whole buffer on
  * every character the shell writes.
  */
-public class TerminalMirrorView extends JPanel {
+public final class TerminalMirrorView extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private static final int MINIMUM_SIZE = 6;
     private static final int MAXIMUM_SIZE = 72;

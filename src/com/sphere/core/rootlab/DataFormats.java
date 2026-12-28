@@ -1,6 +1,6 @@
 package com.sphere.core.rootlab;
 
-import com.sphere.components.rootview.XzBlock;
+import com.sphere.core.commands.components.rootview.XzBlock;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;

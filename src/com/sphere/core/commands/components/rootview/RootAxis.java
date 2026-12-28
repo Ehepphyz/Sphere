@@ -1,4 +1,4 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
 /** A TAxis: how many bins, over what range, and their labels if uneven. */
 public final class RootAxis {

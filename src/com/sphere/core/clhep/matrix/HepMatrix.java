@@ -12,7 +12,7 @@ import com.sphere.core.hepmc3.cxx.COStream;
  * <p>The C++ operators are methods of their left operand (plus, minus, times, div; plusAssign...;
  * assign for operator=; negate for the unary minus); the static times(double, HepMatrix) is a * M.
  */
-public class HepMatrix extends HepGenMatrix {
+public final class HepMatrix extends HepGenMatrix {
 
     /** A function of an element and its row and column (apply). */
     @FunctionalInterface

@@ -1,9 +1,9 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.edit.OutputFont;
-import com.sphere.components.spdf.edit.RichText;
-import com.sphere.components.spdf.edit.TextComposer;
-import com.sphere.components.spdf.font.SystemFonts;
+import com.sphere.core.commands.components.spdf.edit.OutputFont;
+import com.sphere.core.commands.components.spdf.edit.RichText;
+import com.sphere.core.commands.components.spdf.edit.TextComposer;
+import com.sphere.core.commands.components.spdf.font.SystemFonts;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -29,6 +29,7 @@ import javax.swing.SwingWorker;
  * actually get (the document's, or one embedded).
  */
 final class FormatBar extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final SpdfPanel panel;
     private final JComboBox<String> family = new JComboBox<>();

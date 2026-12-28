@@ -1,4 +1,4 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -11,7 +11,8 @@ import java.util.Objects;
  * Operations console logging window layout designed to parse, format,
  * and track telemetry streaming outputs from workspace automation loops.
  */
-public class PresetLogPanel extends JPanel {
+public final class PresetLogPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JTextArea operationalConsoleLogArea;
     private final JButton btnClearLogOutput;

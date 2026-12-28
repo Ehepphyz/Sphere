@@ -7,7 +7,8 @@ import java.awt.*;
  * Progress bar
  * Works in determinate and indeterminate modes.
  */
-public class AnimProgressBar extends JComponent {
+public final class AnimProgressBar extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     private int progress = 0;          // 0–100
     private boolean indeterminate = false;

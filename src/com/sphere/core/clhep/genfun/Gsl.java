@@ -1,12 +1,12 @@
 package com.sphere.core.clhep.genfun;
 
+import com.sphere.core.hepmc3.cxx.NativeCalls;
 import com.sphere.core.hepmc3.cxx.StdStreams;
 
 import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
-import java.lang.foreign.Linker;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
@@ -181,7 +181,7 @@ public final class Gsl {
         ready();
         try (Arena arena = Arena.ofConfined()) {
             final MemorySegment a = arena.allocate(ValueLayout.JAVA_DOUBLE, Math.max(lmax + 1, 1));
-            final int status = (int) legendrePlArray.invokeExact(lmax, x, a);
+            final int _ = (int) legendrePlArray.invokeExact(lmax, x, a);
             return a.toArray(ValueLayout.JAVA_DOUBLE);
         } catch (Throwable t) {
             throw failed(t);
@@ -196,7 +196,7 @@ public final class Gsl {
         ready();
         try (Arena arena = Arena.ofConfined()) {
             final MemorySegment a = arena.allocate(ValueLayout.JAVA_DOUBLE, Math.max(lmax + 1, 1));
-            final int status = (int) legendreSphPlmArray.invokeExact(lmax, m, x, a);
+            final int _ = (int) legendreSphPlmArray.invokeExact(lmax, m, x, a);
             return a.toArray(ValueLayout.JAVA_DOUBLE);
         } catch (Throwable t) {
             throw failed(t);
@@ -234,39 +234,38 @@ public final class Gsl {
             throw new IllegalCallerException("native access is not enabled for Sphere (run 'java -jar Sphere.jar', "
                 + "whose manifest enables it, or add --enable-native-access=" + (self.isNamed() ? self.getName() : "ALL-UNNAMED") + ")");
         }
-        final Linker linker = Linker.nativeLinker();
         final Arena arena = Arena.global();
         final SymbolLookup gsl = library(arena);
 
-        final MethodHandle off = linker.downcallHandle(find(gsl, "gsl_set_error_handler_off"), FunctionDescriptor.of(ValueLayout.ADDRESS));
-        final MemorySegment previous = (MemorySegment) off.invokeExact();
+        final MethodHandle off = NativeCalls.function(find(gsl, "gsl_set_error_handler_off"), FunctionDescriptor.of(ValueLayout.ADDRESS));
+        final MemorySegment _ = (MemorySegment) off.invokeExact();
 
         final ValueLayout.OfInt I = ValueLayout.JAVA_INT;
         final ValueLayout.OfDouble D = ValueLayout.JAVA_DOUBLE;
         final java.lang.foreign.AddressLayout P = ValueLayout.ADDRESS;
-        airyAi = linker.downcallHandle(find(gsl, "gsl_sf_airy_Ai_e"), FunctionDescriptor.of(I, D, I, P));
-        airyBi = linker.downcallHandle(find(gsl, "gsl_sf_airy_Bi_e"), FunctionDescriptor.of(I, D, I, P));
+        airyAi = NativeCalls.function(find(gsl, "gsl_sf_airy_Ai_e"), FunctionDescriptor.of(I, D, I, P));
+        airyBi = NativeCalls.function(find(gsl, "gsl_sf_airy_Bi_e"), FunctionDescriptor.of(I, D, I, P));
         final FunctionDescriptor intDouble = FunctionDescriptor.of(I, I, D, P);
-        besselJn = linker.downcallHandle(find(gsl, "gsl_sf_bessel_Jn_e"), intDouble);
-        besselYn = linker.downcallHandle(find(gsl, "gsl_sf_bessel_Yn_e"), intDouble);
-        besseljl = linker.downcallHandle(find(gsl, "gsl_sf_bessel_jl_e"), intDouble);
-        besselyl = linker.downcallHandle(find(gsl, "gsl_sf_bessel_yl_e"), intDouble);
-        legendrePl = linker.downcallHandle(find(gsl, "gsl_sf_legendre_Pl_e"), intDouble);
+        besselJn = NativeCalls.function(find(gsl, "gsl_sf_bessel_Jn_e"), intDouble);
+        besselYn = NativeCalls.function(find(gsl, "gsl_sf_bessel_Yn_e"), intDouble);
+        besseljl = NativeCalls.function(find(gsl, "gsl_sf_bessel_jl_e"), intDouble);
+        besselyl = NativeCalls.function(find(gsl, "gsl_sf_bessel_yl_e"), intDouble);
+        legendrePl = NativeCalls.function(find(gsl, "gsl_sf_legendre_Pl_e"), intDouble);
         final FunctionDescriptor doubleDouble = FunctionDescriptor.of(I, D, D, P);
-        besselJnu = linker.downcallHandle(find(gsl, "gsl_sf_bessel_Jnu_e"), doubleDouble);
-        besselYnu = linker.downcallHandle(find(gsl, "gsl_sf_bessel_Ynu_e"), doubleDouble);
-        ellintF = linker.downcallHandle(find(gsl, "gsl_sf_ellint_F_e"), FunctionDescriptor.of(I, D, D, I, P));
-        ellintE = linker.downcallHandle(find(gsl, "gsl_sf_ellint_E_e"), FunctionDescriptor.of(I, D, D, I, P));
-        ellintP = linker.downcallHandle(find(gsl, "gsl_sf_ellint_P_e"), FunctionDescriptor.of(I, D, D, D, I, P));
-        legendrePlm = linker.downcallHandle(find(gsl, "gsl_sf_legendre_Plm_e"), FunctionDescriptor.of(I, I, I, D, P));
-        legendrePlArray = linker.downcallHandle(find(gsl, "gsl_sf_legendre_Pl_array"), FunctionDescriptor.of(I, I, D, P));
-        legendreSphPlmArray = linker.downcallHandle(find(gsl, "gsl_sf_legendre_sphPlm_array"), FunctionDescriptor.of(I, I, I, D, P));
+        besselJnu = NativeCalls.function(find(gsl, "gsl_sf_bessel_Jnu_e"), doubleDouble);
+        besselYnu = NativeCalls.function(find(gsl, "gsl_sf_bessel_Ynu_e"), doubleDouble);
+        ellintF = NativeCalls.function(find(gsl, "gsl_sf_ellint_F_e"), FunctionDescriptor.of(I, D, D, I, P));
+        ellintE = NativeCalls.function(find(gsl, "gsl_sf_ellint_E_e"), FunctionDescriptor.of(I, D, D, I, P));
+        ellintP = NativeCalls.function(find(gsl, "gsl_sf_ellint_P_e"), FunctionDescriptor.of(I, D, D, D, I, P));
+        legendrePlm = NativeCalls.function(find(gsl, "gsl_sf_legendre_Plm_e"), FunctionDescriptor.of(I, I, I, D, P));
+        legendrePlArray = NativeCalls.function(find(gsl, "gsl_sf_legendre_Pl_array"), FunctionDescriptor.of(I, I, D, P));
+        legendreSphPlmArray = NativeCalls.function(find(gsl, "gsl_sf_legendre_sphPlm_array"), FunctionDescriptor.of(I, I, I, D, P));
 
         String version = "?";
         final Optional<MemorySegment> v = gsl.find("gsl_version");
         if (v.isPresent()) {
-            final MemorySegment text = v.get().reinterpret(P.byteSize()).get(P, 0);
-            if (!text.equals(MemorySegment.NULL)) version = text.reinterpret(32).getString(0);
+            final MemorySegment text = NativeCalls.bytes(v.get(), P.byteSize()).get(P, 0);
+            if (!text.equals(MemorySegment.NULL)) version = NativeCalls.bytes(text, 32).getString(0);
         }
         description = "GSL " + version + " (" + description + ")";
     }
@@ -289,9 +288,9 @@ public final class Gsl {
                 if (lib == null || !Files.isRegularFile(lib)) continue;
                 // libgsl imports libgslcblas by name: loaded first, the import finds it
                 final Path cblas = newest(lib.getParent(), "libgslcblas-");
-                if (cblas != null) SymbolLookup.libraryLookup(cblas, arena);
+                if (cblas != null) NativeCalls.library(cblas, arena);
                 description = lib.toString();
-                return SymbolLookup.libraryLookup(lib, arena);
+                return NativeCalls.library(lib, arena);
             }
             throw new UnsupportedOperationException("no libgsl-N.dll on the PATH or in MSYS2 (install it with "
                 + "'pacman -S mingw-w64-ucrt-x86_64-gsl', or name it with -Dsphere.gsl=...)");
@@ -306,7 +305,7 @@ public final class Gsl {
         RuntimeException last = null;
         for (String n : names) {
             try {
-                final SymbolLookup l = n.contains("/") ? SymbolLookup.libraryLookup(Path.of(n), arena) : SymbolLookup.libraryLookup(n, arena);
+                final SymbolLookup l = n.contains("/") ? NativeCalls.library(Path.of(n), arena) : NativeCalls.library(n, arena);
                 description = n;
                 return l;
             } catch (RuntimeException e) {

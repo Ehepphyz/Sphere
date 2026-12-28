@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;

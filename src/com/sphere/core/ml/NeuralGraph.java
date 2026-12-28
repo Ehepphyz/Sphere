@@ -2132,7 +2132,6 @@ public final class NeuralGraph {
         return div - low > 0.5 ? low + 1 : low;
     }
 
-    @SuppressWarnings("unchecked")
     static Object apply(String op, Object[] a) {
         switch (op) {
             case "_assert_tensor_metadata.default", "_assert_async.msg", "_assert_scalar.default", "_functional_assert_async.msg",
@@ -2176,7 +2175,7 @@ public final class NeuralGraph {
                 if (a[0] instanceof Object[] t) {
                     return t[i < 0 ? i + t.length : i];
                 }
-                final List<Object> l = (List<Object>) a[0];
+                final List<?> l = (List<?>) a[0];
                 return l.get(i < 0 ? i + l.size() : i);
             }
             case "view.default", "_unsafe_view.default", "reshape.default" -> {
@@ -2214,11 +2213,11 @@ public final class NeuralGraph {
                 return slice(tensor(a[0]), a[1], a[2], a[3], a.length > 4 ? a[4] : null);
             }
             case "cat.default" -> {
-                final List<Tensor> ts = ((List<Object>) a[0]).stream().map(NeuralGraph::tensor).toList();
+                final List<Tensor> ts = ((List<?>) a[0]).stream().map(NeuralGraph::tensor).toList();
                 return cat(ts, a.length > 1 && a[1] != null ? (int) lng(a[1]) : 0);
             }
             case "stack.default" -> {
-                final List<Tensor> ts = ((List<Object>) a[0]).stream().map(NeuralGraph::tensor).toList();
+                final List<Tensor> ts = ((List<?>) a[0]).stream().map(NeuralGraph::tensor).toList();
                 final int d = dim(a.length > 1 && a[1] != null ? lng(a[1]) : 0, ts.get(0).rank() + 1);
                 return cat(ts.stream().map(t -> unsqueeze(t, d)).toList(), d);
             }

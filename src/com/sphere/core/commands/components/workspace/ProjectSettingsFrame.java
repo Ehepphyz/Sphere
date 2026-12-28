@@ -1,6 +1,6 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
-import com.sphere.components.WorkspaceManager;
+import com.sphere.core.commands.components.WorkspaceManager;
 import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -20,21 +20,22 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Primary workspace control window housing advanced project explorer tree navigation nodes, 
  * metadata dashboards, and specialized scientific framework plugin integrations.
  */
-public class ProjectSettingsFrame extends JDialog implements WorkspaceListener {
+public final class ProjectSettingsFrame extends JDialog implements WorkspaceListener {
+    private static final long serialVersionUID = 1L;
 
     private final File projectDirectory;
-    private final WorkspaceManager workspaceManager;
-    private final Path manifestFilePath;
+    private final transient WorkspaceManager workspaceManager;
+    private final transient Path manifestFilePath;
 
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
     
     private WorkspaceFileExplorerPanel fileExplorerPanel;
     private ProjectDashboardPanel dashboardPanel;
-    private final java.util.List<ModuleSettingsPanel> modulePanels = new java.util.ArrayList<>();
+    private final transient java.util.List<ModuleSettingsPanel> modulePanels = new java.util.ArrayList<>();
     private final Timer fileSystemPollerTimer;
 
     private final AtomicBoolean isCleanedUp = new AtomicBoolean(false);
-    private final ProjectManifest manifestContext;
+    private final transient ProjectManifest manifestContext;
 
     public ProjectSettingsFrame(Frame owner, File projectDirectory, WorkspaceManager manager) {
         
@@ -246,22 +247,6 @@ public class ProjectSettingsFrame extends JDialog implements WorkspaceListener {
     public void dispose() {
         performLifecycleCleanup();
         super.dispose();
-    }
-
-    private JPanel createPlaceholderTab(String message) {
-        JPanel placeholderPanel = new JPanel(new BorderLayout());
-        
-        // The theme's surface background instead of a fixed gray
-        placeholderPanel.setBackground(palette.getBackgroundSurface());
-        
-        JLabel messageLabel = new JLabel(message, SwingConstants.CENTER);
-        messageLabel.setFont(FontLoader.getGlobalFont(Font.PLAIN, 12));
-        
-        // The theme's secondary text color instead of a fixed canary yellow
-        messageLabel.setForeground(palette.getTextSecondary());
-        
-        placeholderPanel.add(messageLabel, BorderLayout.CENTER);
-        return placeholderPanel;
     }
 
     /**

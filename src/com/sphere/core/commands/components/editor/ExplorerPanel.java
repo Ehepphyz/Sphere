@@ -1,8 +1,8 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
-import com.sphere.components.ClipboardBridge;
-import com.sphere.components.fileexplorerincludes.ContextMenuBuilder;
-import com.sphere.components.fileexplorerincludes.FileTreeView;
+import com.sphere.core.commands.components.ClipboardBridge;
+import com.sphere.core.commands.components.fileexplorerincludes.ContextMenuBuilder;
+import com.sphere.core.commands.components.fileexplorerincludes.FileTreeView;
 import com.sphere.fonts.FontLoader;
 import com.sphere.ui.SphereCoderFrame;
 import com.sphere.utils.IconManager;
@@ -77,6 +77,7 @@ import java.util.stream.Stream;
  * explorer's.
  */
 public final class ExplorerPanel extends JPanel implements FileTreeView {
+    private static final long serialVersionUID = 1L;
 
     /** What the explorer asks of the editor beside it. */
     public interface Host {
@@ -120,14 +121,14 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
     private record Batch(boolean copy, List<File[]> pairs) {
     }
 
-    private final Host host;
+    private final transient Host host;
     /** The folders of FOLDERS, in the order they were added. */
-    private final List<File> roots = new ArrayList<>();
+    private final transient List<File> roots = new ArrayList<>();
     /** Those of them no longer on the disk: shown faint, kept until removed. */
-    private final Set<File> missing = new HashSet<>();
-    private final Pane workspace;
-    private final Pane folders;
-    private final List<Pane> panes;
+    private final transient Set<File> missing = new HashSet<>();
+    private final transient Pane workspace;
+    private final transient Pane folders;
+    private final transient List<Pane> panes;
     private final Column column;
     private final JLayer<JComponent> layer;
     private final Timer diskPoll;
@@ -135,35 +136,34 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
     /** The share of the height WORKSPACE gets when both sections are open, in thousandths. */
     private int split;
     /** The section worked in last: the header's buttons and Ctrl+V go there. */
-    private Pane active;
+    private transient Pane active;
     /** Set while a section is listed afresh: what it unfolds then is not a choice to write down. */
     private boolean restoring;
 
     /* Dragging, as in the Finder, within a section or from one to the other */
-    private Pane pressPane;
+    private transient Pane pressPane;
     private Point pressPoint;
     private TreePath pressPath;
     private TreePath[] pressSelection;
     private boolean selectionKept;
     private boolean dragging;
-    private List<File> dragFiles = List.of();
+    private transient List<File> dragFiles = List.of();
     /** The pointer, in the column of sections. */
     private Point dragPoint;
-    private Pane dropPane;
+    private transient Pane dropPane;
     private boolean dropOnHeader;
-    private TreePath dragOver;
     private File dropFolder;
     private boolean dropCopies;
-    private Image ghostImage;
+    private transient Image ghostImage;
     private String ghostText;
-    private Pane springPane;
+    private transient Pane springPane;
     private TreePath springPath;
     private final Timer springTimer;
 
     /* What Ctrl+Z takes back, the last one first; the files cut for a paste; what just arrived */
-    private final Deque<Batch> undo = new ArrayDeque<>();
-    private Set<File> cutFiles = Set.of();
-    private final Map<File, Long> arrivals = new HashMap<>();
+    private final transient Deque<Batch> undo = new ArrayDeque<>();
+    private transient Set<File> cutFiles = Set.of();
+    private final transient Map<File, Long> arrivals = new HashMap<>();
     private final Timer glowTimer;
 
     public ExplorerPanel(Host host) {
@@ -1102,7 +1102,9 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
      * down to share the height with WORKSPACE, counts its folders, and adds one.
      */
     private final class PaneHeader extends JPanel {
-        private final Pane pane;
+        private static final long serialVersionUID = 1L;
+
+        private final transient Pane pane;
         private boolean hovered;
         private Point pressAt;
         private int pressTop;
@@ -1227,6 +1229,8 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
 
     /** WORKSPACE above FOLDERS: each header, and its tree under it when open; the open ones share the height. */
     private final class Column extends JPanel {
+        private static final long serialVersionUID = 1L;
+
         Column() {
             super(null);
             setOpaque(false);
@@ -1266,6 +1270,8 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
 
     /** Over both sections: the items following the pointer, from one to the other. */
     private final class GhostLayer extends LayerUI<JComponent> {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public void paint(Graphics g, JComponent c) {
             super.paint(g, c);
@@ -1320,6 +1326,8 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
 
     /** A wide button: filled for the one suggested, outlined for another. */
     private static final class ChoiceButton extends JButton {
+        private static final long serialVersionUID = 1L;
+
         private final boolean primary;
         private boolean hovered;
 
@@ -1375,8 +1383,10 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
 
     /** A few words that wrap to the width they are given, in a color read at paint time. */
     private static final class Words extends JComponent {
+        private static final long serialVersionUID = 1L;
+
         private final String text;
-        private final Supplier<Color> color;
+        private final transient Supplier<Color> color;
 
         Words(String text, Font font, Supplier<Color> color) {
             this.text = text;
@@ -1444,7 +1454,9 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
     // =======================================================================
 
     private final class Tree extends JTree {
-        private final Pane pane;
+        private static final long serialVersionUID = 1L;
+
+        private final transient Pane pane;
 
         Tree(Pane pane) {
             super(pane.model);
@@ -1656,6 +1668,8 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
 
     /** One row: the file's icon and its name, faint when hidden or cut; a folder of FOLDERS says where it is. */
     private final class Row extends JLabel implements TreeCellRenderer {
+        private static final long serialVersionUID = 1L;
+
         private String place;
         private boolean gone;
 
@@ -1969,7 +1983,6 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
         }
         dropPane = over;
         dropOnHeader = onHeader;
-        dragOver = path;
         boolean far = folder != null && !dragFiles.isEmpty() && across(dragFiles.get(0), folder);
         dropCopies = !e.isShiftDown() && (e.isAltDown() || e.isControlDown() || far);
         dropFolder = folder != null && accepts(dragFiles, folder, dropCopies) ? folder : null;
@@ -2077,7 +2090,6 @@ public final class ExplorerPanel extends JPanel implements FileTreeView {
         dragging = false;
         dragFiles = List.of();
         dragPoint = null;
-        dragOver = null;
         dropPane = null;
         dropOnHeader = false;
         dropFolder = null;

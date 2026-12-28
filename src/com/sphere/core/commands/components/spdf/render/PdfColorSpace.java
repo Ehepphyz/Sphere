@@ -1,11 +1,11 @@
-package com.sphere.components.spdf.render;
+package com.sphere.core.commands.components.spdf.render;
 
-import com.sphere.components.spdf.cos.PdfArray;
-import com.sphere.components.spdf.cos.PdfDict;
-import com.sphere.components.spdf.cos.PdfName;
-import com.sphere.components.spdf.cos.PdfObject;
-import com.sphere.components.spdf.cos.PdfStream;
-import com.sphere.components.spdf.cos.PdfString;
+import com.sphere.core.commands.components.spdf.cos.PdfArray;
+import com.sphere.core.commands.components.spdf.cos.PdfDict;
+import com.sphere.core.commands.components.spdf.cos.PdfName;
+import com.sphere.core.commands.components.spdf.cos.PdfObject;
+import com.sphere.core.commands.components.spdf.cos.PdfStream;
+import com.sphere.core.commands.components.spdf.cos.PdfString;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -148,7 +148,7 @@ public abstract class PdfColorSpace {
                 default:
                     PdfDict csd = resources == null ? null : resources.getDict("ColorSpace");
                     PdfObject named = csd == null ? null : csd.get(n.name);
-                    if (named != null && !(named instanceof com.sphere.components.spdf.cos.PdfNull)) {
+                    if (named != null && !(named instanceof com.sphere.core.commands.components.spdf.cos.PdfNull)) {
                         return resolve(named, resources, cache, depth + 1);
                     }
                     return GRAY;

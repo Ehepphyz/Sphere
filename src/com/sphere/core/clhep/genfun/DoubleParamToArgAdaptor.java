@@ -3,6 +3,7 @@ package com.sphere.core.clhep.genfun;
 import com.sphere.core.hepmc3.cxx.StdStreams;
 
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * CLHEP's Genfun::DoubleParamToArgAdaptor (DoubleParamToArgAdaptor.hh, .icc): as {@link ParamToArgAdaptor},
@@ -13,14 +14,17 @@ public class DoubleParamToArgAdaptor<F extends AbsFunction> extends AbsFunction 
     private final Parameter _scaleFactor0;
     private final Parameter _scaleFactor1;
     private final F _function;
+    private final UnaryOperator<F> _clone;
     private final Function<F, Parameter> _parameterFetchMethod0;
     private final Function<F, Parameter> _parameterFetchMethod1;
 
-    public DoubleParamToArgAdaptor(F function, Function<F, Parameter> parameterFetchMethod0,
+    /** clone is F's own copy(), such as {@code Gaussian::copy}. */
+    public DoubleParamToArgAdaptor(F function, UnaryOperator<F> clone, Function<F, Parameter> parameterFetchMethod0,
                                    Function<F, Parameter> parameterFetchMethod1) {
         _scaleFactor0 = new Parameter("Scale 0", 1.0, 0, 10);
         _scaleFactor1 = new Parameter("Scale 1", 1.0, 0, 10);
-        _function = ParamToArgAdaptor.copyOf(function);
+        _clone = clone;
+        _function = clone.apply(function);
         _parameterFetchMethod0 = parameterFetchMethod0;
         _parameterFetchMethod1 = parameterFetchMethod1;
         unbound();
@@ -31,7 +35,8 @@ public class DoubleParamToArgAdaptor<F extends AbsFunction> extends AbsFunction 
         _scaleFactor1 = new Parameter(right._scaleFactor1);
         _parameterFetchMethod0 = right._parameterFetchMethod0;
         _parameterFetchMethod1 = right._parameterFetchMethod1;
-        _function = ParamToArgAdaptor.copyOf(right._function);
+        _clone = right._clone;
+        _function = _clone.apply(right._function);
         unbound();
     }
 

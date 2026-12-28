@@ -7,7 +7,8 @@ import java.util.List;
  * A clustering that knows the area of its jets, fastjet::ClusterSequenceAreaBase,
  * with the median-based estimates of the background built on those areas.
  */
-public abstract class ClusterSequenceAreaBase extends ClusterSequence {
+public abstract sealed class ClusterSequenceAreaBase extends ClusterSequence permits ClusterSequenceActiveArea,
+    ClusterSequenceActiveAreaExplicitGhosts, ClusterSequenceArea, ClusterSequenceVoronoiArea {
 
     static {
         Citations.use("areas"); // listed in the console's Citations menu once used

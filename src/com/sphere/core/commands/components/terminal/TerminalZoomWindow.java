@@ -1,4 +1,4 @@
-package com.sphere.components.terminal;
+package com.sphere.core.commands.components.terminal;
 
 import javax.swing.*;
 import java.awt.*;
@@ -11,7 +11,8 @@ import java.awt.*;
  * can be read at a comfortable size without giving up the tab it belongs to.
  * Ctrl with + and - changes the size of the text here alone.
  */
-public class TerminalZoomWindow extends JFrame {
+public final class TerminalZoomWindow extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     private final TerminalMirrorView mirror;
 

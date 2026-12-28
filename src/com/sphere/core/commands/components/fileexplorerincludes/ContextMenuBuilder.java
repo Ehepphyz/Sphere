@@ -1,4 +1,4 @@
-package com.sphere.components.fileexplorerincludes;
+package com.sphere.core.commands.components.fileexplorerincludes;
 
 import javax.swing.*;
 import javax.swing.event.PopupMenuEvent;
@@ -6,23 +6,21 @@ import javax.swing.event.PopupMenuListener;
 import java.io.*;
 import java.nio.file.*;
 import java.awt.*;
-import java.text.CharacterIterator;
-import java.text.StringCharacterIterator;
 
-import com.sphere.components.SphereCoder;
-import com.sphere.components.MdTexEditor;
-import com.sphere.components.UndoRedoUtility;
+import com.sphere.core.commands.components.MdTexEditor;
+import com.sphere.core.commands.components.UndoRedoUtility;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
 import com.sphere.fonts.FontLoader;
 import com.sphere.utils.IconManager;
 import com.sphere.ui.SphereCoderFrame;
-import com.sphere.core.python.jupyterlab.JupylabXeditor;
 
 public class ContextMenuBuilder {
 
     /** Thin 1px separator line matching UI style guidelines */
     private static final class ThinSeparator extends JSeparator {
+        private static final long serialVersionUID = 1L;
+
         @Override
         public void paint(Graphics g) {
             Graphics2D g2 = (Graphics2D) g.create();
@@ -92,8 +90,8 @@ public class ContextMenuBuilder {
             menu.add(editItem);
 
             if (sourceFile.isFile() && editorFrame != null
-                    && !com.sphere.components.imaging.ImageFileIO.isImage(sourceFile)
-                    && !com.sphere.components.rootview.RootFile.isRootFile(sourceFile)
+                    && !com.sphere.core.commands.components.imaging.ImageFileIO.isImage(sourceFile)
+                    && !com.sphere.core.commands.components.rootview.RootFile.isRootFile(sourceFile)
                     && !sourceFile.getName().toLowerCase().endsWith(".ipynb")) {
                 // SphereCoder beside what is already open: a split group on the right.
                 JMenuItem sideItem = createModernMenuItem("Open to the Side");
@@ -101,11 +99,11 @@ public class ContextMenuBuilder {
                 menu.add(sideItem);
             }
 
-            if (com.sphere.components.rootlab.RootLabPanel.exists()) {
+            if (com.sphere.core.commands.components.rootlab.RootLabPanel.exists()) {
                 // The ROOT Lab reads any CERN data file, and every one in a folder.
                 JMenuItem lab = createModernMenuItem(sourceFile.isDirectory()
                         ? "Open Folder in ROOT Lab" : "Open in ROOT Lab");
-                lab.addActionListener(e -> com.sphere.components.rootlab.RootLabPanel.instance()
+                lab.addActionListener(e -> com.sphere.core.commands.components.rootlab.RootLabPanel.instance()
                         .open(sourceFile.toPath()));
                 menu.add(lab);
             }
@@ -228,7 +226,7 @@ public class ContextMenuBuilder {
     }
 
     private static void copyToClipboard(String text) {
-        com.sphere.components.ClipboardBridge.write(text);
+        com.sphere.core.commands.components.ClipboardBridge.write(text);
     }
 
 
@@ -487,11 +485,6 @@ public class ContextMenuBuilder {
     }
 
     /**
-     * True when a folder entry leads somewhere else than where it sits: a
-     * symbolic link, or a Windows junction (which Java does not report as a
-     * link). Its real path is then not its parent's real path plus its name.
-     */
-    /**
      * True when a ROOT file holds a geometry (a TGeoManager key). Only the key
      * list is read, which costs a few small reads whatever the file's size.
      */
@@ -503,6 +496,11 @@ public class ContextMenuBuilder {
         }
     }
 
+    /**
+     * True when a folder entry leads somewhere else than where it sits: a
+     * symbolic link, or a Windows junction (which Java does not report as a
+     * link). Its real path is then not its parent's real path plus its name.
+     */
     private static boolean pointsElsewhere(Path entry) throws IOException {
         return com.sphere.core.fs.FsSupport.pointsElsewhere(entry);
     }
@@ -587,14 +585,19 @@ public class ContextMenuBuilder {
 
         // PNG, JPG and SVG go to the image editor; the code editor would only
         // show their bytes.
-        if (com.sphere.components.imaging.ImageFileIO.isImage(file)) {
+        if (com.sphere.core.commands.components.imaging.ImageFileIO.isImage(file)) {
             SwingUtilities.invokeLater(() -> com.sphere.ui.ImageEditorFrame.show(file));
             return;
         }
 
         // A .root file goes to the ROOT viewer for the same reason.
-        if (com.sphere.components.rootview.RootFile.isRootFile(file)) {
+        if (com.sphere.core.commands.components.rootview.RootFile.isRootFile(file)) {
             SwingUtilities.invokeLater(() -> com.sphere.ui.RootViewerFrame.show(file));
+            return;
+        }
+
+        // A text goes to sedit.
+        if (com.sphere.core.commands.components.sedit.SeditFrame.showText(file)) {
             return;
         }
 

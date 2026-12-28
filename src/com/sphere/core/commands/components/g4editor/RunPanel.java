@@ -1,4 +1,4 @@
-package com.sphere.components.g4editor;
+package com.sphere.core.commands.components.g4editor;
 
 import com.sphere.core.geant4.Advisor;
 import com.sphere.core.geant4.Budget;
@@ -13,7 +13,6 @@ import com.sphere.core.geant4.Vec3;
 import com.sphere.core.geantbackend.G4Json;
 import com.sphere.core.geantbackend.Geant4Bridge;
 import com.sphere.core.geantbackend.Geant4BridgeCompiler;
-import com.sphere.core.geantbackend.Geant4Locator;
 import com.sphere.core.geantbackend.RunAdvisor;
 
 import javax.swing.BorderFactory;
@@ -58,14 +57,14 @@ final class RunPanel extends JPanel {
 
     private static final long serialVersionUID = 1L;
 
-    private final EditorModel model;
+    private final transient EditorModel model;
     private final Viewport vp;
-    private final Function<String, String> settings;
-    private final Consumer<String> console;
-    private Geant4Bridge bridge;
+    private final transient Function<String, String> settings;
+    private final transient Consumer<String> console;
+    private transient Geant4Bridge bridge;
     private String loadedRevision;
     /** Told each run's answer, on the event thread: Physics Live compares it with its prediction. */
-    Consumer<Map<String, Object>> onResult = r -> {
+    transient Consumer<Map<String, Object>> onResult = r -> {
     };
     /** The design when the last run started (SphereLive.designKey): its answer holds for that design only. */
     private String runDesign = "";

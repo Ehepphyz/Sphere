@@ -122,7 +122,7 @@ public class DiffPlugin implements CommandRouter.CommandPlugin {
 
                 publish("--- " + finalLeft);
                 publish("+++ " + finalRight);
-                emitHunks(edits, a, b, finalContext, this::publish);
+                emitHunks(edits, a, b, finalContext, line -> publish(line));
                 return null;
             }
 

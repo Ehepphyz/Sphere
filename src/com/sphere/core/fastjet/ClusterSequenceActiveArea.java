@@ -11,7 +11,7 @@ import java.util.List;
  * gets the average of the areas it had in each ghosted clustering, with the
  * spread as its error.
  */
-public class ClusterSequenceActiveArea extends ClusterSequenceAreaBase {
+public sealed class ClusterSequenceActiveArea extends ClusterSequenceAreaBase permits ClusterSequence1GhostPassiveArea {
 
     /** How pt_per_unit_area estimates the background, for the old interface. */
     public enum MeanPtStrategy { MEDIAN, NON_GHOST_MEDIAN, PTTOT_OVER_AREATOT, PTTOT_OVER_AREATOT_CUT,

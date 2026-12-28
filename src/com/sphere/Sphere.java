@@ -4,40 +4,34 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.util.prefs.Preferences;
-import java.util.concurrent.CompletableFuture;
 
 import com.sphere.ui.ConsoleUI;
 import com.sphere.ui.SphereCoderFrame;
 import com.sphere.fonts.FontLoader;
-import com.sphere.components.FileExplorer;
+import com.sphere.core.commands.components.FileExplorer;
 import com.sphere.utils.SessionManager;
 import com.sphere.utils.SettingsManager;
 import com.sphere.utils.StartupDiagnostic;
-import com.sphere.utils.OSValidator;
 import com.sphere.core.commandrouterincludes.HistoryManager;
 import com.sphere.utils.AppLogger;
 import com.sphere.core.CommandRouter;
-import com.sphere.components.TerminalManager;
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.WorkspacePanel;
-import com.sphere.components.PersistentSplitPane;
+import com.sphere.core.commands.components.TerminalManager;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.WorkspacePanel;
+import com.sphere.core.commands.components.PersistentSplitPane;
 import com.sphere.utils.IconManager;
 import com.sphere.core.EnvBackend;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
-import com.sphere.ui.WindowManager;
 import com.sphere.ui.SPTabbedPaneUI;
-import com.sphere.utils.EngineConfigRegistry;
-import com.sphere.components.CppMetricsPanel;
+import com.sphere.core.commands.components.CppMetricsPanel;
 import com.sphere.ui.GenericEnvManagerDialog;
-
-import com.sphere.core.rootbackend.RootBackend;
-import com.sphere.core.rootbackend.RootBridgeCompiler;
 
 /**
  * Main Orchestrator and Frame Execution Environment for the Sphere HEP platform.
  */
-public class Sphere extends JFrame {
+public final class Sphere extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     /* ==== Versions ===============================================================
      * Every version number of Sphere, of the codes it ports and of the formats
@@ -130,6 +124,10 @@ public class Sphere extends JFrame {
     /** The version ROOT 6.20 gives the STL collections it streams. */
     public static final int ROOT_STL_VERSION = 9;
 
+    // ---- Sheaf ---------------------------------------------------------------------------
+    /** Sheaf, Sphere's own engine of arrays whose elements are lists of any length, records, texts, things missing. */
+    public static final String SHEAF_VERSION = "1.0.0";
+
     // ---- Sphere's own formats and protocols ------------------------------------------
     /** SPX, the files of events Sphere hands its engines. */
     public static final int SPX_VERSION = 1;
@@ -162,9 +160,7 @@ public class Sphere extends JFrame {
     private JLabel pathLabel;
     private JLabel modeIndicator;
     private JTextField commandInputField;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
-
-    private static RootBackend rootBackend;
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     // Persistent workspace frame instance for editing text files internally
     private com.sphere.ui.SphereCoderFrame editorFrame;
@@ -192,7 +188,7 @@ public class Sphere extends JFrame {
     private javax.swing.Timer resizeWriter;
 
     // State
-    private final Preferences prefs = Preferences.userNodeForPackage(Sphere.class);
+    private final transient Preferences prefs = Preferences.userNodeForPackage(Sphere.class);
 
     /** How many times the tree is laid out before it is shown, one per nested pane. */
     private static final int LAYOUT_PASSES = 4;
@@ -213,8 +209,8 @@ public class Sphere extends JFrame {
     private static double windowShare = DEFAULT_WINDOW_SHARE;
     private static int sidePanelWidth = DEFAULT_SIDE_PANEL_WIDTH;
 
-    private final SessionManager session = new SessionManager("WorkStation");
-    private final HistoryManager historyManager = new HistoryManager();
+    private final transient SessionManager session = new SessionManager("WorkStation");
+    private final transient HistoryManager historyManager = new HistoryManager();
     /**
      * Built before the event thread gets it, never by this field.
      *
@@ -225,14 +221,14 @@ public class Sphere extends JFrame {
      * down forbids and moves two other calls off it for. It is built on the
      * startup thread now and handed in.
      */
-    private final CommandRouter router;
-    private final SettingsManager settings = new SettingsManager();
+    private final transient CommandRouter router;
+    private final transient SettingsManager settings = new SettingsManager();
     /** Kept so the shutdown hook can stop the shells it started. */
-    private TerminalManager terminals;
+    private transient TerminalManager terminals;
     /** Runs what is typed at the prompt in the order it was typed. */
-    private final com.sphere.core.CommandSequencer commandSequencer = new com.sphere.core.CommandSequencer();
+    private final transient com.sphere.core.CommandSequencer commandSequencer = new com.sphere.core.CommandSequencer();
     /** Lines ended with Shift+Enter, sent with the next Enter as one block. */
-    private final java.util.List<String> composedLines = new java.util.ArrayList<>();
+    private final transient java.util.List<String> composedLines = new java.util.ArrayList<>();
 
     public Sphere() {
         this(new CommandRouter());
@@ -626,8 +622,8 @@ public class Sphere extends JFrame {
                 if (this.editorFrame == null || this.editorFrame.getEditor() == null) {
                     return;
                 }
-                java.util.List<com.sphere.components.editor.EditorDiagnostic> found =
-                    com.sphere.components.editor.DiagnosticsBridge.forFile(diagnosticsEngine, source);
+                java.util.List<com.sphere.core.commands.components.editor.EditorDiagnostic> found =
+                    com.sphere.core.commands.components.editor.DiagnosticsBridge.forFile(diagnosticsEngine, source);
                 javax.swing.SwingUtilities.invokeLater(
                     () -> this.editorFrame.getEditor().showDiagnostics(source, found));
             });
@@ -675,7 +671,7 @@ public class Sphere extends JFrame {
         // Cut, copy and paste of its own: the ones the look and feel installs go
         // to the clipboard from the event thread, and freeze the window whenever
         // another program is holding it.
-        com.sphere.components.ClipboardBridge.install(commandInputField);
+        com.sphere.core.commands.components.ClipboardBridge.install(commandInputField);
 
         // FIX: Use GridBagLayout instead of FlowLayout to force absolute vertical centering.
         JPanel leftPrompt = new JPanel(new GridBagLayout());
@@ -721,8 +717,8 @@ public class Sphere extends JFrame {
         topTabs.addTab("File Explorer", new JScrollPane(new FileExplorer(this.editorFrame)));
 
         // CERN data files opened and checked, and ROOT's test programs run in Java.
-        final com.sphere.components.rootlab.RootLabPanel rootLab =
-            com.sphere.components.rootlab.RootLabPanel.instance();
+        final com.sphere.core.commands.components.rootlab.RootLabPanel rootLab =
+            com.sphere.core.commands.components.rootlab.RootLabPanel.instance();
         topTabs.addTab("ROOT Lab", rootLab);
         rootLab.setReveal(() -> topTabs.setSelectedComponent(rootLab));
 
@@ -748,7 +744,7 @@ public class Sphere extends JFrame {
         terminalComponent.setMinimumSize(new Dimension(200, 100));
 
         // Determine default system shell framework
-        terminalManager.newTerminal(com.sphere.components.terminal.ShellSelector.defaultShell(settings));
+        terminalManager.newTerminal(com.sphere.core.commands.components.terminal.ShellSelector.defaultShell(settings));
         bottomTabs.addTab("Terminal", terminalComponent);
 
         leftVerticalSplit = new PersistentSplitPane(
@@ -773,13 +769,13 @@ public class Sphere extends JFrame {
         topRightTabs.setUI(new SPTabbedPaneUI());
         topRightTabs.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
         
-        com.sphere.components.variables.VariablesPanel variables =
-            com.sphere.components.variables.VariablesPanel.instance();
+        com.sphere.core.commands.components.variables.VariablesPanel variables =
+            com.sphere.core.commands.components.variables.VariablesPanel.instance();
         topRightTabs.addTab("Variables", variables);
         variables.setReveal(() -> topRightTabs.setSelectedComponent(variables));
         topRightTabs.addTab("Physics", new JPanel());
-        com.sphere.components.rootview.RootPlotsPanel plots =
-            com.sphere.components.rootview.RootPlotsPanel.instance();
+        com.sphere.core.commands.components.rootview.RootPlotsPanel plots =
+            com.sphere.core.commands.components.rootview.RootPlotsPanel.instance();
         topRightTabs.addTab("Plots", plots);
         plots.setReveal(() -> topRightTabs.setSelectedComponent(plots));
 
@@ -789,7 +785,7 @@ public class Sphere extends JFrame {
         
         // snippets/ and user_scripts/ in one tab: searched, checked, and run with a form for their arguments
         bottomRightTabs.addTab("Code Vault",
-            new com.sphere.components.vault.CodeVaultPanel(this.commandInputField, this.editorFrame));
+            new com.sphere.core.commands.components.vault.CodeVaultPanel(this.commandInputField, this.editorFrame));
 
         rightVerticalSplit = new PersistentSplitPane(
                 JSplitPane.VERTICAL_SPLIT,
@@ -811,7 +807,7 @@ public class Sphere extends JFrame {
         // The right panel is given the width of the left one, and the console takes
         // what is left. Said this way the two sides stay equal whatever the window
         // does, without a second proportion to keep in step with the first.
-        centerRightSplit = new com.sphere.components.PersistentSplitPane(
+        centerRightSplit = new com.sphere.core.commands.components.PersistentSplitPane(
                 JSplitPane.HORIZONTAL_SPLIT, consolePanel, rightPane,
                 prefs, "centerRightSplit",
                 span -> span - centerRightSplit.getDividerSize()
@@ -823,10 +819,10 @@ public class Sphere extends JFrame {
         // placed, and that correction is what was seen jumping.
         centerRightSplit.setResizeWeight(1.0);
 
-        mainSplit = new com.sphere.components.PersistentSplitPane(
+        mainSplit = new com.sphere.core.commands.components.PersistentSplitPane(
                 JSplitPane.HORIZONTAL_SPLIT, leftPane, centerRightSplit,
                 prefs, "mainSplit", sidePanelWidth);
-        ((com.sphere.components.PersistentSplitPane) mainSplit)
+        ((com.sphere.core.commands.components.PersistentSplitPane) mainSplit)
             .setOnUserMoved(Sphere::rememberSidePanelWidth);
         mainSplit.setBorder(null);
         // The side panels keep their width; the console takes every extra pixel.
@@ -886,21 +882,20 @@ public class Sphere extends JFrame {
         });
     }
 
-    /**
-     * Exposes the active mode hook safely to external execution threads.
-     */
     /** The editor window, so a console command can open a file in it. */
     public static com.sphere.ui.SphereCoderFrame editorWindow() {
         return activeEditorFrame;
     }
 
+    /**
+     * Exposes the active mode hook safely to external execution threads.
+     */
     public static void assignGlobalIndicator(String indicator) {
         if (globalModeListener != null) {
             globalModeListener.accept(indicator);
         }
     }
 
-    /** Marks, next to the prompt, that Enter is waiting for the block to close. */
     /**
      * What the three columns actually measure, and where those numbers came
      * from. An interface that opens wrong looks the same whatever the reason,
@@ -938,7 +933,7 @@ public class Sphere extends JFrame {
         said.append(String.format("%n  left - right  %5d px apart", Math.abs(left - right)));
         for (JSplitPane pane : new JSplitPane[] { window.mainSplit, window.centerRightSplit,
                                                   window.leftVerticalSplit, window.rightVerticalSplit }) {
-            if (pane instanceof com.sphere.components.PersistentSplitPane kept) {
+            if (pane instanceof com.sphere.core.commands.components.PersistentSplitPane kept) {
                 said.append("\n  ").append(kept.state());
             }
         }
@@ -949,6 +944,7 @@ public class Sphere extends JFrame {
         return whole > 0 ? 100.0 * part / whole : 0;
     }
 
+    /** Marks, next to the prompt, that Enter is waiting for the block to close. */
     public static void assignPendingMarker(boolean pending) {
         if (globalPendingListener != null) {
             globalPendingListener.accept(pending);
@@ -1038,6 +1034,9 @@ public class Sphere extends JFrame {
     public static boolean quit() {
         final com.sphere.ui.SphereCoderFrame editor = activeEditorFrame;
         if (editor != null && editor.getEditor() != null && !editor.getEditor().prepareToQuit()) {
+            return false;
+        }
+        if (!com.sphere.core.commands.components.sedit.SeditFrame.prepareToQuit()) {
             return false;
         }
         if (editor != null) {
@@ -1263,7 +1262,7 @@ public class Sphere extends JFrame {
         if (settings != null && !settings.isDeclaredEmpty("ROOT_DIR")
                 && settings.getProperty("ROOT_DIR") != null) {
             try {
-                rootBackend = com.sphere.core.rootbackend.RootBackend.startShared(settings);
+                com.sphere.core.rootbackend.RootBackend.startShared(settings);
                 Runtime.getRuntime().addShutdownHook(
                     new Thread(com.sphere.core.rootbackend.RootBackend::stopShared));
             } catch (Exception e) {

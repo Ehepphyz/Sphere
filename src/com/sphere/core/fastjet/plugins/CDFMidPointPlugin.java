@@ -326,10 +326,10 @@ public final class CDFMidPointPlugin implements JetDefinition.Plugin {
 
     private void localSort(List<Cluster> clusters) {
         switch (smScale) {
-            case SM_PT -> StdAlgorithms.sort(clusters, CDFCones::ptGreater);
-            case SM_ET -> StdAlgorithms.sort(clusters, CDFCones::fourVectorEtGreater);
-            case SM_MT -> StdAlgorithms.sort(clusters, CDFCones::mtGreater);
-            case SM_PTTILDE -> StdAlgorithms.sort(clusters, CDFCones::ptTildeGreater);
+            case SM_PT -> StdAlgorithms.sort(clusters, Cluster[]::new, CDFCones::ptGreater);
+            case SM_ET -> StdAlgorithms.sort(clusters, Cluster[]::new, CDFCones::fourVectorEtGreater);
+            case SM_MT -> StdAlgorithms.sort(clusters, Cluster[]::new, CDFCones::mtGreater);
+            case SM_PTTILDE -> StdAlgorithms.sort(clusters, Cluster[]::new, CDFCones::ptTildeGreater);
             default -> throw new FastJetException("Unrecognized split-merge scale choice = " + smScale);
         }
     }

@@ -1,7 +1,6 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.WorkspaceListener;
+import com.sphere.core.commands.components.WorkspaceManager;
 import com.sphere.utils.IconManager;
 import com.sphere.utils.AppLogger;
 import com.sphere.theme.ThemeManager;
@@ -19,11 +18,12 @@ import java.util.List;
  * Modern navigation explorer panel used to manage project directory collections, 
  * run deep structural synchronizations, and configure dynamic environment details.
  */
-public class WorkspacePanel extends JPanel implements WorkspaceListener {
+public final class WorkspacePanel extends JPanel implements WorkspaceListener {
+    private static final long serialVersionUID = 1L;
 
-    private final WorkspaceManager workspaceManager;
+    private final transient WorkspaceManager workspaceManager;
     private static final String WORKSPACE_DIR = "WorkSpace";
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
     
     // UI Elements
     private JList<File> projectList;
@@ -258,8 +258,8 @@ public class WorkspacePanel extends JPanel implements WorkspaceListener {
             java.io.File currentDirectory = new java.io.File(System.getProperty("user.dir"));
             
             // Pass 'this' to anchor the modal directly to your current UI frame context window
-            com.sphere.components.fileexplorerincludes.FlatFileChooser fileChooser = 
-                    new com.sphere.components.fileexplorerincludes.FlatFileChooser(
+            com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser fileChooser = 
+                    new com.sphere.core.commands.components.fileexplorerincludes.FlatFileChooser(
                         javax.swing.SwingUtilities.getWindowAncestor(this), 
                         currentDirectory
                     );

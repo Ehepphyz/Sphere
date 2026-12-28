@@ -1,7 +1,7 @@
-package com.sphere.components.workspace.presets;
+package com.sphere.core.commands.components.workspace.presets;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.MinimalJson;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.MinimalJson;
 import com.sphere.utils.AppLogger;
 
 import javax.swing.*;
@@ -19,11 +19,12 @@ import java.util.Objects;
  * Direct editing interface designed to validate, format, and serialize
  * environment preset data models without freezing user interactions.
  */
-public class PresetJsonEditorPanel extends JPanel {
+public final class PresetJsonEditorPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final JTextArea textEditorArea;
-    private final WorkspaceManager workspaceManager;
-    private final Path targetsPresetFilePath;
+    private final transient WorkspaceManager workspaceManager;
+    private final transient Path targetsPresetFilePath;
     private final JButton btnSaveConfiguration;
 
     private final PresetLogPanel console;

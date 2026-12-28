@@ -33,7 +33,7 @@ public final class FumiliGradientCalculator extends AnalyticalGradientCalculator
             }
         }
         if (print.shows(MnPrint.Verbosity.DEBUG)) {
-            print.debug((java.util.function.Consumer<com.sphere.core.hepmc3.cxx.COStream>) os -> {
+            print.debug((MnPrint.Printable) os -> {
                 os.put("Comparison of Fumili Gradient and standard (numerical) Minuit Gradient (done only when debugging enabled)")
                     .endl();
                 final int plevel = MnPrint.setGlobalLevel(MnPrint.globalLevel() - 1);

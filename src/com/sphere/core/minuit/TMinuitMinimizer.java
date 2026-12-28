@@ -23,7 +23,7 @@ import java.util.Locale;
  * {@link #UseStaticMinuit} is turned off, and the function is held per
  * thread.
  */
-public class TMinuitMinimizer extends Minimizer {
+public final class TMinuitMinimizer extends Minimizer {
 
     /** ROOT::Minuit::EMinimizerType. */
     public enum EMinimizerType { kMigrad, kSimplex, kCombined, kMigradImproved, kScan, kSeek }
@@ -34,7 +34,6 @@ public class TMinuitMinimizer extends Minimizer {
     private static boolean fgUseStaticMinuit = true;
 
     private boolean fUsed;
-    private boolean fMinosRun;
     private int fDim;
     private int fMinosStatus = -1;
     private double[] fParams = new double[0];
@@ -49,7 +48,6 @@ public class TMinuitMinimizer extends Minimizer {
 
     public TMinuitMinimizer(EMinimizerType type, int ndim) {
         fUsed = false;
-        fMinosRun = false;
         fDim = ndim;
         fType = type;
         fMinuit = null;
@@ -59,7 +57,6 @@ public class TMinuitMinimizer extends Minimizer {
     /** By name, case ignored: Migrad (default), Simplex, Minimize, MigradImproved, Scan, Seek. */
     public TMinuitMinimizer(String type, int ndim) {
         fUsed = false;
-        fMinosRun = false;
         fDim = ndim;
         fMinuit = null;
         final String algoname = type.toLowerCase(Locale.ROOT);
@@ -387,7 +384,6 @@ public class TMinuitMinimizer extends Minimizer {
         RetrieveParams();
         if (minErrStatus == 0) {
             RetrieveErrorMatrix();
-            fMinosRun = false;
             return true;
         }
         return false;
@@ -600,7 +596,6 @@ public class TMinuitMinimizer extends Minimizer {
         }
         fStatus += 10 * ierr[0];
         fMinosStatus = ierr[0];
-        fMinosRun = true;
         if (fMinuit.fCstatu.equals("SUCCESSFUL")) RetrieveParams();
         final double[] errParab = {0};
         final double[] gcor = {0};

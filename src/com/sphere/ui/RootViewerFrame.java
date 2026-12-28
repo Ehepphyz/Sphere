@@ -1,6 +1,6 @@
 package com.sphere.ui;
 
-import com.sphere.components.rootview.RootViewerPanel;
+import com.sphere.core.commands.components.rootview.RootViewerPanel;
 import com.sphere.utils.IconManager;
 
 import javax.swing.JFileChooser;
@@ -21,6 +21,7 @@ import java.io.File;
  * file opened from the workbench, the way the image editor works.
  */
 public final class RootViewerFrame extends JFrame {
+    private static final long serialVersionUID = 1L;
 
     private static RootViewerFrame shared;
 

@@ -1,8 +1,8 @@
-package com.sphere.components.spdf;
+package com.sphere.core.commands.components.spdf;
 
-import com.sphere.components.spdf.edit.EditHistory;
-import com.sphere.components.spdf.text.Insights;
-import com.sphere.components.spdf.text.SmartSearch;
+import com.sphere.core.commands.components.spdf.edit.EditHistory;
+import com.sphere.core.commands.components.spdf.text.Insights;
+import com.sphere.core.commands.components.spdf.text.SmartSearch;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
@@ -42,11 +42,12 @@ import javax.swing.event.HyperlinkEvent;
  * search results, the document insights, and the edit history.
  */
 final class SidePanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
     private final SpdfPanel panel;
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
-    private final Map<String, JToggleButton> tabs = new LinkedHashMap<>();
+    private final transient Map<String, JToggleButton> tabs = new LinkedHashMap<>();
     final Thumbnails thumbnails;
     final JTextField searchField = new JTextField();
     final JComboBox<String> searchMode = new JComboBox<>(new String[] { "Smart", "Exact", "Fuzzy", "Regex" });

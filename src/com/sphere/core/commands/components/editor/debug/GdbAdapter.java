@@ -1,7 +1,7 @@
-package com.sphere.components.editor.debug;
+package com.sphere.core.commands.components.editor.debug;
 
-import com.sphere.components.editor.BreakpointModel;
-import com.sphere.components.editor.DebugAdapter;
+import com.sphere.core.commands.components.editor.BreakpointModel;
+import com.sphere.core.commands.components.editor.DebugAdapter;
 import com.sphere.utils.SettingsManager;
 
 import java.io.BufferedReader;
@@ -250,11 +250,6 @@ public final class GdbAdapter implements DebugAdapter {
 
     // ---- Commands ----------------------------------------------------------
 
-    /** A command sent to a finished session used to report the state as running. */
-    private boolean isLive() {
-        return state == State.RUNNING || state == State.PAUSED || state == State.STARTING;
-    }
-
     @Override
     public void resume() {
         if (state != State.PAUSED) {
@@ -458,7 +453,7 @@ public final class GdbAdapter implements DebugAdapter {
             catchRequested = true;
             send("-catch-throw", r -> {
                 catchRequested = false;
-                Map<String, Object> bkpt = r.tuple("bkpt");
+                Map<?, ?> bkpt = r.tuple("bkpt");
                 if (bkpt != null && bkpt.get("number") != null) {
                     catchNumber = bkpt.get("number").toString();
                 }
@@ -513,7 +508,7 @@ public final class GdbAdapter implements DebugAdapter {
                 output("The breakpoint on line " + line + " was not set: " + msg, true);
                 return;
             }
-            Map<String, Object> bkpt = r.tuple("bkpt");
+            Map<?, ?> bkpt = r.tuple("bkpt");
             String number = bkpt == null || bkpt.get("number") == null ? null : bkpt.get("number").toString();
             if (number == null) {
                 return;

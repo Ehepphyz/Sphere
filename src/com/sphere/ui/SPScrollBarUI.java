@@ -85,9 +85,8 @@ public class SPScrollBarUI extends BasicScrollBarUI {
 
     @Override
     public Dimension getPreferredSize(JComponent c) {
-        // Safe check to avoid early initialization null pointers
-        int thick = (ThemeMetrics.SCROLLBAR_THICKNESS > 0) ? ThemeMetrics.SCROLLBAR_THICKNESS : 12;
-        
+        int thick = ThemeMetrics.SCROLLBAR_THICKNESS;
+
         if (scrollbar.getOrientation() == JScrollBar.VERTICAL) {
             return new Dimension(thick, 48);
         } else {

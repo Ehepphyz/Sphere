@@ -1,4 +1,4 @@
-package com.sphere.components.spdf.font;
+package com.sphere.core.commands.components.spdf.font;
 
 import java.awt.geom.AffineTransform;
 import java.awt.geom.GeneralPath;
@@ -41,7 +41,7 @@ public final class Type1Program {
         if (d.length < 6 || (d[0] & 0xff) != 0x80) {
             return d;
         }
-        com.sphere.components.spdf.cos.ByteBuf out = new com.sphere.components.spdf.cos.ByteBuf(d.length);
+        com.sphere.core.commands.components.spdf.cos.ByteBuf out = new com.sphere.core.commands.components.spdf.cos.ByteBuf(d.length);
         int p = 0;
         while (p + 6 <= d.length && (d[p] & 0xff) == 0x80) {
             int type = d[p + 1] & 0xff;
@@ -99,7 +99,7 @@ public final class Type1Program {
     }
 
     private static byte[] fromHex(byte[] b) {
-        com.sphere.components.spdf.cos.ByteBuf out = new com.sphere.components.spdf.cos.ByteBuf(b.length / 2);
+        com.sphere.core.commands.components.spdf.cos.ByteBuf out = new com.sphere.core.commands.components.spdf.cos.ByteBuf(b.length / 2);
         int hi = -1;
         for (byte x : b) {
             int v = Character.digit(x, 16);

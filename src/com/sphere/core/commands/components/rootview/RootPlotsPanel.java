@@ -1,8 +1,8 @@
-package com.sphere.components.rootview;
+package com.sphere.core.commands.components.rootview;
 
-import com.sphere.components.imaging.ImageFileIO;
-import com.sphere.components.imaging.ImagePreviewPane;
-import com.sphere.components.imaging.ImagingTheme;
+import com.sphere.core.commands.components.imaging.ImageFileIO;
+import com.sphere.core.commands.components.imaging.ImagePreviewPane;
+import com.sphere.core.commands.components.imaging.ImagingTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -28,6 +28,7 @@ import java.util.List;
  * a file, whatever language wrote it, and are shown as the picture they are.
  */
 public final class RootPlotsPanel extends ViewSurface {
+    private static final long serialVersionUID = 1L;
 
     private static RootPlotsPanel shared;
 
@@ -36,7 +37,7 @@ public final class RootPlotsPanel extends ViewSurface {
     private final ImagePreviewPane picture = new ImagePreviewPane();
     private final CardLayout cards = new CardLayout();
     private final JPanel stage = new JPanel(cards);
-    private final RootImageWatch watch = new RootImageWatch(this::imageAppeared);
+    private final transient RootImageWatch watch = new RootImageWatch(this::imageAppeared);
     private final JButton openInEditor =
         ImagingTheme.textButton("Edit...", "Open this picture in the image editor");
 
@@ -48,14 +49,14 @@ public final class RootPlotsPanel extends ViewSurface {
     private final JToggleButton logY = toggle("Log Y");
     private final JToggleButton grid = toggle("Grid");
 
-    private Runnable reveal;
+    private transient Runnable reveal;
     /** Where pictures are written, when something has said where. */
-    private Path outputFolder;
+    private transient Path outputFolder;
     /**
      * The plot drawn from numbers that is on screen, which has no file of its
      * own yet: "Edit..." writes one for it, as a double click does.
      */
-    private RootGallery.Entry showing;
+    private transient RootGallery.Entry showing;
     /** The picture on screen, for Sphere's TBrowser to open live or in relief. */
     private File shownFile;
 
@@ -235,8 +236,14 @@ public final class RootPlotsPanel extends ViewSurface {
     // ---- what other parts of Sphere draw here -------------------------------
 
     public void showHistogram(RootHistogram h, String caption) {
+        showHistogram(h, caption, null);
+    }
+
+    /** A histogram binned from values (a branch): Hepstats reads the values too. */
+    public void showHistogram(RootHistogram h, String caption, double[] values) {
         onSwing(() -> {
             plot.showHistogram(h);
+            plot.setValues(values);
             plot.setStyle(currentStyle());
             keep(caption);
         });
@@ -267,6 +274,7 @@ public final class RootPlotsPanel extends ViewSurface {
             branch, branch + "  (" + values.length + " entries)", values, 100);
         onSwing(() -> {
             plot.showHistogram(h);
+            plot.setValues(values);
             steps.setSelected(true);
             plot.setStyle(RootPlot.Style.STEPS);
             keep(branch);
@@ -365,16 +373,16 @@ public final class RootPlotsPanel extends ViewSurface {
     private void openInBrowser() {
         if (showing != null && showing.source == null) {
             if (showing.histogram != null) {
-                com.sphere.components.spherebrowser.SphereBrowser.openHistogram(showing.histogram, showing.caption);
+                com.sphere.core.commands.components.spherebrowser.SphereBrowser.openHistogram(showing.histogram, showing.caption);
             } else if (showing.graph != null) {
-                com.sphere.components.spherebrowser.SphereBrowser.openGraph(showing.graph, showing.caption);
+                com.sphere.core.commands.components.spherebrowser.SphereBrowser.openGraph(showing.graph, showing.caption);
             } else if (showing.surface != null) {
-                com.sphere.components.spherebrowser.SphereBrowser.openGraph2D(showing.surface, showing.caption);
+                com.sphere.core.commands.components.spherebrowser.SphereBrowser.openGraph2D(showing.surface, showing.caption);
             }
             return;
         }
         final File file = showing != null && showing.source != null ? showing.source : shownFile;
-        com.sphere.components.spherebrowser.SphereBrowser.open(
+        com.sphere.core.commands.components.spherebrowser.SphereBrowser.open(
             file == null ? java.util.List.of() : java.util.List.of(file.toPath()));
     }
 

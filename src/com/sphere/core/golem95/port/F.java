@@ -349,27 +349,6 @@ public final class F {
 
     /* ------------------------------------------------------------ arrays: copies */
 
-    /** A deep copy of any Java array the translation uses. */
-    public static Object copyAny(Object a) {
-        if (a == null) {
-            return null;
-        }
-        final Class<?> c = a.getClass();
-        if (!c.isArray()) {
-            return a instanceof FType t ? t.copyValue() : a;
-        }
-        final int n = Array.getLength(a);
-        final Object out = Array.newInstance(c.getComponentType(), n);
-        if (c.getComponentType().isPrimitive()) {
-            System.arraycopy(a, 0, out, 0, n);
-            return out;
-        }
-        for (int i = 0; i < n; i++) {
-            Array.set(out, i, copyAny(Array.get(a, i)));
-        }
-        return out;
-    }
-
     public static double[] copyOf(double[] a) {
         return a == null ? null : a.clone();
     }
@@ -390,9 +369,26 @@ public final class F {
         return a == null ? null : a.clone();
     }
 
-    @SuppressWarnings("unchecked")
-    public static <T> T copyOf(T a) {
-        return (T) copyAny(a);
+    public static double[][] copyOf(double[][] a) {
+        if (a == null) {
+            return null;
+        }
+        final double[][] out = new double[a.length][];
+        for (int i = 0; i < a.length; i++) {
+            out[i] = copyOf(a[i]);
+        }
+        return out;
+    }
+
+    public static Cx[][] copyOf(Cx[][] a) {
+        if (a == null) {
+            return null;
+        }
+        final Cx[][] out = new Cx[a.length][];
+        for (int i = 0; i < a.length; i++) {
+            out[i] = copyOf(a[i]);
+        }
+        return out;
     }
 
     /* ------------------------------------------------------------ arrays: shape */

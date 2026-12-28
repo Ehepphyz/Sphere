@@ -47,7 +47,6 @@ final class QuickAdd {
     }
 
     private final JTextField field;
-    private final Window owner;
     private final Function<String, List<Item>> source;
     private final JWindow popup;
     private final DefaultListModel<Item> items = new DefaultListModel<>();
@@ -57,7 +56,6 @@ final class QuickAdd {
 
     private QuickAdd(JTextField field, Window owner, Function<String, List<Item>> source, boolean own) {
         this.field = field;
-        this.owner = owner;
         this.source = source;
         this.own = own;
         popup = new JWindow(owner);
@@ -234,6 +232,8 @@ final class QuickAdd {
 
     /** Two lines a suggestion: its title, and under it in gray what it does or holds. */
     private static final class Renderer extends JPanel implements ListCellRenderer<Item> {
+        private static final long serialVersionUID = 1L;
+
         private final JLabel title = new JLabel();
         private final JLabel detail = new JLabel();
         private boolean selected;

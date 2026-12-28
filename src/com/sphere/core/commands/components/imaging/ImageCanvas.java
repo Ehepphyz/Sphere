@@ -1,4 +1,4 @@
-package com.sphere.components.imaging;
+package com.sphere.core.commands.components.imaging;
 
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
@@ -31,6 +31,7 @@ import java.util.function.Consumer;
  * pixels-on-screen.
  */
 public final class ImageCanvas extends JComponent {
+    private static final long serialVersionUID = 1L;
 
     public enum Tool { SELECT, PAN, CROP, ARROW, LINE, RECTANGLE, ELLIPSE, TEXT, MEASURE,
                        FREEHAND, DIGITIZE }
@@ -38,7 +39,7 @@ public final class ImageCanvas extends JComponent {
     private static final double MIN_ZOOM = 0.02;
     private static final double MAX_ZOOM = 40.0;
 
-    private ImageDocument document;
+    private transient ImageDocument document;
     private Tool tool = Tool.SELECT;
 
     private double zoom = 1.0;
@@ -53,22 +54,22 @@ public final class ImageCanvas extends JComponent {
     private double unitsPerPixel = 1.0;
     private String unitName = "px";
 
-    private Annotation drafting;
-    private Annotation selected;
+    private transient Annotation drafting;
+    private transient Annotation selected;
     private Rectangle cropBox;
     private Point dragStart;
     private Point2D.Double dragStartImage;
     private boolean panning;
     private boolean movingSelection;
 
-    private final Digitizer digitizer = new Digitizer();
+    private final transient Digitizer digitizer = new Digitizer();
     private Digitizer.Axis pendingAxis;
     private boolean pendingSecond;
-    private Runnable digitizerListener;
+    private transient Runnable digitizerListener;
 
-    private final List<Runnable> changeListeners = new ArrayList<>();
-    private Consumer<Point2D> pointerListener;
-    private Consumer<Annotation> selectionListener;
+    private final transient List<Runnable> changeListeners = new ArrayList<>();
+    private transient Consumer<Point2D> pointerListener;
+    private transient Consumer<Annotation> selectionListener;
 
     public ImageCanvas() {
         setOpaque(true);

@@ -8,7 +8,7 @@ import java.util.List;
  * each ghost is clustered alone with the event, and the jet it joins gains
  * its area. Slow (one clustering per ghost) but defined for any algorithm.
  */
-public class ClusterSequence1GhostPassiveArea extends ClusterSequenceActiveArea {
+public sealed class ClusterSequence1GhostPassiveArea extends ClusterSequenceActiveArea permits ClusterSequencePassiveArea {
 
     protected ClusterSequence1GhostPassiveArea() {
     }

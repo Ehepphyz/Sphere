@@ -3,7 +3,7 @@ package com.sphere.core.clhep.geometry;
 import com.sphere.core.hepmc3.cxx.StdStreams;
 
 /** CLHEP's HepGeom::Reflect3D: the reflection in a plane. */
-public class Reflect3D extends Transform3D {
+public sealed class Reflect3D extends Transform3D permits ReflectX3D, ReflectY3D, ReflectZ3D {
 
     protected Reflect3D(double XX, double XY, double XZ, double DX,
                         double YX, double YY, double YZ, double DY,

@@ -1,4 +1,4 @@
-package com.sphere.components.editor;
+package com.sphere.core.commands.components.editor;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -41,6 +41,7 @@ import java.util.function.Consumer;
  * status bar entry asks it to.
  */
 public final class CommandPalette extends EditorWidgets.Card {
+    private static final long serialVersionUID = 1L;
 
     private static final int WIDTH = 640;
     private static final int ROWS = 12;
@@ -106,16 +107,16 @@ public final class CommandPalette extends EditorWidgets.Card {
     private final JList<Item> list = new JList<>(model);
     private final JLabel emptyLabel = new JLabel();
     private final JScrollPane scroll;
-    private final java.util.Map<String, Source> modes = new java.util.LinkedHashMap<>();
-    private Source fixed;
-    private Source active;
+    private final transient java.util.Map<String, Source> modes = new java.util.LinkedHashMap<>();
+    private transient Source fixed;
+    private transient Source active;
     private String activePrefix = "";
     private boolean closing;
     /** When the box last opened; a focus change soon after is the menu that opened it closing. */
     private long shownAt;
     private static final long SETTLE_MS = 600;
-    private Runnable onClose;
-    private final PropertyChangeListener focusWatcher;
+    private transient Runnable onClose;
+    private final transient PropertyChangeListener focusWatcher;
 
     public CommandPalette() {
         super(new BorderLayout(0, 6), 10, 10);
@@ -388,7 +389,9 @@ public final class CommandPalette extends EditorWidgets.Card {
     // ---- Row ---------------------------------------------------------------
 
     private final class Row extends JComponent implements ListCellRenderer<Item> {
-        private Item item;
+        private static final long serialVersionUID = 1L;
+
+        private transient Item item;
         private boolean selected;
 
         @Override

@@ -220,7 +220,7 @@ public final class ATLASConePlugin implements JetDefinition.Plugin {
     private static final double ETA_MAX = 5.0;
 
     private List<AJet> coneFinder(List<AJet> theJets) {
-        StdAlgorithms.stableSort(theJets, ATLASConePlugin::sorterEt);
+        StdAlgorithms.stableSort(theJets, AJet[]::new, ATLASConePlugin::sorterEt);
         final List<AJet> out = new ArrayList<>();
         if (theJets.isEmpty()) return out;
         final int n = theJets.size();
@@ -292,7 +292,7 @@ public final class ATLASConePlugin implements JetDefinition.Plugin {
         final List<AJet> jets = new ArrayList<>();
         if (preJet.size() >= 2) {
             do {
-                StdAlgorithms.stableSort(preJet, ATLASConePlugin::sorterEt);
+                StdAlgorithms.stableSort(preJet, AJet[]::new, ATLASConePlugin::sorterEt);
                 final AJet first = preJet.get(0);
                 boolean overlap = false;
                 for (int k = 1; k < preJet.size(); k++) {

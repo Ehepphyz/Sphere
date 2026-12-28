@@ -1,6 +1,6 @@
 package com.sphere.core.rootlab;
 
-import com.sphere.components.rootview.RootNode;
+import com.sphere.core.commands.components.rootview.RootNode;
 import com.sphere.core.rootio.RObject;
 import com.sphere.core.rootio.RootIO;
 import com.sphere.core.rootlab.hist.HistCompare;
@@ -103,8 +103,8 @@ public final class FileCompare {
         if (o instanceof RObject r && !r.has("@unread")) {
             return LabHist.fromObject(r);
         }
-        final com.sphere.components.rootview.RootHistogram legacy =
-            com.sphere.components.rootview.RootHistogram.decode(io.file().payload(node.key), node.className);
+        final com.sphere.core.commands.components.rootview.RootHistogram legacy =
+            com.sphere.core.commands.components.rootview.RootHistogram.decode(io.file().payload(node.key), node.className);
         if (!legacy.consistent || legacy.dimensions != 1) {
             throw new java.io.IOException(node.className + " " + node.name + " could not be decoded");
         }

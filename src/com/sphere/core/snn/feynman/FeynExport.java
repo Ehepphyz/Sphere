@@ -398,16 +398,16 @@ public final class FeynExport {
         }
 
         private static byte[] deflate(byte[] raw) {
-            final Deflater z = new Deflater(Deflater.BEST_COMPRESSION);
-            z.setInput(raw);
-            z.finish();
             final ByteArrayOutputStream b = new ByteArrayOutputStream();
             final byte[] buf = new byte[8192];
-            while (!z.finished()) {
-                final int k = z.deflate(buf);
-                b.write(buf, 0, k);
+            try (Deflater z = new Deflater(Deflater.BEST_COMPRESSION)) {
+                z.setInput(raw);
+                z.finish();
+                while (!z.finished()) {
+                    final int k = z.deflate(buf);
+                    b.write(buf, 0, k);
+                }
             }
-            z.end();
             return b.toByteArray();
         }
     }

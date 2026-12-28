@@ -176,6 +176,7 @@ public final class Splash {
      * feel is in place, and Synth has no style for a component it has not seen.
      */
     private static final class Pane extends Window {
+        private static final long serialVersionUID = 1L;
 
         private final transient BufferedImage image;
         private String said = "";

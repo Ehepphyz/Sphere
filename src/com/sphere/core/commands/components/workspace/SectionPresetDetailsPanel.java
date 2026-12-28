@@ -1,7 +1,7 @@
-package com.sphere.components.workspace;
+package com.sphere.core.commands.components.workspace;
 
-import com.sphere.components.WorkspaceManager;
-import com.sphere.components.workspace.presets.PresetDetailsWindow;
+import com.sphere.core.commands.components.WorkspaceManager;
+import com.sphere.core.commands.components.workspace.presets.PresetDetailsWindow;
 import com.sphere.utils.IconManager;
 import com.sphere.theme.ThemeManager;
 import com.sphere.theme.ThemePalette;
@@ -16,15 +16,16 @@ import java.io.File;
  * Workspace utility panel displaying preset runtime summaries and offering 
  * contextual action controls to initialize deeper preset configuration analysis inspectors.
  */
-public class SectionPresetDetailsPanel extends JPanel {
+public final class SectionPresetDetailsPanel extends JPanel {
+    private static final long serialVersionUID = 1L;
 
-    private ProjectManifest manifest;
-    private final WorkspaceManager workspaceManager;
+    private transient ProjectManifest manifest;
+    private final transient WorkspaceManager workspaceManager;
     private final File projectDirectory;
     
     private JButton btnInspect;
     private JLabel infoLabel;
-    private final ThemePalette palette = ThemeManager.getCurrentPalette();
+    private final transient ThemePalette palette = ThemeManager.getCurrentPalette();
 
     public SectionPresetDetailsPanel(ProjectManifest manifest,
                                      WorkspaceManager workspaceManager,

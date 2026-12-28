@@ -1,6 +1,6 @@
 package com.sphere.core.rootio;
 
-import com.sphere.components.rootview.RootFile;
+import com.sphere.core.commands.components.rootview.RootFile;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -154,7 +154,7 @@ public final class CoordBench {
      */
     public static RTree tree(RootIO io, String name) throws IOException {
         if (name != null && !name.isBlank()) {
-            final com.sphere.components.rootview.RootKey k = io.key(name);
+            final com.sphere.core.commands.components.rootview.RootKey k = io.key(name);
             if (k != null && k.className.contains("RNTuple")) {
                 throw new IOException(name + " is an RNTuple: the coordinate store is for TTree only");
             }
@@ -163,7 +163,7 @@ public final class CoordBench {
         final List<String> trees = io.trees();
         if (trees.isEmpty()) {
             final List<String> ntuples = new ArrayList<>();
-            for (com.sphere.components.rootview.RootKey k : io.keys()) {
+            for (com.sphere.core.commands.components.rootview.RootKey k : io.keys()) {
                 if (k.className.contains("RNTuple") && !ntuples.contains(k.name)) ntuples.add(k.name);
             }
             throw new IOException(ntuples.isEmpty() ? "the file holds no TTree"
